@@ -5,8 +5,14 @@
     "version": "0.1.0",
     "scheme": "lastro",
     "platforms": ["android"],
+    "icon": "./assets/app-icon/icon.png",
     "android": {
-      "package": "dev.theryston.lastro"
+      "package": "dev.theryston.lastro",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-icon/adaptive-foreground.png",
+        "backgroundColor": "#F8F8F2",
+        "monochromeImage": "./assets/app-icon/adaptive-monochrome.png"
+      }
     },
     "plugins": ["expo-router"]
   }
