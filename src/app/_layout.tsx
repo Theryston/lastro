@@ -79,6 +79,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-account" />
         <Stack.Screen name="add-transaction" />
+        <Stack.Screen name="bank-accounts/[accountId]" />
       </Stack>
     </>
   );

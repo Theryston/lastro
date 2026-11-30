@@ -1,10 +1,11 @@
-import { useRouter } from "expo-router";
-import { Image, Text, View } from "react-native";
+import { Link, useRouter } from "expo-router";
+import { Image, Pressable, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import {
+  bankAccountTypeLabels,
   formatAccountBalance,
   getAccountBalance,
   getTotalAccountBalance,
@@ -13,13 +14,39 @@ import {
 import { useBankAccounts } from "./use-bank-accounts";
 
 function BankAccountCard({ account }: { account: BankAccount }) {
+  const balance = formatAccountBalance(getAccountBalance(account));
+
   return (
-    <Card>
-      <Text className="font-emphasis text-body text-ink">{account.name}</Text>
-      <Text className="mt-1 font-emphasis text-section text-ink">
-        {formatAccountBalance(getAccountBalance(account))}
-      </Text>
-    </Card>
+    <Link
+      href={{
+        pathname: "/bank-accounts/[accountId]",
+        params: { accountId: account.id },
+      }}
+      asChild
+    >
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${account.name}, ${bankAccountTypeLabels[account.type]}`}
+        accessibilityValue={{ text: balance }}
+        className="active:opacity-75"
+      >
+        <Card>
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="shrink font-emphasis text-body text-ink">
+              {account.name}
+            </Text>
+            <Image
+              accessible={false}
+              source={require("../../shared/ui/assets/chevron-right.png")}
+              tintColor={colors.positive}
+            />
+          </View>
+          <Text className="mt-1 font-emphasis text-section text-ink">
+            {balance}
+          </Text>
+        </Card>
+      </Pressable>
+    </Link>
   );
 }
 
