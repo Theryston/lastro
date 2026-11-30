@@ -4,14 +4,15 @@ import { Image, Pressable, Text, View } from "react-native";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
+import { useLocalToday } from "../../shared/ui/use-local-today";
+import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import {
   bankAccountTypeLabels,
   formatAccountBalance,
-  getAccountBalance,
-  getTotalAccountBalance,
   type BankAccount,
 } from "./bank-account";
-import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
+import { getBankOverview } from "./bank-overview";
+import { DailyBalanceChart } from "./daily-balance-chart";
 import { useBankAccounts } from "./use-bank-accounts";
 
 function BankAccountCard({
@@ -56,36 +57,80 @@ function BankAccountCard({
   );
 }
 
+function MonthlyCashFlow({
+  inflowsInCents,
+  outflowsInCents,
+}: {
+  inflowsInCents: number;
+  outflowsInCents: number;
+}) {
+  return (
+    <View className="flex-row bg-deep px-screen py-control">
+      <View className="flex-1 gap-1 pr-3">
+        <Text className="font-body text-caption text-light">
+          This month’s inflows
+        </Text>
+        <Text className="font-emphasis text-body text-lime">
+          {formatAccountBalance(inflowsInCents)}
+        </Text>
+      </View>
+      <View className="flex-1 gap-1 border-l border-light/25 pl-3">
+        <Text className="font-body text-caption text-light">
+          This month’s outflows
+        </Text>
+        <Text className="font-emphasis text-body text-surface">
+          {formatAccountBalance(outflowsInCents)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export function BankAccountOverview() {
   const router = useRouter();
+  const today = useLocalToday();
   const state = useBankAccounts();
   const transactionState = useBankTransactions();
   const accounts = state.status === "ready" ? state.accounts : [];
   const hasAccounts = accounts.length > 0;
   const balanceStatus =
     state.status === "ready" ? transactionState.status : state.status;
-  const balanceText = {
-    loading: "Loading balance…",
-    failed: "Could not load balance",
-    ready:
-      hasAccounts && transactionState.status === "ready"
-        ? formatAccountBalance(
-            getTotalAccountBalance(accounts, transactionState.transactions),
-          )
-        : "No balance to show",
-  }[balanceStatus];
+  const overview =
+    state.status === "ready" && transactionState.status === "ready"
+      ? getBankOverview(accounts, transactionState.transactions, today)
+      : undefined;
+  const balanceStatusText =
+    balanceStatus === "failed" ? "Could not load balance" : "Loading balance…";
 
   return (
     <>
-      <Card tone="summary">
+      <Card
+        tone="summary"
+        footer={
+          overview && (
+            <MonthlyCashFlow
+              inflowsInCents={overview.inflowsInCents}
+              outflowsInCents={overview.outflowsInCents}
+            />
+          )
+        }
+      >
         <Text className="font-body text-body text-light">
           Total account balance
         </Text>
         <Text
-          className={`mt-2 font-emphasis text-surface ${hasAccounts ? "text-title" : "text-section"}`}
+          className={`mt-2 font-emphasis text-surface ${overview ? "text-title" : "text-section"}`}
         >
-          {balanceText}
+          {overview
+            ? formatAccountBalance(overview.balanceInCents)
+            : balanceStatusText}
         </Text>
+        {overview && (
+          <DailyBalanceChart
+            key={overview.dailyBalances[0].date}
+            dailyBalances={overview.dailyBalances}
+          />
+        )}
       </Card>
       <View className="gap-2">
         <View className="flex-row items-center justify-between gap-2">
@@ -117,14 +162,11 @@ export function BankAccountOverview() {
                 <BankAccountCard
                   account={account}
                   balance={
-                    transactionState.status === "ready"
+                    overview
                       ? formatAccountBalance(
-                          getAccountBalance(
-                            account,
-                            transactionState.transactions,
-                          ),
+                          overview.accountBalances.get(account.id) ?? 0,
                         )
-                      : balanceText
+                      : balanceStatusText
                   }
                 />
               </View>
