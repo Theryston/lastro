@@ -5,10 +5,10 @@ import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import { formatLocalDate, formatLocalMonth } from "../../shared/ui/local-date";
 import { Page } from "../../shared/ui/page";
+import { useLocalToday } from "../../shared/ui/use-local-today";
 import { formatCreditCardAmount } from "./credit-card";
 import { getCurrentCreditCardStatement } from "./credit-card-statement";
 import { useCreditCards } from "./use-credit-cards";
-import { useStatementDate } from "./use-statement-date";
 
 const statementMessages = {
   loading: "Loading statement…",
@@ -20,7 +20,7 @@ export default function CreditCardStatementScreen() {
   const { cardId } = useLocalSearchParams<{ cardId: string }>();
   const router = useRouter();
   const state = useCreditCards();
-  const today = useStatementDate();
+  const today = useLocalToday();
   const card =
     state.status === "ready"
       ? state.cards.find((candidate) => candidate.id === cardId)

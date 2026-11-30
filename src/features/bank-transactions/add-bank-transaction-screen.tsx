@@ -245,7 +245,10 @@ export default function AddBankTransactionScreen() {
           onPress={() =>
             router.push({
               pathname: "/bank-accounts/[accountId]",
-              params: { accountId: transaction.accountId },
+              params: {
+                accountId: transaction.accountId,
+                month: transaction.movementDate.slice(0, 7),
+              },
             })
           }
         />

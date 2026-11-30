@@ -27,6 +27,7 @@ function BankAccountCard({
         pathname: "/bank-accounts/[accountId]",
         params: { accountId: account.id },
       }}
+      push
       asChild
     >
       <Pressable
