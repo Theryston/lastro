@@ -37,6 +37,7 @@ export const bankRecurrenceStatusLabels = {
   pending: "Pending",
   confirmed: "Confirmed",
   skipped: "Skipped",
+  cancelled: "Cancelled",
 } as const;
 
 export type BankRecurrenceInput = {
@@ -48,7 +49,10 @@ export type BankRecurrenceInput = {
   firstScheduledDate: string;
 };
 
-export type BankRecurrence = BankRecurrenceInput & { id: string };
+export type BankRecurrence = BankRecurrenceInput & {
+  id: string;
+  endedOn?: string;
+};
 
 export type BankRecurrenceSkip = BankRecurrenceChargeLink & {
   id: string;
@@ -64,7 +68,7 @@ export type BankRecurrenceCharge = Omit<
 } & (
     | { status: "scheduled" | "pending" }
     | { status: "confirmed"; transactionId: string; movementDate: string }
-    | { status: "skipped" }
+    | { status: "skipped" | "cancelled" }
   );
 
 export function isOpenBankRecurrenceCharge(
@@ -74,6 +78,13 @@ export function isOpenBankRecurrenceCharge(
   { status: "scheduled" | "pending" }
 > {
   return charge?.status === "scheduled" || charge?.status === "pending";
+}
+
+export function isBankRecurrenceDateAfterEnd(
+  recurrence: BankRecurrence,
+  scheduledDate: string,
+) {
+  return recurrence.endedOn !== undefined && scheduledDate > recurrence.endedOn;
 }
 
 export function getBankRecurrenceDebitId({
@@ -181,7 +192,9 @@ export function getNextBankRecurrenceCharge(
   );
   for (let index = firstIndex; ; index++) {
     const date = getScheduledDate(anchor, index, recurrence.frequency);
-    if (!date) return undefined;
+    if (!date || isBankRecurrenceDateAfterEnd(recurrence, date)) {
+      return undefined;
+    }
     if (date <= today) continue;
 
     const charge = getCharge(
@@ -230,9 +243,10 @@ export function getBankRecurrenceHistory(
     skips,
   }).filter(
     (charge) =>
-      charge.scheduledDate <= through ||
-      charge.status === "confirmed" ||
-      charge.status === "skipped",
+      charge.status !== "cancelled" &&
+      (charge.scheduledDate <= through ||
+        charge.status === "confirmed" ||
+        charge.status === "skipped"),
   );
 }
 
@@ -267,6 +281,9 @@ function getCharge(
   }
   const skip = skippedCharges.get(getBankRecurrenceSkipId(link));
   if (skip) return { ...charge, category: skip.category, status: "skipped" };
+  if (isBankRecurrenceDateAfterEnd(recurrence, scheduledDate)) {
+    return { ...charge, status: "cancelled" };
+  }
 
   return { ...charge, status: scheduledDate > today ? "scheduled" : "pending" };
 }
