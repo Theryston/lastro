@@ -26,3 +26,7 @@ export function parseLocalDateInput(date: string) {
   }
   return dateKey;
 }
+
+export function isLocalDateKey(value: string) {
+  return parseLocalDateInput(formatLocalDateInput(value)) === value;
+}

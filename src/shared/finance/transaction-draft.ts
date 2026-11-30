@@ -29,6 +29,7 @@ export function reviewTransactionDraft(
   draft: TransactionDraft,
   dateLabel: string,
   today = getLocalDateKey(),
+  dateRange: "through-today" | "from-today" = "through-today",
 ) {
   const errors: TransactionFieldErrors = {};
   const amountInCents = parsePositiveBrlAmountInCents(draft.amount);
@@ -41,8 +42,10 @@ export function reviewTransactionDraft(
   }
   if (!description) errors.description = "Enter a description.";
   if (!date) errors.date = "Enter a valid date in DD/MM/YYYY format.";
-  else if (date > today) {
+  else if (dateRange === "through-today" && date > today) {
     errors.date = `The ${dateLabel.toLowerCase()} cannot be in the future.`;
+  } else if (dateRange === "from-today" && date < today) {
+    errors.date = `The ${dateLabel.toLowerCase()} must be today or later.`;
   }
 
   if (amountInCents === undefined || !description || !date || errors.date) {
