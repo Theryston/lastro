@@ -53,16 +53,16 @@ type Stage =
 
 const transactionChoices = [
   {
-    direction: "credit",
-    section: "Income",
-    icon: "↙",
-    description: "Record money received in a bank account.",
-  },
-  {
     direction: "debit",
     section: "Expenses",
     icon: "↗",
     description: "Record a one-off payment from a bank account.",
+  },
+  {
+    direction: "credit",
+    section: "Income",
+    icon: "↙",
+    description: "Record money received in a bank account.",
   },
 ] as const;
 
@@ -126,17 +126,7 @@ function BankTransactionConfirmation({
         includeDescription={false}
       />
       <Button
-        label="View transaction"
-        onPress={() =>
-          router.push({
-            pathname: "/bank-transactions/[transactionId]",
-            params: { transactionId, source: "confirmation" },
-          })
-        }
-      />
-      <Button
         label="View account"
-        variant="secondary"
         onPress={() =>
           router.push({
             pathname: "/bank-accounts/[accountId]",
@@ -144,6 +134,16 @@ function BankTransactionConfirmation({
               accountId: transaction.accountId,
               month: transaction.movementDate.slice(0, 7),
             },
+          })
+        }
+      />
+      <Button
+        label="View transaction"
+        variant="secondary"
+        onPress={() =>
+          router.push({
+            pathname: "/bank-transactions/[transactionId]",
+            params: { transactionId, source: "confirmation" },
           })
         }
       />
