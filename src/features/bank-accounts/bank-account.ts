@@ -6,6 +6,10 @@ export const bankAccountTypeLabels = {
 
 export type BankAccountType = keyof typeof bankAccountTypeLabels;
 
+export const bankAccountTypes = Object.keys(
+  bankAccountTypeLabels,
+) as readonly BankAccountType[];
+
 export type BankAccount = {
   id: string;
   name: string;

@@ -1,23 +1,21 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { BackHandler, Image, Pressable, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
 import colors from "../../shared/ui/colors.json";
 import { TextField } from "../../shared/ui/text-field";
-import { bankAccountTypeLabels, type BankAccountType } from "./bank-account";
+import { bankAccountTypeLabels, bankAccountTypes } from "./bank-account";
 import {
   BankAccountNameRequiredError,
   registerBankAccount,
 } from "./bank-account-collection";
 import { BankAccountPage } from "./bank-account-page";
 
-const bankAccountTypes = ["checking", "savings", "payment"] as const;
-
 export default function AddBankAccountScreen() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [type, setType] = useState<BankAccountType>("checking");
+  const [type, setType] = useState(bankAccountTypes[0]);
   const [typesOpen, setTypesOpen] = useState(false);
   const [nameError, setNameError] = useState("");
   const [saveError, setSaveError] = useState(false);
@@ -28,7 +26,12 @@ export default function AddBankAccountScreen() {
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
+      const backSubscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => saving.current,
+      );
       return () => {
+        backSubscription.remove();
         focused.current = false;
       };
     }, []),
