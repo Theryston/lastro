@@ -9,7 +9,7 @@ import {
 } from "../../shared/ui/local-date";
 import { StatementMonthButton } from "../../shared/ui/statement-month-button";
 import { useLocalToday } from "../../shared/ui/use-local-today";
-import { getBankTransactionsForAccounts } from "../bank-transactions/bank-movement-summary";
+import { useBankRecurrences } from "../bank-recurrences/use-bank-recurrences";
 import { getTransactionCategoryLabel } from "../bank-transactions/bank-transaction";
 import { BankTransactionRow } from "../bank-transactions/bank-transaction-row";
 import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
@@ -19,6 +19,7 @@ import {
   getBankAccountName,
 } from "./bank-account";
 import { BankAccountPage } from "./bank-account-page";
+import { BankStatementCharges } from "./bank-statement-charges";
 import { getBankStatement } from "./bank-statement";
 import { MonthlyCashFlow } from "./monthly-cash-flow";
 import { useBankAccounts } from "./use-bank-accounts";
@@ -40,6 +41,7 @@ export function BankStatementScreen({
   const today = useLocalToday();
   const accounts = useBankAccounts();
   const history = useBankTransactions();
+  const recurrences = useBankRecurrences();
   const [requestedMonth, setRequestedMonth] = useState(
     typeof initialMonth === "string" ? initialMonth : undefined,
   );
@@ -47,18 +49,25 @@ export function BankStatementScreen({
     accounts.status === "ready" ? accounts.accounts : undefined;
   const account = allAccounts?.find(({ id }) => id === accountId);
   const statementAccounts = accountId ? account && [account] : allAccounts;
-  const status = accounts.status === "ready" ? history.status : accounts.status;
+  const status =
+    accounts.status !== "ready"
+      ? accounts.status
+      : history.status !== "ready"
+        ? history.status
+        : recurrences.status;
   const statement =
-    statementAccounts && history.status === "ready"
-      ? getBankStatement(
-          getBankTransactionsForAccounts(
-            statementAccounts,
-            history.transactions,
-          ),
+    statementAccounts &&
+    history.status === "ready" &&
+    recurrences.status === "ready"
+      ? getBankStatement({
+          accounts: statementAccounts,
+          transactions: history.transactions,
+          recurrences: recurrences.recurrences,
           today,
           requestedMonth,
-        )
+        })
       : undefined;
+  const summary = statement?.summary;
   if (statement && requestedMonth && statement.month !== requestedMonth) {
     setRequestedMonth(statement.month);
   }
@@ -102,72 +111,94 @@ export function BankStatementScreen({
               }
             />
           </View>
-          <Card tone="summary">
-            <Text className="font-emphasis text-body text-light">Balance</Text>
-            <Text className="mt-1 font-body text-caption text-light">
-              {account ? bankAccountTypeLabels[account.type] : "All accounts"}
-            </Text>
-            <Text className="mt-2 font-emphasis text-title text-surface">
-              {formatAccountBalance(statement.balanceInCents)}
-            </Text>
-            <Text className="mt-2 font-body text-caption text-light">
-              As of {formatDateOnly(statement.reportingDate)}
-            </Text>
-          </Card>
-          <MonthlyCashFlow
-            inflowsInCents={statement.inflowsInCents}
-            outflowsInCents={statement.outflowsInCents}
-            placement="statement"
-          />
-          <View className="gap-2">
-            <Text
-              accessibilityRole="header"
-              className="font-emphasis text-section text-ink"
-            >
-              Transactions
-            </Text>
-            <Card>
-              {statement.movements.length ? (
-                statement.movements.map((transaction) => {
-                  const movementAccount = allAccounts?.find(
-                    ({ id }) => id === transaction.accountId,
-                  );
-                  const detail = [
-                    formatDateOnly(transaction.movementDate),
-                    getTransactionCategoryLabel(transaction.category),
-                    !accountId && movementAccount && allAccounts
-                      ? getBankAccountName(movementAccount, allAccounts)
-                      : undefined,
-                  ].filter(Boolean);
-
-                  return (
-                    <BankTransactionRow
-                      key={transaction.id}
-                      transaction={transaction}
-                      detail={detail.join(" · ")}
-                      onPress={() =>
-                        router.push({
-                          pathname: "/bank-transactions/[transactionId]",
-                          params: {
-                            transactionId: transaction.id,
-                            source: accountId
-                              ? "account-statement"
-                              : "consolidated-statement",
-                            month: statement.month,
-                            ...(accountId ? { accountId } : {}),
-                          },
-                        })
-                      }
-                    />
-                  );
-                })
-              ) : (
-                <Text className="font-body text-body text-muted">
-                  No transactions this month.
+          {summary && (
+            <>
+              <Card tone="summary">
+                <Text className="font-emphasis text-body text-light">
+                  Balance
                 </Text>
-              )}
-            </Card>
-          </View>
+                <Text className="mt-1 font-body text-caption text-light">
+                  {account
+                    ? bankAccountTypeLabels[account.type]
+                    : "All accounts"}
+                </Text>
+                <Text className="mt-2 font-emphasis text-title text-surface">
+                  {formatAccountBalance(summary.balanceInCents)}
+                </Text>
+                <Text className="mt-2 font-body text-caption text-light">
+                  As of {formatDateOnly(summary.reportingDate)}
+                </Text>
+              </Card>
+              <MonthlyCashFlow
+                inflowsInCents={summary.inflowsInCents}
+                outflowsInCents={summary.outflowsInCents}
+                placement="statement"
+              />
+              <View className="gap-2">
+                <Text
+                  accessibilityRole="header"
+                  className="font-emphasis text-section text-ink"
+                >
+                  Transactions
+                </Text>
+                <Card>
+                  {summary.movements.length ? (
+                    summary.movements.map((transaction) => {
+                      const movementAccount = allAccounts?.find(
+                        ({ id }) => id === transaction.accountId,
+                      );
+                      const detail = [
+                        formatDateOnly(transaction.movementDate),
+                        getTransactionCategoryLabel(transaction.category),
+                        !accountId && movementAccount && allAccounts
+                          ? getBankAccountName(movementAccount, allAccounts)
+                          : undefined,
+                      ].filter(Boolean);
+
+                      return (
+                        <BankTransactionRow
+                          key={transaction.id}
+                          transaction={transaction}
+                          detail={detail.join(" · ")}
+                          onPress={() =>
+                            router.push({
+                              pathname: "/bank-transactions/[transactionId]",
+                              params: {
+                                transactionId: transaction.id,
+                                source: accountId
+                                  ? "account-statement"
+                                  : "consolidated-statement",
+                                month: statement.month,
+                                ...(accountId ? { accountId } : {}),
+                              },
+                            })
+                          }
+                        />
+                      );
+                    })
+                  ) : (
+                    <Text className="font-body text-body text-muted">
+                      No transactions this month.
+                    </Text>
+                  )}
+                </Card>
+              </View>
+            </>
+          )}
+          {(!summary || statement.openCharges.length > 0) && (
+            <BankStatementCharges
+              title="Scheduled for this month"
+              charges={statement.openCharges}
+              accounts={accountId ? undefined : allAccounts}
+            />
+          )}
+          {statement.overdueCharges.length > 0 && (
+            <BankStatementCharges
+              title="Pending from earlier months"
+              charges={statement.overdueCharges}
+              accounts={accountId ? undefined : allAccounts}
+            />
+          )}
         </>
       ) : (
         <Card>
