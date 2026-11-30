@@ -8,7 +8,7 @@ import { Page } from "../../shared/ui/page";
 import {
   formatCreditCardAmount,
   getAvailableCreditByCard,
-  getCreditCardName,
+  getCreditCardNames,
   type CreditCard,
 } from "./credit-card";
 import { useCreditCardPurchases } from "./use-credit-card-purchases";
@@ -87,6 +87,7 @@ export default function CreditCardList() {
   const state = useCreditCards();
   const purchaseState = useCreditCardPurchases();
   const cards = state.status === "ready" ? state.cards : [];
+  const namesByCard = getCreditCardNames(cards);
   const availableByCard =
     purchaseState.status === "ready"
       ? getAvailableCreditByCard(cards, purchaseState.purchases)
@@ -104,7 +105,7 @@ export default function CreditCardList() {
               <CreditCardRow
                 key={card.id}
                 card={card}
-                name={getCreditCardName(card, cards)}
+                name={namesByCard.get(card.id) ?? card.name}
                 availableCredit={
                   available === undefined
                     ? unavailableCredit

@@ -1,4 +1,4 @@
-import { getLocalDateKey } from "../../shared/ui/local-date";
+import { getLocalDateKey } from "../../shared/finance/local-date";
 import {
   getBankTransactionsForAccounts,
   summarizeBankMovements,

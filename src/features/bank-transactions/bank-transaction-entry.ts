@@ -1,10 +1,9 @@
 import { isExpenseCategory } from "../../shared/finance/expense-category";
-import { parsePositiveBrlAmountInCents } from "../../shared/finance/parse-brl-amount";
+import { formatLocalDateInput } from "../../shared/finance/local-date";
 import {
-  formatLocalDateInput,
-  getLocalDateKey,
-  parseLocalDateInput,
-} from "../../shared/ui/local-date";
+  reviewTransactionDraft,
+  type TransactionDraft,
+} from "../../shared/finance/transaction-draft";
 import type { BankAccount } from "../bank-accounts/bank-account";
 import type {
   BankTransaction,
@@ -13,13 +12,7 @@ import type {
   BankTransactionKind,
 } from "./bank-transaction";
 
-export type BankTransactionDraft = {
-  amount: string;
-  description: string;
-  category: string;
-  accountId: string;
-  date: string;
-};
+export type BankTransactionDraft = TransactionDraft & { accountId: string };
 
 export type BankTransactionFieldErrors = Partial<
   Record<keyof BankTransactionDraft, string>
@@ -29,16 +22,6 @@ export const bankTransactionEntryLabels = {
   credit: { account: "Destination account", date: "Receipt date" },
   debit: { account: "Source account", date: "Expense date" },
 } as const;
-
-export function createBankTransactionDraft(): BankTransactionDraft {
-  return {
-    amount: "",
-    description: "",
-    category: "",
-    accountId: "",
-    date: formatLocalDateInput(getLocalDateKey()),
-  };
-}
 
 export function createBankTransactionEditDraft(
   transaction: BankTransaction,
@@ -76,49 +59,30 @@ export function reviewBankTransaction(
 ):
   | { errors: BankTransactionFieldErrors }
   | { transaction: BankTransactionInput } {
-  const errors: BankTransactionFieldErrors = {};
-  const amountInCents = parsePositiveBrlAmountInCents(draft.amount);
-  const description = draft.description.trim();
+  const reviewed = reviewTransactionDraft(
+    draft,
+    bankTransactionEntryLabels[direction].date,
+  );
   const kind = getTransactionKind(direction, draft.category);
   const account = getSelectedAccount(accounts, draft.accountId);
-  const movementDate = parseLocalDateInput(draft.date);
 
-  if (amountInCents === undefined) {
-    errors.amount =
-      "Enter an amount greater than zero with up to two decimal places.";
-  }
-  if (!description) errors.description = "Enter a description.";
-  if (!kind) errors.category = "Select an expense category.";
-  if (!account) {
-    errors.accountId =
-      direction === "credit"
-        ? "Select a destination account."
-        : "Select a source account.";
-  }
-  if (!movementDate) errors.date = "Enter a valid date in DD/MM/YYYY format.";
-  else if (movementDate > getLocalDateKey()) {
-    errors.date =
-      direction === "credit"
-        ? "The receipt date cannot be in the future."
-        : "The expense date cannot be in the future.";
-  }
-
-  if (
-    amountInCents === undefined ||
-    !description ||
-    !kind ||
-    !account ||
-    !movementDate ||
-    errors.date
-  ) {
+  if (!reviewed.fields || !kind || !account) {
+    const errors: BankTransactionFieldErrors = { ...reviewed.errors };
+    if (!kind) errors.category = "Select an expense category.";
+    if (!account) {
+      errors.accountId =
+        direction === "credit"
+          ? "Select a destination account."
+          : "Select a source account.";
+    }
     return { errors };
   }
 
+  const { date: movementDate, ...fields } = reviewed.fields;
   return {
     transaction: {
       ...kind,
-      amountInCents,
-      description,
+      ...fields,
       accountId: account.id,
       movementDate,
     },

@@ -1,0 +1,62 @@
+const cases = [
+  {
+    name: "bank transaction update test",
+    run: async () =>
+      (
+        await import("../features/bank-transactions/bank-transaction-update.android-test")
+      ).testBankTransactionUpdateReopen(),
+  },
+  {
+    name: "persistence test",
+    run: async () =>
+      (
+        await import("../shared/persistence/local-database.android-test")
+      ).testLocalDatabaseReopen(),
+  },
+  {
+    name: "bank account persistence test",
+    run: async () =>
+      (
+        await import("../features/bank-accounts/bank-account-collection.android-test")
+      ).testBankAccountDatabaseReopen(),
+  },
+  {
+    name: "credit card persistence test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-collection.android-test")
+      ).testCreditCardDatabaseReopen(),
+  },
+  {
+    name: "credit card purchase persistence test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-purchase-collection.android-test")
+      ).testCreditCardPurchaseDatabaseReopen(),
+  },
+  {
+    name: "bank transaction deletion test",
+    run: async () =>
+      (
+        await import("../features/bank-transactions/bank-transaction-deletion.android-test")
+      ).testBankTransactionDeletionReopen(),
+  },
+  {
+    name: "bank transaction persistence test",
+    run: async () =>
+      (
+        await import("../features/bank-transactions/bank-transaction-collection.android-test")
+      ).testBankTransactionDatabaseReopen(),
+  },
+];
+
+export async function runPersistenceSuite() {
+  for (const { name, run } of cases) {
+    try {
+      await run();
+      console.info(`Lastro ${name} passed.`);
+    } catch (error: unknown) {
+      console.error(`Lastro ${name} failed.`, error);
+    }
+  }
+}

@@ -1,39 +1,41 @@
-import { dateFromLocalKey, getLocalDateKey } from "../../shared/ui/local-date";
 import type { CreditCard } from "./credit-card";
 import type { CreditCardPurchase } from "./credit-card-purchase";
 
 function effectiveDate(year: number, month: number, day: number) {
   const date = new Date(0);
-  date.setFullYear(year, month + 1, 0);
-  date.setDate(Math.min(day, date.getDate()));
-  date.setHours(0, 0, 0, 0);
+  date.setUTCFullYear(year, month + 1, 0);
+  date.setUTCDate(Math.min(day, date.getUTCDate()));
   return date;
 }
 
-function getClosingDate(card: CreditCard, date: Date) {
-  const year = date.getFullYear();
-  const month = date.getMonth();
-  const closingDate = effectiveDate(year, month, card.closingDay);
-  return date.getDate() <= closingDate.getDate()
+function getClosingDate(card: CreditCard, date: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  const closingDate = effectiveDate(year, month - 1, card.closingDay);
+  return day <= closingDate.getUTCDate()
     ? closingDate
-    : effectiveDate(year, month + 1, card.closingDay);
+    : effectiveDate(year, month, card.closingDay);
 }
 
-function getClosingMonth(closingDate: Date) {
-  return getLocalDateKey(closingDate).slice(0, 7);
+function getDateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
 }
 
-export function getCreditCardStatementForDate(card: CreditCard, date: Date) {
+export function getCreditCardStatementForDate(card: CreditCard, date: string) {
   const closingDate = getClosingDate(card, date);
-  const closingYear = closingDate.getFullYear();
-  const closingMonth = closingDate.getMonth();
+  const closingYear = closingDate.getUTCFullYear();
+  const closingMonth = closingDate.getUTCMonth();
   let dueDate = effectiveDate(closingYear, closingMonth, card.dueDay);
 
   if (dueDate <= closingDate) {
     dueDate = effectiveDate(closingYear, closingMonth + 1, card.dueDay);
   }
 
-  return { closingDate, dueDate, month: getClosingMonth(closingDate) };
+  const closingDateKey = getDateKey(closingDate);
+  return {
+    closingDate: closingDateKey,
+    dueDate: getDateKey(dueDate),
+    month: closingDateKey.slice(0, 7),
+  };
 }
 
 export type CreditCardStatement = ReturnType<
@@ -48,7 +50,7 @@ export type CreditCardStatement = ReturnType<
 
 export function getCreditCardStatement(
   card: CreditCard,
-  today: Date,
+  today: string,
   purchases: readonly CreditCardPurchase[],
   requestedMonth?: string,
 ): CreditCardStatement {
@@ -59,11 +61,8 @@ export function getCreditCardStatement(
 
   for (const purchase of purchases) {
     if (purchase.cardId !== card.id) continue;
-    const closingDate = getClosingDate(
-      card,
-      dateFromLocalKey(purchase.purchaseDate),
-    );
-    const month = getClosingMonth(closingDate);
+    const closingDate = getClosingDate(card, purchase.purchaseDate);
+    const month = getDateKey(closingDate).slice(0, 7);
     if (month > openDates.month) continue;
 
     const statementPurchases = purchasesByMonth.get(month);
@@ -81,7 +80,7 @@ export function getCreditCardStatement(
   const dates =
     month === openDates.month
       ? openDates
-      : getCreditCardStatementForDate(card, dateFromLocalKey(`${month}-01`));
+      : getCreditCardStatementForDate(card, `${month}-01`);
 
   return {
     ...dates,

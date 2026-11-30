@@ -3,9 +3,12 @@ import { Keyboard, View } from "react-native";
 
 import { expenseCategoryOptions } from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
-import { FieldError, SelectField } from "../../shared/ui/select-field";
+import { SelectField } from "../../shared/ui/select-field";
 import { TextField } from "../../shared/ui/text-field";
-import { TransactionIdentityFields } from "../../shared/ui/transaction-identity-fields";
+import {
+  TransactionDateField,
+  TransactionIdentityFields,
+} from "../../shared/ui/transaction-form-fields";
 import {
   getBankAccountName,
   type BankAccount,
@@ -95,16 +98,12 @@ export function BankTransactionForm({
         onSelect={(value) => selectOption("accountId", value)}
         error={errors.accountId}
       />
-      <View className="gap-1.5">
-        <TextField
-          label={labels.date}
-          value={draft.date}
-          onChangeText={(value) => onChange("date", value)}
-          placeholder="DD/MM/YYYY"
-          returnKeyType="done"
-        />
-        <FieldError message={errors.date} />
-      </View>
+      <TransactionDateField
+        label={labels.date}
+        value={draft.date}
+        error={errors.date}
+        onChange={(value) => onChange("date", value)}
+      />
       <Button label="Review" onPress={onReview} />
     </View>
   );

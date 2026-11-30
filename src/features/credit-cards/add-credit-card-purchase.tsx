@@ -8,16 +8,21 @@ import {
   getExpenseCategoryLabel,
 } from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
-import { formatDateOnly, formatLocalMonth } from "../../shared/ui/local-date";
+import {
+  formatDateOnly,
+  formatDateOnlyMonth,
+} from "../../shared/ui/local-date";
 import { FieldError, SelectField } from "../../shared/ui/select-field";
-import { TextField } from "../../shared/ui/text-field";
-import { TransactionIdentityFields } from "../../shared/ui/transaction-identity-fields";
+import {
+  TransactionDateField,
+  TransactionIdentityFields,
+} from "../../shared/ui/transaction-form-fields";
 import {
   TransactionFields,
   TransactionPage,
   TransactionSummary,
 } from "../../shared/ui/transaction-panels";
-import { formatCreditCardAmount, getCreditCardName } from "./credit-card";
+import { formatCreditCardAmount, getCreditCardNames } from "./credit-card";
 import type { CreditCardPurchaseInput } from "./credit-card-purchase";
 import {
   getCreditCardPurchaseCollection,
@@ -25,6 +30,7 @@ import {
 } from "./credit-card-purchase-collection";
 import {
   getSelectedCreditCard,
+  purchaseDateLabel,
   reviewCreditCardPurchase,
   type CreditCardPurchaseDraft,
   type CreditCardPurchaseErrors,
@@ -34,7 +40,7 @@ import { useCreditCards } from "./use-credit-cards";
 type ReviewedPurchase = {
   purchase: CreditCardPurchaseInput;
   cardName: string;
-  closingDate: Date;
+  closingDate: string;
   statementMonth: string;
 };
 
@@ -65,6 +71,7 @@ export function AddCreditCardPurchase({
   const router = useRouter();
   const cards = useCreditCards();
   const savedCards = cards.status === "ready" ? cards.cards : [];
+  const namesByCard = getCreditCardNames(savedCards);
   const [id] = useState(randomUUID);
   const [stage, setStage] = useState<Stage>({ kind: "form" });
   const [openField, setOpenField] = useState<ChoiceField>();
@@ -125,7 +132,7 @@ export function AddCreditCardPurchase({
     setStage({
       kind: "review",
       purchase: result.purchase,
-      cardName: getCreditCardName(result.card, savedCards),
+      cardName: namesByCard.get(result.card.id) ?? result.card.name,
       closingDate: result.closingDate,
       statementMonth: result.statementMonth,
     });
@@ -179,7 +186,7 @@ export function AddCreditCardPurchase({
             placeholder="Select a credit card"
             options={savedCards.map((card) => ({
               value: card.id,
-              label: getCreditCardName(card, savedCards),
+              label: namesByCard.get(card.id) ?? card.name,
             }))}
             value={selectedCard?.id ?? ""}
             open={openField === "cardId"}
@@ -212,16 +219,12 @@ export function AddCreditCardPurchase({
               )}
             </View>
           )}
-          <View className="gap-1.5">
-            <TextField
-              label="Purchase date"
-              value={draft.date}
-              onChangeText={(value) => changeField("date", value)}
-              placeholder="DD/MM/YYYY"
-              returnKeyType="done"
-            />
-            <FieldError message={errors.date} />
-          </View>
+          <TransactionDateField
+            label={purchaseDateLabel}
+            value={draft.date}
+            error={errors.date}
+            onChange={(value) => changeField("date", value)}
+          />
           <Button
             label="Review"
             disabled={savedCards.length === 0}
@@ -237,8 +240,8 @@ export function AddCreditCardPurchase({
   const rows = [
     { label: "Category", value: getExpenseCategoryLabel(purchase.category) },
     { label: "Credit card", value: cardName },
-    { label: "Purchase date", value: formatDateOnly(purchase.purchaseDate) },
-    { label: "Statement", value: formatLocalMonth(closingDate) },
+    { label: purchaseDateLabel, value: formatDateOnly(purchase.purchaseDate) },
+    { label: "Statement", value: formatDateOnlyMonth(closingDate) },
   ];
   if (!confirmed)
     rows.unshift({ label: "Description", value: purchase.description });

@@ -1,21 +1,16 @@
 import { isExpenseCategory } from "../../shared/finance/expense-category";
-import { parsePositiveBrlAmountInCents } from "../../shared/finance/parse-brl-amount";
+import { getLocalDateKey } from "../../shared/finance/local-date";
 import {
-  dateFromLocalKey,
-  getLocalDateKey,
-  parseLocalDateInput,
-} from "../../shared/ui/local-date";
+  reviewTransactionDraft,
+  type TransactionDraft,
+} from "../../shared/finance/transaction-draft";
 import type { CreditCard } from "./credit-card";
 import type { CreditCardPurchaseInput } from "./credit-card-purchase";
 import { getCreditCardStatementForDate } from "./credit-card-statement";
 
-export type CreditCardPurchaseDraft = {
-  amount: string;
-  description: string;
-  category: string;
-  cardId: string;
-  date: string;
-};
+export type CreditCardPurchaseDraft = TransactionDraft & { cardId: string };
+
+export const purchaseDateLabel = "Purchase date";
 
 export type CreditCardPurchaseErrors = Partial<
   Record<keyof CreditCardPurchaseDraft, string>
@@ -37,51 +32,35 @@ export function reviewCreditCardPurchase(
   | { errors: CreditCardPurchaseErrors }
   | {
       purchase: CreditCardPurchaseInput;
-      closingDate: Date;
+      closingDate: string;
       statementMonth: string;
       card: CreditCard;
     } {
-  const errors: CreditCardPurchaseErrors = {};
-  const amountInCents = parsePositiveBrlAmountInCents(draft.amount);
-  const description = draft.description.trim();
+  const reviewed = reviewTransactionDraft(
+    draft,
+    purchaseDateLabel,
+    getLocalDateKey(today),
+  );
   const category = isExpenseCategory(draft.category)
     ? draft.category
     : undefined;
   const card = getSelectedCreditCard(cards, draft.cardId);
-  const purchaseDate = parseLocalDateInput(draft.date);
-  const todayKey = getLocalDateKey(today);
-
-  if (amountInCents === undefined) {
-    errors.amount =
-      "Enter an amount greater than zero with up to two decimal places.";
-  }
-  if (!description) errors.description = "Enter a description.";
-  if (!category) errors.category = "Select an expense category.";
-  if (!card) errors.cardId = "Select a credit card.";
-  if (!purchaseDate) errors.date = "Enter a valid date in DD/MM/YYYY format.";
-  else if (purchaseDate > todayKey)
-    errors.date = "The purchase date cannot be in the future.";
-
-  if (
-    amountInCents === undefined ||
-    !description ||
-    !category ||
-    !card ||
-    !purchaseDate ||
-    errors.date
-  ) {
+  if (!reviewed.fields || !category || !card) {
+    const errors: CreditCardPurchaseErrors = { ...reviewed.errors };
+    if (!category) errors.category = "Select an expense category.";
+    if (!card) errors.cardId = "Select a credit card.";
     return { errors };
   }
 
+  const { date: purchaseDate, ...fields } = reviewed.fields;
   const { closingDate, month: statementMonth } = getCreditCardStatementForDate(
     card,
-    dateFromLocalKey(purchaseDate),
+    purchaseDate,
   );
   return {
     purchase: {
       cardId: card.id,
-      amountInCents,
-      description,
+      ...fields,
       category,
       purchaseDate,
     },

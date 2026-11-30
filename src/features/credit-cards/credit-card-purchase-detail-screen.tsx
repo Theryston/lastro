@@ -3,7 +3,7 @@ import { Text } from "react-native";
 
 import { getExpenseCategoryLabel } from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
-import { dateFromLocalKey, formatDateOnly } from "../../shared/ui/local-date";
+import { formatDateOnly } from "../../shared/ui/local-date";
 import {
   TransactionFields,
   TransactionPage,
@@ -61,7 +61,7 @@ export default function CreditCardPurchaseDetailScreen() {
             onPress={() => {
               const { month } = getCreditCardStatementForDate(
                 card,
-                dateFromLocalKey(purchase.purchaseDate),
+                purchase.purchaseDate,
               );
               router.push({
                 pathname: "/statement/[cardId]",
