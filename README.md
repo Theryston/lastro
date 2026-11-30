@@ -50,8 +50,9 @@ Look for `Lastro persistence test passed.`,
 `Lastro bank account persistence test passed.`,
 `Lastro bank transaction persistence test passed.`,
 `Lastro bank transaction update test passed.`,
-`Lastro bank transaction deletion test passed.`, and
-`Lastro credit card persistence test passed.` in the Android JavaScript logs
+`Lastro bank transaction deletion test passed.`,
+`Lastro credit card persistence test passed.`, and
+`Lastro credit card purchase persistence test passed.` in the Android JavaScript logs
 (`adb logcat -s ReactNativeJS`). Each test writes through a TanStack DB collection
 in a separate temporary database, recovers the record after reopening it, and
 removes its test database.

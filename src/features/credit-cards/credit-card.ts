@@ -7,18 +7,14 @@ export type CreditCard = {
   registrationOrder: number;
 };
 
-const amountFormat = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
-
-export function formatCreditCardAmount(amountInCents: number) {
-  const cents = amountInCents % 100;
-  const whole = (amountInCents - cents) / 100;
-  return amountFormat
-    .formatToParts(whole)
-    .map(({ type, value }) =>
-      type === "fraction" ? String(cents).padStart(2, "0") : value,
-    )
-    .join("");
+export function getCreditCardName(
+  card: CreditCard,
+  cards: readonly CreditCard[],
+) {
+  const matchingCards = cards.filter(({ name }) => name === card.name);
+  const position = matchingCards.findIndex(({ id }) => id === card.id) + 1;
+  return matchingCards.length > 1
+    ? `${card.name} (Card ${position})`
+    : card.name;
 }
+export { formatBrlAmount as formatCreditCardAmount } from "../../shared/finance/format-brl-amount";

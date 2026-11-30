@@ -1,16 +1,21 @@
+import { getLocalDateKey } from "../../shared/ui/local-date";
 import type { CreditCard } from "./credit-card";
+import type { CreditCardPurchase } from "./credit-card-purchase";
 
 function effectiveDate(year: number, month: number, day: number) {
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  return new Date(year, month, Math.min(day, lastDay));
+  const date = new Date(0);
+  date.setFullYear(year, month + 1, 0);
+  date.setDate(Math.min(day, date.getDate()));
+  date.setHours(0, 0, 0, 0);
+  return date;
 }
 
-export function getCurrentCreditCardStatement(card: CreditCard, today: Date) {
-  const year = today.getFullYear();
-  const month = today.getMonth();
+export function getCreditCardStatementForDate(card: CreditCard, date: Date) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
   let closingDate = effectiveDate(year, month, card.closingDay);
 
-  if (closingDate.getDate() < today.getDate()) {
+  if (closingDate.getDate() < date.getDate()) {
     closingDate = effectiveDate(year, month + 1, card.closingDay);
   }
 
@@ -22,5 +27,36 @@ export function getCurrentCreditCardStatement(card: CreditCard, today: Date) {
     dueDate = effectiveDate(closingYear, closingMonth + 1, card.dueDay);
   }
 
-  return { closingDate, dueDate, totalInCents: 0 };
+  const previousClosingDate = effectiveDate(
+    closingYear,
+    closingMonth - 1,
+    card.closingDay,
+  );
+  return { closingDate, dueDate, previousClosingDate };
+}
+
+export function getCurrentCreditCardStatement(
+  card: CreditCard,
+  today: Date,
+  purchases: readonly CreditCardPurchase[] = [],
+) {
+  const dates = getCreditCardStatementForDate(card, today);
+  const close = getLocalDateKey(dates.closingDate);
+  const previousClose = getLocalDateKey(dates.previousClosingDate);
+  const statementPurchases = purchases.filter(
+    (purchase) =>
+      purchase.cardId === card.id &&
+      purchase.purchaseDate > previousClose &&
+      purchase.purchaseDate <= close,
+  );
+
+  return {
+    ...dates,
+    month: close.slice(0, 7),
+    purchases: statementPurchases,
+    totalInCents: statementPurchases.reduce(
+      (total, purchase) => total + BigInt(purchase.amountInCents),
+      0n,
+    ),
+  };
 }
