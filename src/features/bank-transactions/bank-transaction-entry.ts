@@ -1,9 +1,14 @@
 import type { BankAccount } from "../bank-accounts/bank-account";
-import type { BankTransactionInput } from "./bank-transaction";
+import {
+  bankExpenseCategories,
+  type BankTransactionDirection,
+  type BankTransactionInput,
+} from "./bank-transaction";
 
 export type BankTransactionDraft = {
   amount: string;
   description: string;
+  category: string;
   accountId: string;
   date: string;
 };
@@ -11,6 +16,11 @@ export type BankTransactionDraft = {
 export type BankTransactionFieldErrors = Partial<
   Record<keyof BankTransactionDraft, string>
 >;
+
+export const bankTransactionEntryLabels = {
+  credit: { account: "Destination account", date: "Receipt date" },
+  debit: { account: "Source account", date: "Expense date" },
+} as const;
 
 export function getLocalDateKey(date = new Date()) {
   const year = String(date.getFullYear()).padStart(4, "0");
@@ -54,6 +64,7 @@ export function createBankTransactionDraft(): BankTransactionDraft {
   return {
     amount: "",
     description: "",
+    category: "",
     accountId: "",
     date: formatMovementDateInput(getLocalDateKey()),
   };
@@ -67,7 +78,8 @@ export function getSelectedAccount(
   return accounts.find((account) => account.id === accountId);
 }
 
-export function reviewReceivedTransfer(
+export function reviewBankTransaction(
+  direction: BankTransactionDirection,
   draft: BankTransactionDraft,
   accounts: readonly BankAccount[],
 ):
@@ -76,6 +88,10 @@ export function reviewReceivedTransfer(
   const errors: BankTransactionFieldErrors = {};
   const amountInCents = parseAmountInCents(draft.amount);
   const description = draft.description.trim();
+  const category =
+    direction === "credit"
+      ? "transfers"
+      : bankExpenseCategories.find((category) => category === draft.category);
   const account = getSelectedAccount(accounts, draft.accountId);
   const movementDate = parseMovementDate(draft.date);
 
@@ -84,15 +100,25 @@ export function reviewReceivedTransfer(
       "Enter an amount greater than zero with up to two decimal places.";
   }
   if (!description) errors.description = "Enter a description.";
-  if (!account) errors.accountId = "Select a destination account.";
+  if (!category) errors.category = "Select an expense category.";
+  if (!account) {
+    errors.accountId =
+      direction === "credit"
+        ? "Select a destination account."
+        : "Select a source account.";
+  }
   if (!movementDate) errors.date = "Enter a valid date in DD/MM/YYYY format.";
   else if (movementDate > getLocalDateKey()) {
-    errors.date = "The receipt date cannot be in the future.";
+    errors.date =
+      direction === "credit"
+        ? "The receipt date cannot be in the future."
+        : "The expense date cannot be in the future.";
   }
 
   if (
     amountInCents === undefined ||
     !description ||
+    !category ||
     !account ||
     !movementDate ||
     errors.date
@@ -102,8 +128,8 @@ export function reviewReceivedTransfer(
 
   return {
     transaction: {
-      direction: "credit",
-      category: "transfers",
+      direction,
+      category,
       amountInCents,
       description,
       accountId: account.id,

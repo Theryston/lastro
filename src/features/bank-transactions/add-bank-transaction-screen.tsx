@@ -18,12 +18,13 @@ import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
 import {
   getSignedAmountInCents,
   getTransactionTypeLabel,
+  type BankTransactionDirection,
   type BankTransactionInput,
 } from "./bank-transaction";
 import { registerBankTransaction } from "./bank-transaction-collection";
 import {
   createBankTransactionDraft,
-  reviewReceivedTransfer,
+  reviewBankTransaction,
   type BankTransactionDraft,
   type BankTransactionFieldErrors,
 } from "./bank-transaction-entry";
@@ -41,8 +42,13 @@ type ReviewedTransaction = {
 
 type Stage =
   | { kind: "choose" }
-  | { kind: "form" }
+  | { kind: "form"; direction: BankTransactionDirection }
   | (ReviewedTransaction & { kind: "review" | "confirmation" });
+
+const transactionChoices = [
+  { direction: "credit", section: "Income", icon: "↙" },
+  { direction: "debit", section: "Expenses", icon: "↗" },
+] as const;
 
 export default function AddBankTransactionScreen() {
   const router = useRouter();
@@ -58,7 +64,7 @@ export default function AddBankTransactionScreen() {
     if (saveStatus.current === "saving") return;
 
     if (stage.kind === "review") {
-      setStage({ kind: "form" });
+      setStage({ kind: "form", direction: stage.transaction.direction });
     } else if (stage.kind === "form") {
       Keyboard.dismiss();
       setStage({ kind: "choose" });
@@ -67,7 +73,7 @@ export default function AddBankTransactionScreen() {
     } else {
       router.replace("/");
     }
-  }, [router, stage.kind]);
+  }, [router, stage]);
 
   useFocusEffect(
     useCallback(() => {
@@ -82,10 +88,10 @@ export default function AddBankTransactionScreen() {
     }, [goBack]),
   );
 
-  function startTransfer() {
+  function startTransaction(direction: BankTransactionDirection) {
     setDraft(createBankTransactionDraft());
     setErrors({});
-    setStage({ kind: "form" });
+    setStage({ kind: "form", direction });
   }
 
   function changeField(field: keyof BankTransactionDraft, value: string) {
@@ -93,10 +99,10 @@ export default function AddBankTransactionScreen() {
     setErrors((previous) => ({ ...previous, [field]: undefined }));
   }
 
-  function reviewTransfer() {
+  function reviewTransaction(direction: BankTransactionDirection) {
     if (accounts.status !== "ready") return;
 
-    const result = reviewReceivedTransfer(draft, accounts.accounts);
+    const result = reviewBankTransaction(direction, draft, accounts.accounts);
     if ("errors" in result) {
       setErrors(result.errors);
       return;
@@ -111,7 +117,7 @@ export default function AddBankTransactionScreen() {
     });
   }
 
-  async function confirmTransfer(reviewed: ReviewedTransaction) {
+  async function confirmTransaction(reviewed: ReviewedTransaction) {
     if (saveStatus.current !== "idle") return;
 
     saveStatus.current = "saving";
@@ -134,54 +140,62 @@ export default function AddBankTransactionScreen() {
   if (stage.kind === "choose") {
     return (
       <BankTransactionPage key="choose" title="Add transaction" onBack={goBack}>
-        <View className="gap-2">
-          <Text
-            accessibilityRole="header"
-            className="font-emphasis text-section text-ink"
-          >
-            Income
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={startTransfer}
-            className="active:opacity-75"
-          >
-            <Card>
-              <View className="flex-row items-center gap-3">
-                <View
-                  importantForAccessibility="no-hide-descendants"
-                  className="size-[38px] items-center justify-center rounded-field bg-mint"
-                >
-                  <Text className="font-emphasis text-section text-positive">
-                    ↙
+        {transactionChoices.map(({ direction, section, icon }) => (
+          <View key={direction} className="gap-2">
+            <Text
+              accessibilityRole="header"
+              className="font-emphasis text-section text-ink"
+            >
+              {section}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => startTransaction(direction)}
+              className="active:opacity-75"
+            >
+              <Card>
+                <View className="flex-row items-center gap-3">
+                  <View
+                    importantForAccessibility="no-hide-descendants"
+                    className="size-[38px] items-center justify-center rounded-field bg-mint"
+                  >
+                    <Text className="font-emphasis text-section text-positive">
+                      {icon}
+                    </Text>
+                  </View>
+                  <Text className="flex-1 font-emphasis text-body text-ink">
+                    {getTransactionTypeLabel(direction)}
                   </Text>
+                  <Image
+                    accessible={false}
+                    source={require("../../shared/ui/assets/chevron-right.png")}
+                    tintColor={colors.positive}
+                  />
                 </View>
-                <Text className="flex-1 font-emphasis text-body text-ink">
-                  Received transfer
-                </Text>
-                <Image
-                  accessible={false}
-                  source={require("../../shared/ui/assets/chevron-right.png")}
-                  tintColor={colors.positive}
-                />
-              </View>
-            </Card>
-          </Pressable>
-        </View>
+              </Card>
+            </Pressable>
+          </View>
+        ))}
       </BankTransactionPage>
     );
   }
 
   if (stage.kind === "form") {
+    const { direction } = stage;
     return (
-      <BankTransactionPage key="form" title="Received transfer" onBack={goBack}>
+      <BankTransactionPage
+        key="form"
+        title={getTransactionTypeLabel(direction)}
+        onBack={goBack}
+      >
         {accounts.status === "ready" && accounts.accounts.length > 0 ? (
           <BankTransactionForm
+            direction={direction}
             accounts={accounts.accounts}
             draft={draft}
             errors={errors}
             onChange={changeField}
-            onReview={reviewTransfer}
+            onReview={() => reviewTransaction(direction)}
           />
         ) : (
           <Card>
@@ -194,7 +208,7 @@ export default function AddBankTransactionScreen() {
                   {
                     loading: "Loading accounts…",
                     failed: "Could not load bank accounts.",
-                    ready: "Add a bank account to record this transfer.",
+                    ready: "Add a bank account to record this transaction.",
                   }[accounts.status]
                 }
               </Text>
@@ -223,7 +237,11 @@ export default function AddBankTransactionScreen() {
     return (
       <BankTransactionPage
         key="confirmation"
-        title="Transfer recorded"
+        title={
+          transaction.direction === "credit"
+            ? "Transfer recorded"
+            : "Expense recorded"
+        }
         onBack={goBack}
       >
         <BankTransactionSummary
@@ -288,7 +306,7 @@ export default function AddBankTransactionScreen() {
       <Button
         label={isSaving ? "Saving transaction…" : "Confirm"}
         disabled={isSaving}
-        onPress={() => void confirmTransfer(stage)}
+        onPress={() => void confirmTransaction(stage)}
       />
     </BankTransactionPage>
   );
