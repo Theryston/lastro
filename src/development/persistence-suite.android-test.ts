@@ -1,5 +1,47 @@
 const cases = [
   {
+    name: "bank recurrence archive test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-management.android-test")
+      ).testBankRecurrenceArchiveReopen(),
+  },
+  {
+    name: "bank recurrence ending test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-management.android-test")
+      ).testBankRecurrenceEndingReopen(),
+  },
+  {
+    name: "bank recurrence category test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-management.android-test")
+      ).testBankRecurrenceCategoryReopen(),
+  },
+  {
+    name: "bank recurrence skip test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-skip.android-test")
+      ).testBankRecurrenceSkipReopen(),
+  },
+  {
+    name: "monthly bank fixed costs test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/monthly-fixed-costs.android-test")
+      ).testMonthlyFixedCosts(),
+  },
+  {
+    name: "bank statement recurrence test",
+    run: async () =>
+      (
+        await import("../features/bank-accounts/bank-statement.android-test")
+      ).testBankStatementRecurrencesReopen(),
+  },
+  {
     name: "bank transaction update test",
     run: async () =>
       (
@@ -47,6 +89,27 @@ const cases = [
       (
         await import("../features/bank-transactions/bank-transaction-collection.android-test")
       ).testBankTransactionDatabaseReopen(),
+  },
+  {
+    name: "bank recurrence persistence test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-collection.android-test")
+      ).testBankRecurrenceDatabaseReopen(),
+  },
+  {
+    name: "bank recurrence confirmation test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-confirmation.android-test")
+      ).testBankRecurrenceConfirmationReopen(),
+  },
+  {
+    name: "bank recurrence correction and undo test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-correction.android-test")
+      ).testBankRecurrenceCorrectionReopen(),
   },
 ];
 

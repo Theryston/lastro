@@ -7,6 +7,7 @@ import {
   type BankAccount,
 } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
+import { EditBankRecurrenceDebitDate } from "../bank-recurrences/edit-bank-recurrence-debit-date";
 import type { BankTransaction, BankTransactionInput } from "./bank-transaction";
 import {
   getBankTransactionCollection,
@@ -163,6 +164,17 @@ export default function EditBankTransactionScreen() {
       });
     }
   }, [router, transactionId]);
+
+  if (transaction?.recurrenceCharge) {
+    return (
+      <EditBankRecurrenceDebitDate
+        key={transaction.id}
+        transactionId={transaction.id}
+        movementDate={transaction.movementDate}
+        returnToDetail={returnToDetail}
+      />
+    );
+  }
 
   if (transaction && accounts.status === "ready") {
     return (

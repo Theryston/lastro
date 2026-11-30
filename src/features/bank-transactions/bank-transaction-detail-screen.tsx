@@ -5,6 +5,9 @@ import { Alert, BackHandler, Text } from "react-native";
 import { Button } from "../../shared/ui/button";
 import { getBankAccountName } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
+import { getBankRecurrenceCollection } from "../bank-recurrences/bank-recurrence-collection";
+import { undoBankRecurrenceConfirmation } from "../bank-recurrences/bank-recurrence-confirmation";
+import { getBankRecurrenceChargeHref } from "../bank-recurrences/bank-recurrence-routes";
 import {
   getSignedAmountInCents,
   getTransactionTypeLabel,
@@ -33,16 +36,19 @@ export default function BankTransactionDetailScreen() {
     accountId?: string;
     month?: string;
   }>();
-  const [deleteStatus, setDeleteStatus] = useState<
-    "idle" | "deleting" | "failed"
+  const [removalStatus, setRemovalStatus] = useState<
+    "idle" | "deleting" | "undoing" | "failed"
   >("idle");
-  const deleting = useRef(false);
+  const removing = useRef(false);
+  const isRemoving =
+    removalStatus === "deleting" || removalStatus === "undoing";
   const state = useBankTransactions();
   const accounts = useBankAccounts();
   const transaction =
     state.status === "ready"
       ? state.transactions.find(({ id }) => id === transactionId)
       : undefined;
+  const linkedCharge = transaction?.recurrenceCharge;
   const account =
     transaction && accounts.status === "ready"
       ? accounts.accounts.find(({ id }) => id === transaction.accountId)
@@ -52,14 +58,14 @@ export default function BankTransactionDetailScreen() {
     useCallback(() => {
       const subscription = BackHandler.addEventListener(
         "hardwareBackPress",
-        () => deleting.current,
+        () => removing.current,
       );
       return () => subscription.remove();
     }, []),
   );
 
   function goBack() {
-    if (deleting.current) return;
+    if (removing.current) return;
 
     if (router.canGoBack()) {
       router.back();
@@ -68,7 +74,21 @@ export default function BankTransactionDetailScreen() {
     }
   }
 
-  function returnAfterDeletion(transaction: BankTransaction) {
+  function returnAfterRemoval(transaction: BankTransaction) {
+    if (
+      transaction.recurrenceCharge &&
+      (!source || source === "recurrence-charge")
+    ) {
+      if (source === "recurrence-charge" && router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace(
+          getBankRecurrenceChargeHref(transaction.recurrenceCharge),
+        );
+      }
+      return;
+    }
+
     if (
       (source === "account-statement" ||
         source === "consolidated-statement" ||
@@ -111,34 +131,48 @@ export default function BankTransactionDetailScreen() {
     }
   }
 
-  async function deleteTransaction(transaction: BankTransaction) {
-    if (deleting.current) return;
+  async function removeTransaction(transaction: BankTransaction) {
+    if (removing.current) return;
 
-    deleting.current = true;
-    setDeleteStatus("deleting");
+    removing.current = true;
+    const isRecurring = Boolean(transaction.recurrenceCharge);
+    setRemovalStatus(isRecurring ? "undoing" : "deleting");
     try {
       const transactions = await getBankTransactionCollection();
-      await deleteBankTransaction(transactions, transaction.id);
+      if (isRecurring) {
+        const recurrences = await getBankRecurrenceCollection();
+        await undoBankRecurrenceConfirmation(
+          recurrences,
+          transactions,
+          transaction.id,
+        );
+      } else {
+        await deleteBankTransaction(transactions, transaction.id);
+      }
     } catch (error: unknown) {
-      console.error("Lastro could not delete the bank transaction.", error);
-      deleting.current = false;
-      setDeleteStatus("failed");
+      console.error("Lastro could not remove the bank transaction.", error);
+      removing.current = false;
+      setRemovalStatus("failed");
       return;
     }
 
-    returnAfterDeletion(transaction);
+    returnAfterRemoval(transaction);
   }
 
-  function confirmDeletion(transaction: BankTransaction) {
+  function confirmRemoval(transaction: BankTransaction) {
+    const isRecurring = Boolean(transaction.recurrenceCharge);
+
     Alert.alert(
-      "Delete transaction?",
-      "This transaction will be permanently removed from your history.",
+      isRecurring ? "Undo confirmation?" : "Delete transaction?",
+      isRecurring
+        ? "This debit will be removed from your bank statements."
+        : "This transaction will be permanently removed from your history.",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Delete",
+          text: isRecurring ? "Undo confirmation" : "Delete",
           style: "destructive",
-          onPress: () => void deleteTransaction(transaction),
+          onPress: () => void removeTransaction(transaction),
         },
       ],
       { cancelable: true },
@@ -149,19 +183,25 @@ export default function BankTransactionDetailScreen() {
     <BankTransactionPage
       title="Transaction details"
       onBack={goBack}
-      backDisabled={deleteStatus === "deleting"}
+      backDisabled={isRemoving}
     >
-      {deleteStatus === "deleting" ? (
+      {isRemoving ? (
         <Text
           accessibilityLiveRegion="polite"
           className="font-body text-body text-muted"
         >
-          Deleting transaction…
+          {removalStatus === "undoing"
+            ? "Undoing confirmation…"
+            : "Deleting transaction…"}
         </Text>
       ) : transaction ? (
         <>
           <BankTransactionSummary
-            label={getTransactionTypeLabel(transaction.direction)}
+            label={
+              linkedCharge
+                ? "Recurring debit"
+                : getTransactionTypeLabel(transaction.direction)
+            }
             amountInCents={getSignedAmountInCents(transaction)}
           />
           <BankTransactionFields
@@ -173,7 +213,7 @@ export default function BankTransactionDetailScreen() {
             }
           />
           <Button
-            label="Edit transaction"
+            label={linkedCharge ? "Edit actual debit date" : "Edit transaction"}
             onPress={() =>
               router.push({
                 pathname: "/bank-transactions/[transactionId]/edit",
@@ -181,6 +221,15 @@ export default function BankTransactionDetailScreen() {
               })
             }
           />
+          {linkedCharge && (
+            <Button
+              label="View charge"
+              variant="secondary"
+              onPress={() =>
+                router.navigate(getBankRecurrenceChargeHref(linkedCharge))
+              }
+            />
+          )}
           {account && (
             <Button
               label="View account"
@@ -196,18 +245,20 @@ export default function BankTransactionDetailScreen() {
               }
             />
           )}
-          {deleteStatus === "failed" && (
+          {removalStatus === "failed" && (
             <Text
               accessibilityRole="alert"
               className="font-body text-body text-negative"
             >
-              Could not delete the transaction. Try again.
+              {linkedCharge
+                ? "Could not undo confirmation. Try again."
+                : "Could not delete the transaction. Try again."}
             </Text>
           )}
           <Button
-            label="Delete transaction"
+            label={linkedCharge ? "Undo confirmation" : "Delete transaction"}
             variant="secondary"
-            onPress={() => confirmDeletion(transaction)}
+            onPress={() => confirmRemoval(transaction)}
           />
         </>
       ) : (

@@ -5,10 +5,12 @@ import colors from "./colors.json";
 export function StatementMonthButton({
   direction,
   label,
+  tone,
   onPress,
 }: {
   direction: "previous" | "next";
   label: string;
+  tone?: "summary";
   onPress?: () => void;
 }) {
   return (
@@ -23,7 +25,7 @@ export function StatementMonthButton({
       <Image
         accessible={false}
         source={require("./assets/chevron-right.png")}
-        tintColor={colors.positive}
+        tintColor={tone === "summary" ? colors.light : colors.positive}
         className={direction === "previous" ? "rotate-180" : undefined}
       />
     </Pressable>
