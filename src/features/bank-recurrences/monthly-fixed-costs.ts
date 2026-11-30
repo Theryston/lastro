@@ -27,10 +27,21 @@ export function getMonthlyFixedCosts(
     ({ status }) =>
       status === "scheduled" || status === "pending" || status === "confirmed",
   );
+  const endedRecurrences = recurrences
+    .filter(
+      (recurrence): recurrence is BankRecurrence & { endedOn: string } =>
+        recurrence.endedOn !== undefined,
+    )
+    .sort(
+      (first, second) =>
+        second.endedOn.localeCompare(first.endedOn) ||
+        first.id.localeCompare(second.id),
+    );
 
   return {
     ...month,
     charges,
+    endedRecurrences,
     chargeCount: charges.length,
     totalInCents: charges.reduce(
       (total, { amountInCents }) => total + BigInt(amountInCents),

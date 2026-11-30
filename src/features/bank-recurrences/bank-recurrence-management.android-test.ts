@@ -66,6 +66,68 @@ function createRecurrenceCollections(persistence: Persistence) {
   };
 }
 
+export function testBankRecurrenceArchiveReopen() {
+  const skipped = { recurrenceId, scheduledDate: today };
+
+  return testCollectionReopen(
+    "lastro-bank-recurrence-archive-test",
+    createRecurrenceCollections,
+    async ({ recurrences, transactions, skips }) => {
+      await registerBankRecurrence(
+        recurrences,
+        recurrenceId,
+        { ...terms, firstScheduledDate: today },
+        today,
+      );
+      await skipBankRecurrenceCharge(
+        recurrences,
+        transactions,
+        skips,
+        skipped,
+        today,
+      );
+      await endBankRecurrence(recurrences, recurrenceId, today);
+    },
+    ({ recurrences, transactions, skips }) => {
+      const fixedCosts = getMonthlyFixedCosts(
+        recurrences.toArray,
+        transactions.toArray,
+        new Date(2026, 10, 8),
+        "2026-11",
+        skips.toArray,
+      );
+      const [endedRecurrence] = fixedCosts.endedRecurrences;
+      if (
+        fixedCosts.charges.length !== 0 ||
+        fixedCosts.chargeCount !== 0 ||
+        fixedCosts.totalInCents !== 0n ||
+        fixedCosts.endedRecurrences.length !== 1 ||
+        endedRecurrence?.id !== recurrenceId ||
+        endedRecurrence.endedOn !== today
+      ) {
+        throw new Error(
+          "An ended recurrence with only skipped history must be available from an empty month after relaunch.",
+        );
+      }
+
+      const history = getBankRecurrenceHistory(
+        endedRecurrence,
+        today,
+        transactions.toArray,
+        today,
+        skips.toArray,
+      );
+      if (
+        history.length !== 1 ||
+        history[0].scheduledDate !== skipped.scheduledDate ||
+        history[0].status !== "skipped"
+      ) {
+        throw new Error("The ended recurrence must retain its skipped charge.");
+      }
+    },
+  );
+}
+
 export function testBankRecurrenceCategoryReopen() {
   const skipped = { recurrenceId, scheduledDate: "2026-11-01" };
   const confirmed = { recurrenceId, scheduledDate: "2026-11-22" };

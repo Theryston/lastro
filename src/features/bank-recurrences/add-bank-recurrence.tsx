@@ -3,7 +3,10 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { BackHandler, Keyboard, Text, View } from "react-native";
 
-import { getLocalDateKey } from "../../shared/finance/local-date";
+import {
+  getLocalDateKey,
+  isLocalDateOnOrAfter,
+} from "../../shared/finance/local-date";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import {
@@ -84,7 +87,7 @@ export function AddBankRecurrence({ onCancel }: { onCancel: () => void }) {
   async function save({ id, recurrence }: ReviewedRecurrence) {
     if (saving.current) return;
     const today = getLocalDateKey();
-    if (recurrence.firstScheduledDate < today) {
+    if (!isLocalDateOnOrAfter(recurrence.firstScheduledDate, today)) {
       setErrors({ date: "The first charge date must be today or later." });
       setReviewed(undefined);
       return;

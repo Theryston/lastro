@@ -1,6 +1,6 @@
 import {
+  getLocalCalendarMonth,
   getLocalDateKey,
-  isLocalDateKey,
 } from "../../shared/finance/local-date";
 import {
   getBankRecurrenceCharges,
@@ -15,18 +15,6 @@ import {
 import type { BankTransaction } from "../bank-transactions/bank-transaction";
 import { compareBankTransactionsByRecency } from "../bank-transactions/bank-transaction-order";
 import type { BankAccount } from "./bank-account";
-
-function shiftMonth(month: string, offset: -1 | 1) {
-  const date = new Date(`${month}-01T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() + offset);
-  return date.toISOString().slice(0, 7);
-}
-
-function getMonthEnd(month: string) {
-  const date = new Date(`${month}-01T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() + 1, 0);
-  return date.toISOString().slice(0, 10);
-}
 
 export function getBankStatement({
   accounts,
@@ -68,13 +56,8 @@ export function getBankStatement({
     earliestMovementMonth,
   );
 
-  const month =
-    requestedMonth && isLocalDateKey(`${requestedMonth}-01`)
-      ? requestedMonth
-      : currentMonth;
-
-  const firstDate = `${month}-01`;
-  const lastDate = getMonthEnd(month);
+  const { month, firstDate, lastDate, previousMonth, nextMonth } =
+    getLocalCalendarMonth(today, requestedMonth);
   const range = {
     from: firstDate,
     through: lastDate,
@@ -86,11 +69,11 @@ export function getBankStatement({
     isOpenBankRecurrenceCharge,
   );
   const overdueCharges =
-    month === currentMonth && earliestMonth < currentMonth
+    month === currentMonth && previousMonth && earliestMonth < currentMonth
       ? getBankRecurrenceCharges(scopedRecurrences, {
           ...range,
           from: `${earliestMonth}-01`,
-          through: getMonthEnd(shiftMonth(month, -1)),
+          through: getLocalCalendarMonth(today, previousMonth).lastDate,
         }).filter(({ status }) => status === "pending")
       : [];
   const reportingDate = month === currentMonth ? todayKey : lastDate;
@@ -113,7 +96,7 @@ export function getBankStatement({
     overdueCharges,
     month,
     firstDate,
-    previousMonth: month > earliestMonth ? shiftMonth(month, -1) : undefined,
-    nextMonth: month < "9999-12" ? shiftMonth(month, 1) : undefined,
+    previousMonth: month > earliestMonth ? previousMonth : undefined,
+    nextMonth,
   };
 }

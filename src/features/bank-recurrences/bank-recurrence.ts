@@ -87,6 +87,16 @@ export function isBankRecurrenceDateAfterEnd(
   return recurrence.endedOn !== undefined && scheduledDate > recurrence.endedOn;
 }
 
+export function canReopenBankRecurrenceCharge(
+  recurrence: BankRecurrence,
+  charge: BankRecurrenceCharge | undefined,
+) {
+  return (
+    charge?.status === "skipped" &&
+    !isBankRecurrenceDateAfterEnd(recurrence, charge.scheduledDate)
+  );
+}
+
 export function getBankRecurrenceDebitId({
   recurrenceId,
   scheduledDate,
