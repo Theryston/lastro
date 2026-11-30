@@ -44,6 +44,15 @@ if (__DEV__ && process.env.EXPO_PUBLIC_RUN_PERSISTENCE_TEST === "1") {
       (error: unknown) =>
         console.error("Lastro credit card persistence test failed.", error),
     );
+  void import("../features/bank-transactions/bank-transaction-deletion.android-test")
+    .then(({ testBankTransactionDeletionReopen }) =>
+      testBankTransactionDeletionReopen(),
+    )
+    .then(
+      () => console.info("Lastro bank transaction deletion test passed."),
+      (error: unknown) =>
+        console.error("Lastro bank transaction deletion test failed.", error),
+    );
   void import("../features/bank-transactions/bank-transaction-collection.android-test")
     .then(({ testBankTransactionDatabaseReopen }) =>
       testBankTransactionDatabaseReopen(),
