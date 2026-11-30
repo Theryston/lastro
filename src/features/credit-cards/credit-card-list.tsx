@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Image, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
@@ -9,28 +9,46 @@ import { formatCreditCardAmount, type CreditCard } from "./credit-card";
 import { useCreditCards } from "./use-credit-cards";
 
 function CreditCardRow({ card }: { card: CreditCard }) {
+  const router = useRouter();
+  const limit = formatCreditCardAmount(card.limitInCents);
+
   return (
-    <Card>
-      <View className="gap-2">
-        <View className="flex-row items-center gap-2">
-          <Image
-            accessible={false}
-            source={require("../../shared/ui/assets/statement.png")}
-            tintColor={colors.positive}
-            className="size-5"
-          />
-          <Text className="shrink font-emphasis text-section text-ink">
-            {card.name}
-          </Text>
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Open statement for ${card.name}, credit limit ${limit}`}
+      className="active:opacity-75"
+      onPress={() =>
+        router.push({
+          pathname: "/statement/[cardId]",
+          params: { cardId: card.id },
+        })
+      }
+    >
+      <Card>
+        <View className="gap-2">
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="shrink font-emphasis text-section text-ink">
+              {card.name}
+            </Text>
+            <Image
+              accessible={false}
+              source={require("../../shared/ui/assets/statement.png")}
+              tintColor={colors.positive}
+              className="size-5"
+            />
+          </View>
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <Text className="font-body text-body text-muted">Credit limit</Text>
+            <Text className="font-strong text-body text-ink">{limit}</Text>
+          </View>
+          <View className="items-center rounded-field border border-line p-2">
+            <Text className="font-emphasis text-body text-forest">
+              Open statement
+            </Text>
+          </View>
         </View>
-        <View className="flex-row flex-wrap items-center justify-between gap-2">
-          <Text className="font-body text-body text-muted">Credit limit</Text>
-          <Text className="font-strong text-body text-ink">
-            {formatCreditCardAmount(card.limitInCents)}
-          </Text>
-        </View>
-      </View>
-    </Card>
+      </Card>
+    </Pressable>
   );
 }
 
