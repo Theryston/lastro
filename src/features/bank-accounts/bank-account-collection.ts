@@ -1,0 +1,62 @@
+import { createCollection } from "@tanstack/db";
+import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
+import { randomUUID } from "expo-crypto";
+
+import { getAppPersistence } from "../../shared/persistence/local-database";
+import type { BankAccount } from "./bank-account";
+
+export function createBankAccountCollection(
+  persistence: Awaited<ReturnType<typeof getAppPersistence>>,
+) {
+  return createCollection(
+    persistedCollectionOptions<BankAccount, string>({
+      id: "bank-accounts",
+      getKey: (account) => account.id,
+      persistence,
+      schemaVersion: 1,
+    }),
+  );
+}
+
+let bankAccountCollection:
+  Promise<ReturnType<typeof createBankAccountCollection>> | undefined;
+
+export function getBankAccountCollection() {
+  bankAccountCollection ??= getAppPersistence()
+    .then(createBankAccountCollection)
+    .catch((error: unknown) => {
+      bankAccountCollection = undefined;
+      throw error;
+    });
+
+  return bankAccountCollection;
+}
+
+export class BankAccountNameRequiredError extends Error {}
+
+export async function registerBankAccount({
+  name,
+  type,
+}: Pick<BankAccount, "name" | "type">) {
+  const trimmedName = name.trim();
+  if (!trimmedName) {
+    throw new BankAccountNameRequiredError("Enter an account name.");
+  }
+
+  const accounts = await getBankAccountCollection();
+  await accounts.preload();
+
+  const lastRegistrationOrder = accounts.toArray.reduce(
+    (latest, account) => Math.max(latest, account.registrationOrder),
+    0,
+  );
+
+  await accounts
+    .insert({
+      id: randomUUID(),
+      name: trimmedName,
+      type,
+      registrationOrder: lastRegistrationOrder + 1,
+    })
+    .when("settled");
+}

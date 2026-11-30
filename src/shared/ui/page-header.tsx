@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Image, Text, View } from "react-native";
 
 const headerDate = new Intl.DateTimeFormat("en-GB", {
@@ -6,7 +7,15 @@ const headerDate = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-export function PageHeader({ title, date }: { title: string; date?: Date }) {
+export function PageHeader({
+  title,
+  date,
+  navigation,
+}: {
+  title: string;
+  date?: Date;
+  navigation?: ReactNode;
+}) {
   return (
     <View className="gap-section">
       <View className="flex-row items-center justify-between gap-3">
@@ -23,12 +32,15 @@ export function PageHeader({ title, date }: { title: string; date?: Date }) {
           </Text>
         )}
       </View>
-      <Text
-        accessibilityRole="header"
-        className="font-emphasis text-title text-ink"
-      >
-        {title}
-      </Text>
+      <View className="gap-2">
+        {navigation}
+        <Text
+          accessibilityRole="header"
+          className="font-emphasis text-title text-ink"
+        >
+          {title}
+        </Text>
+      </View>
     </View>
   );
 }
