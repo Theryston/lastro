@@ -1,4 +1,4 @@
-import { getLocalDateKey } from "../../shared/ui/local-date";
+import { dateFromLocalKey, getLocalDateKey } from "../../shared/ui/local-date";
 import type { CreditCard } from "./credit-card";
 import type { CreditCardPurchase } from "./credit-card-purchase";
 
@@ -35,12 +35,24 @@ export function getCreditCardStatementForDate(card: CreditCard, date: Date) {
   return { closingDate, dueDate, previousClosingDate };
 }
 
-export function getCurrentCreditCardStatement(
+export function getCreditCardStatement(
   card: CreditCard,
   today: Date,
-  purchases: readonly CreditCardPurchase[] = [],
+  purchases: readonly CreditCardPurchase[],
+  requestedMonth?: string,
 ) {
-  const dates = getCreditCardStatementForDate(card, today);
+  const openDates = getCreditCardStatementForDate(card, today);
+  const openMonth = getLocalDateKey(openDates.closingDate).slice(0, 7);
+  const dates =
+    typeof requestedMonth === "string" &&
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) &&
+    requestedMonth >= "0001-01" &&
+    requestedMonth < openMonth
+      ? getCreditCardStatementForDate(
+          card,
+          dateFromLocalKey(`${requestedMonth}-01`),
+        )
+      : openDates;
   const close = getLocalDateKey(dates.closingDate);
   const previousClose = getLocalDateKey(dates.previousClosingDate);
   const statementPurchases = purchases.filter(
@@ -50,9 +62,12 @@ export function getCurrentCreditCardStatement(
       purchase.purchaseDate <= close,
   );
 
+  const month = close.slice(0, 7);
+  const status = month === openMonth ? "Open" : "Closed";
   return {
     ...dates,
-    month: close.slice(0, 7),
+    month,
+    status,
     purchases: statementPurchases,
     totalInCents: statementPurchases.reduce(
       (total, purchase) => total + BigInt(purchase.amountInCents),
@@ -60,3 +75,5 @@ export function getCurrentCreditCardStatement(
     ),
   };
 }
+
+export type CreditCardStatement = ReturnType<typeof getCreditCardStatement>;
