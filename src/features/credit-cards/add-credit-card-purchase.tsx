@@ -259,18 +259,30 @@ export function AddCreditCardPurchase({
       />
       <TransactionFields rows={rows} />
       {confirmed ? (
-        <Button
-          label="View statement"
-          onPress={() =>
-            router.push({
-              pathname: "/statement/[cardId]",
-              params: {
-                cardId: purchase.cardId,
-                month: getLocalDateKey(closingDate).slice(0, 7),
-              },
-            })
-          }
-        />
+        <>
+          <Button
+            label="View statement"
+            onPress={() =>
+              router.push({
+                pathname: "/statement/[cardId]",
+                params: {
+                  cardId: purchase.cardId,
+                  month: getLocalDateKey(closingDate).slice(0, 7),
+                },
+              })
+            }
+          />
+          <Button
+            label="View purchase"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: "/credit-card-purchases/[purchaseId]",
+                params: { purchaseId: id },
+              })
+            }
+          />
+        </>
       ) : (
         <>
           {saveError && (
