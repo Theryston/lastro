@@ -16,7 +16,10 @@ export class CreditCardRegistrationError extends Error {
 }
 
 function parseLimit(value: string) {
-  const limit = value.trim();
+  let limit = value.trim();
+  if (/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?$/.test(limit)) {
+    limit = limit.replaceAll(".", "");
+  }
   if (!/^(?:\d+(?:[,.]\d{1,2})?|[,.]\d{1,2})$/.test(limit)) return;
 
   const [whole, fraction = ""] = limit.split(/[,.]/);

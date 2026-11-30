@@ -1,8 +1,7 @@
 import { useRouter } from "expo-router";
 import type { PropsWithChildren } from "react";
-import { Image, Pressable, Text } from "react-native";
 
-import colors from "../../shared/ui/colors.json";
+import { BackLink } from "../../shared/ui/back-link";
 import { Page } from "../../shared/ui/page";
 
 export function BankAccountPage({
@@ -17,23 +16,12 @@ export function BankAccountPage({
       title={title}
       includeBottomInset
       navigation={
-        <Pressable
-          accessibilityRole="link"
+        <BackLink
+          label="Overview"
           accessibilityLabel="Back to Overview"
           disabled={backDisabled}
           onPress={() => router.dismissTo("/")}
-          className="min-h-11 flex-row items-center gap-1 self-start active:opacity-75 disabled:opacity-50"
-        >
-          <Image
-            accessible={false}
-            source={require("../../shared/ui/assets/chevron-right.png")}
-            tintColor={colors.positive}
-            className="rotate-180"
-          />
-          <Text className="font-emphasis text-body text-positive">
-            Overview
-          </Text>
-        </Pressable>
+        />
       }
     >
       {children}

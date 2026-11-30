@@ -1,0 +1,31 @@
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+const monthFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  month: "long",
+  year: "numeric",
+});
+
+function toUtcCalendarDate(date: Date) {
+  // Preserve the device's calendar fields when its time zone changes.
+  const calendarDate = new Date(0);
+  calendarDate.setUTCFullYear(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  );
+  return calendarDate;
+}
+
+export function formatLocalDate(date: Date) {
+  return dateFormat.format(toUtcCalendarDate(date));
+}
+
+export function formatLocalMonth(date: Date) {
+  return monthFormat.format(toUtcCalendarDate(date));
+}

@@ -3,22 +3,12 @@ import { Image, Pressable, Text, View } from "react-native";
 
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
+import { formatLocalDate, formatLocalMonth } from "../../shared/ui/local-date";
 import { Page } from "../../shared/ui/page";
 import { formatCreditCardAmount } from "./credit-card";
 import { getCurrentCreditCardStatement } from "./credit-card-statement";
 import { useCreditCards } from "./use-credit-cards";
 import { useStatementDate } from "./use-statement-date";
-
-const cycleFormat = new Intl.DateTimeFormat("en-GB", {
-  month: "long",
-  year: "numeric",
-});
-
-const statementDateFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
 
 const statementMessages = {
   loading: "Loading statement…",
@@ -43,7 +33,7 @@ export default function CreditCardStatementScreen() {
         <>
           <Card>
             <Text className="text-center font-emphasis text-body text-ink">
-              {cycleFormat.format(statement.closingDate)}
+              {formatLocalMonth(statement.closingDate)}
             </Text>
           </Card>
           <Card tone="summary">
@@ -72,13 +62,13 @@ export default function CreditCardStatementScreen() {
                   Closing date
                 </Text>
                 <Text className="font-emphasis text-body text-ink">
-                  {statementDateFormat.format(statement.closingDate)}
+                  {formatLocalDate(statement.closingDate)}
                 </Text>
               </View>
               <View className="flex-1 gap-1 border-l border-line pl-3">
                 <Text className="font-body text-body text-muted">Due date</Text>
                 <Text className="font-emphasis text-body text-ink">
-                  {statementDateFormat.format(statement.dueDate)}
+                  {formatLocalDate(statement.dueDate)}
                 </Text>
               </View>
             </View>

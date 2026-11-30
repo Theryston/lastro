@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
 import { Image, Text, View } from "react-native";
 
-const headerDate = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+import { formatLocalDate } from "./local-date";
 
 export function PageHeader({
   title,
@@ -28,7 +24,7 @@ export function PageHeader({
         </View>
         {date && (
           <Text className="shrink text-right font-emphasis text-body text-ink">
-            {headerDate.format(date)}
+            {formatLocalDate(date)}
           </Text>
         )}
       </View>
