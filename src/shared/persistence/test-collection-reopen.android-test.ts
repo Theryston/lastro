@@ -13,7 +13,8 @@ export async function testCollectionReopen<Collection extends TestCollection>(
   databasePrefix: string,
   createCollection: (persistence: Persistence) => Collection,
   write: (collection: Collection) => Promise<void>,
-  verify: (collection: Collection) => void,
+  verify: (collection: Collection) => void | Promise<void>,
+  ...additionalChecks: ((collection: Collection) => void | Promise<void>)[]
 ) {
   const databaseName = `${databasePrefix}-${randomUUID()}.db`;
 
@@ -37,6 +38,9 @@ export async function testCollectionReopen<Collection extends TestCollection>(
   try {
     await withCollection(write);
     await withCollection(verify);
+    for (const check of additionalChecks) {
+      await withCollection(check);
+    }
   } finally {
     await deleteDatabaseAsync(databaseName);
   }

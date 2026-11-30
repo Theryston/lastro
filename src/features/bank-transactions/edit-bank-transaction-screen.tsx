@@ -7,6 +7,7 @@ import {
   type BankAccount,
 } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
+import { EditBankRecurrenceDebitDate } from "../bank-recurrences/edit-bank-recurrence-debit-date";
 import type { BankTransaction, BankTransactionInput } from "./bank-transaction";
 import {
   getBankTransactionCollection,
@@ -164,11 +165,18 @@ export default function EditBankTransactionScreen() {
     }
   }, [router, transactionId]);
 
-  if (
-    transaction &&
-    !transaction.recurrenceCharge &&
-    accounts.status === "ready"
-  ) {
+  if (transaction?.recurrenceCharge) {
+    return (
+      <EditBankRecurrenceDebitDate
+        key={transaction.id}
+        transactionId={transaction.id}
+        movementDate={transaction.movementDate}
+        returnToDetail={returnToDetail}
+      />
+    );
+  }
+
+  if (transaction && accounts.status === "ready") {
     return (
       <EditBankTransactionForm
         key={transaction.id}
@@ -191,9 +199,7 @@ export default function EditBankTransactionScreen() {
           {
             loading: "Loading transaction…",
             failed: "Could not load the transaction.",
-            ready: transaction?.recurrenceCharge
-              ? "Use the linked charge to change this recurring debit."
-              : "This transaction could not be found.",
+            ready: "This transaction could not be found.",
           }[status]
         }
       </Text>

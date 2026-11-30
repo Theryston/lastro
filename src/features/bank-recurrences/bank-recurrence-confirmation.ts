@@ -63,3 +63,50 @@ export function confirmBankRecurrenceCharge(
     });
   });
 }
+
+export function correctBankRecurrenceDebitDate(
+  recurrences: BankRecurrenceCollection,
+  transactions: BankTransactionCollection,
+  transactionId: string,
+  movementDate: string,
+  today = getLocalDateKey(),
+) {
+  return runBankRecurrenceCommand(recurrences, async () => {
+    await transactions.preload();
+
+    const saved = transactions.get(transactionId);
+    if (!saved?.recurrenceCharge) {
+      throw new Error("This recurring debit could not be found.");
+    }
+    if (!isBankRecurrenceDebitDate(movementDate, today)) {
+      throw new Error("Enter a valid debit date on or before today.");
+    }
+    if (saved.movementDate === movementDate) return;
+
+    await transactions
+      .update(transactionId, { optimistic: false }, (debit) => {
+        debit.movementDate = movementDate;
+      })
+      .when("settled");
+  });
+}
+
+export function undoBankRecurrenceConfirmation(
+  recurrences: BankRecurrenceCollection,
+  transactions: BankTransactionCollection,
+  transactionId: string,
+) {
+  return runBankRecurrenceCommand(recurrences, async () => {
+    await transactions.preload();
+
+    const saved = transactions.get(transactionId);
+    if (!saved) return;
+    if (!saved.recurrenceCharge) {
+      throw new Error("This transaction is not a recurring debit.");
+    }
+
+    await transactions
+      .delete(transactionId, { optimistic: false })
+      .when("settled");
+  });
+}

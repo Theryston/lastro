@@ -64,10 +64,10 @@ export function getBankStatement({
     earliestMovementMonth,
   );
 
-  let month = currentMonth;
-  if (requestedMonth && isLocalDateKey(`${requestedMonth}-01`)) {
-    month = requestedMonth < earliestMonth ? earliestMonth : requestedMonth;
-  }
+  const month =
+    requestedMonth && isLocalDateKey(`${requestedMonth}-01`)
+      ? requestedMonth
+      : currentMonth;
 
   const firstDate = `${month}-01`;
   const lastDate = getMonthEnd(month);

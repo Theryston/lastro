@@ -61,7 +61,7 @@ export async function updateBankTransaction(
     .update(id, { optimistic: false }, (transaction) => {
       if (transaction.recurrenceCharge) {
         throw new Error(
-          "Use the linked charge to change this recurring debit.",
+          "Use the recurring debit date editor to change this transaction.",
         );
       }
       if (transaction.direction !== changes.direction) {

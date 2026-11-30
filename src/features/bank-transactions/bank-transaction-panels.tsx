@@ -13,6 +13,7 @@ import {
   getTransactionCategoryLabel,
   getTransactionTypeLabel,
   type BankTransactionInput,
+  type BankTransactionRecord,
 } from "./bank-transaction";
 import { bankTransactionEntryLabels } from "./bank-transaction-entry";
 
@@ -41,7 +42,7 @@ export function BankTransactionFields({
   accountName,
   includeDescription = true,
 }: {
-  transaction: BankTransactionInput;
+  transaction: BankTransactionRecord;
   accountName: string;
   includeDescription?: boolean;
 }) {
@@ -52,7 +53,18 @@ export function BankTransactionFields({
       value: getTransactionCategoryLabel(transaction.category),
     },
     { label: labels.account, value: accountName },
-    { label: labels.date, value: formatDateOnly(transaction.movementDate) },
+    ...(transaction.recurrenceCharge
+      ? [
+          {
+            label: "Scheduled date",
+            value: formatDateOnly(transaction.recurrenceCharge.scheduledDate),
+          },
+        ]
+      : []),
+    {
+      label: transaction.recurrenceCharge ? "Actual debit date" : labels.date,
+      value: formatDateOnly(transaction.movementDate),
+    },
   ];
   if (includeDescription) {
     rows.unshift({ label: "Description", value: transaction.description });
