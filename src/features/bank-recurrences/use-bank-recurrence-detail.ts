@@ -2,17 +2,23 @@ import { getLocalDateKey } from "../../shared/finance/local-date";
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { getBankAccountName } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
+import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import { useBankRecurrences } from "./use-bank-recurrences";
 
 export function useBankRecurrenceDetail(recurrenceId: string) {
   const recurrences = useBankRecurrences();
   const accounts = useBankAccounts();
+  const ledger = useBankTransactions();
   const today = getLocalDateKey(useLocalToday());
 
-  if (recurrences.status === "loading" || accounts.status === "loading") {
+  if (
+    recurrences.status === "loading" ||
+    accounts.status === "loading" ||
+    ledger.status === "loading"
+  ) {
     return { status: "unavailable", message: "Loading fixed cost…" } as const;
   }
-  if (recurrences.status !== "ready") {
+  if (recurrences.status !== "ready" || ledger.status !== "ready") {
     return {
       status: "unavailable",
       message: "Could not load fixed costs.",
@@ -37,6 +43,7 @@ export function useBankRecurrenceDetail(recurrenceId: string) {
   return {
     status: "ready" as const,
     recurrence,
+    transactions: ledger.transactions,
     today,
     accountName: account
       ? getBankAccountName(account, registeredAccounts)

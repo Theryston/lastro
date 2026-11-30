@@ -164,7 +164,11 @@ export default function EditBankTransactionScreen() {
     }
   }, [router, transactionId]);
 
-  if (transaction && accounts.status === "ready") {
+  if (
+    transaction &&
+    !transaction.recurrenceCharge &&
+    accounts.status === "ready"
+  ) {
     return (
       <EditBankTransactionForm
         key={transaction.id}
@@ -187,7 +191,9 @@ export default function EditBankTransactionScreen() {
           {
             loading: "Loading transaction…",
             failed: "Could not load the transaction.",
-            ready: "This transaction could not be found.",
+            ready: transaction?.recurrenceCharge
+              ? "Use the linked charge to change this recurring debit."
+              : "This transaction could not be found.",
           }[status]
         }
       </Text>

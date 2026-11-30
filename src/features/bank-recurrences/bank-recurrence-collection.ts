@@ -30,6 +30,28 @@ export type BankRecurrenceCollection = ReturnType<
   typeof createBankRecurrenceCollection
 >;
 
+const pendingCommands = new WeakMap<BankRecurrenceCollection, Promise<void>>();
+
+export function runBankRecurrenceCommand<Result>(
+  recurrences: BankRecurrenceCollection,
+  operation: () => Promise<Result>,
+) {
+  const command = (pendingCommands.get(recurrences) ?? Promise.resolve()).then(
+    async () => {
+      await recurrences.preload();
+      return operation();
+    },
+  );
+  pendingCommands.set(
+    recurrences,
+    command.then(
+      () => {},
+      () => {},
+    ),
+  );
+  return command;
+}
+
 let bankRecurrenceCollection: Promise<BankRecurrenceCollection> | undefined;
 
 export function getBankRecurrenceCollection() {
