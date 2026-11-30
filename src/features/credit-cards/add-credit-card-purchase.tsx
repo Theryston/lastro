@@ -8,11 +8,7 @@ import {
   getExpenseCategoryLabel,
 } from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
-import {
-  formatDateOnly,
-  formatLocalMonth,
-  getLocalDateKey,
-} from "../../shared/ui/local-date";
+import { formatDateOnly, formatLocalMonth } from "../../shared/ui/local-date";
 import { FieldError, SelectField } from "../../shared/ui/select-field";
 import { TextField } from "../../shared/ui/text-field";
 import { TransactionIdentityFields } from "../../shared/ui/transaction-identity-fields";
@@ -39,6 +35,7 @@ type ReviewedPurchase = {
   purchase: CreditCardPurchaseInput;
   cardName: string;
   closingDate: Date;
+  statementMonth: string;
 };
 
 type Stage =
@@ -102,7 +99,6 @@ export function AddCreditCardPurchase({
     setErrors((previous) => ({
       ...previous,
       [field]: undefined,
-      ...(field === "cardId" ? { date: undefined } : {}),
     }));
   }
 
@@ -131,6 +127,7 @@ export function AddCreditCardPurchase({
       purchase: result.purchase,
       cardName: getCreditCardName(result.card, savedCards),
       closingDate: result.closingDate,
+      statementMonth: result.statementMonth,
     });
   }
 
@@ -235,7 +232,7 @@ export function AddCreditCardPurchase({
     );
   }
 
-  const { purchase, cardName, closingDate } = stage;
+  const { purchase, cardName, closingDate, statementMonth } = stage;
   const confirmed = stage.kind === "confirmation";
   const rows = [
     { label: "Category", value: getExpenseCategoryLabel(purchase.category) },
@@ -267,7 +264,7 @@ export function AddCreditCardPurchase({
                 pathname: "/statement/[cardId]",
                 params: {
                   cardId: purchase.cardId,
-                  month: getLocalDateKey(closingDate).slice(0, 7),
+                  month: statementMonth,
                 },
               })
             }

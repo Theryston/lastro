@@ -35,7 +35,12 @@ export function reviewCreditCardPurchase(
   today: Date,
 ):
   | { errors: CreditCardPurchaseErrors }
-  | { purchase: CreditCardPurchaseInput; closingDate: Date; card: CreditCard } {
+  | {
+      purchase: CreditCardPurchaseInput;
+      closingDate: Date;
+      statementMonth: string;
+      card: CreditCard;
+    } {
   const errors: CreditCardPurchaseErrors = {};
   const amountInCents = parsePositiveBrlAmountInCents(draft.amount);
   const description = draft.description.trim();
@@ -56,13 +61,6 @@ export function reviewCreditCardPurchase(
   if (!purchaseDate) errors.date = "Enter a valid date in DD/MM/YYYY format.";
   else if (purchaseDate > todayKey)
     errors.date = "The purchase date cannot be in the future.";
-  else if (card) {
-    const { previousClosingDate } = getCreditCardStatementForDate(card, today);
-    if (purchaseDate <= getLocalDateKey(previousClosingDate)) {
-      errors.date =
-        "This date belongs to an earlier statement cycle. Enter a date within the open cycle.";
-    }
-  }
 
   if (
     amountInCents === undefined ||
@@ -75,7 +73,7 @@ export function reviewCreditCardPurchase(
     return { errors };
   }
 
-  const { closingDate } = getCreditCardStatementForDate(
+  const { closingDate, month: statementMonth } = getCreditCardStatementForDate(
     card,
     dateFromLocalKey(purchaseDate),
   );
@@ -88,6 +86,7 @@ export function reviewCreditCardPurchase(
       purchaseDate,
     },
     closingDate,
+    statementMonth,
     card,
   };
 }

@@ -3,10 +3,10 @@ import { Image, Pressable, Text } from "react-native";
 
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
-import { formatLocalMonth } from "../../shared/ui/local-date";
 import { Page } from "../../shared/ui/page";
 import {
   CreditCardStatementDates,
+  CreditCardStatementMonthSelector,
   CreditCardStatementSummary,
 } from "./credit-card-statement-panels";
 import {
@@ -26,11 +26,10 @@ export default function CreditCardStatementScreen() {
     <Page title="My statement" date={state.today}>
       {state.status === "ready" ? (
         <>
-          <Card>
-            <Text className="text-center font-emphasis text-body text-ink">
-              {formatLocalMonth(state.statement.closingDate)}
-            </Text>
-          </Card>
+          <CreditCardStatementMonthSelector
+            statement={state.statement}
+            onSelect={(month) => router.setParams({ month })}
+          />
           <CreditCardStatementSummary
             title={state.cardName}
             statement={state.statement}

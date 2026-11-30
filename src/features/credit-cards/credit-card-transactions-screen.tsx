@@ -4,12 +4,13 @@ import { Image, Text, View } from "react-native";
 import { BackLink } from "../../shared/ui/back-link";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
-import { formatDateOnly, formatLocalMonth } from "../../shared/ui/local-date";
+import { formatDateOnly } from "../../shared/ui/local-date";
 import { Page } from "../../shared/ui/page";
 import { TransactionRow } from "../../shared/ui/transaction-row";
 import { formatCreditCardAmount } from "./credit-card";
 import {
   CreditCardStatementDates,
+  CreditCardStatementMonthSelector,
   CreditCardStatementSummary,
 } from "./credit-card-statement-panels";
 import {
@@ -44,11 +45,10 @@ export default function CreditCardTransactionsScreen() {
     >
       {state.status === "ready" ? (
         <>
-          <Card>
-            <Text className="text-center font-emphasis text-body text-ink">
-              {formatLocalMonth(state.statement.closingDate)}
-            </Text>
-          </Card>
+          <CreditCardStatementMonthSelector
+            statement={state.statement}
+            onSelect={(month) => router.setParams({ month })}
+          />
           <CreditCardStatementSummary
             title="Statement total"
             statement={state.statement}
