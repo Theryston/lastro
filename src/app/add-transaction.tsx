@@ -1,1 +1,1 @@
-export { default } from "../features/bank-transactions/add-bank-transaction-screen";
+export { default } from "../features/transaction-entry/add-transaction-screen";

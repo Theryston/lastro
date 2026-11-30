@@ -1,12 +1,9 @@
 import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
+import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import {
-  isBankExpenseCategory,
-  type BankTransaction,
-  type BankTransactionInput,
-} from "./bank-transaction";
+import type { BankTransaction, BankTransactionInput } from "./bank-transaction";
 
 export function createBankTransactionCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
@@ -41,7 +38,7 @@ function validateTransactionKind({
 }: BankTransactionInput) {
   const isValid =
     (direction === "credit" && category === "transfers") ||
-    (direction === "debit" && isBankExpenseCategory(category));
+    (direction === "debit" && isExpenseCategory(category));
   if (!isValid)
     throw new Error("This category is invalid for the transaction type.");
 }

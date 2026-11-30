@@ -12,59 +12,13 @@ import { getAppPersistence } from "../shared/persistence/local-database";
 import colors from "../shared/ui/colors.json";
 
 if (__DEV__ && process.env.EXPO_PUBLIC_RUN_PERSISTENCE_TEST === "1") {
-  void import("../features/bank-transactions/bank-transaction-update.android-test")
-    .then(({ testBankTransactionUpdateReopen }) =>
-      testBankTransactionUpdateReopen(),
-    )
-    .then(
-      () => console.info("Lastro bank transaction update test passed."),
-      (error: unknown) =>
-        console.error("Lastro bank transaction update test failed.", error),
-    );
-  void import("../shared/persistence/local-database.android-test")
-    .then(({ testLocalDatabaseReopen }) => testLocalDatabaseReopen())
-    .then(
-      () => console.info("Lastro persistence test passed."),
-      (error: unknown) =>
-        console.error("Lastro persistence test failed.", error),
-    );
-  void import("../features/bank-accounts/bank-account-collection.android-test")
-    .then(({ testBankAccountDatabaseReopen }) =>
-      testBankAccountDatabaseReopen(),
-    )
-    .then(
-      () => console.info("Lastro bank account persistence test passed."),
-      (error: unknown) =>
-        console.error("Lastro bank account persistence test failed.", error),
-    );
-  void import("../features/credit-cards/credit-card-collection.android-test")
-    .then(({ testCreditCardDatabaseReopen }) => testCreditCardDatabaseReopen())
-    .then(
-      () => console.info("Lastro credit card persistence test passed."),
-      (error: unknown) =>
-        console.error("Lastro credit card persistence test failed.", error),
-    );
-  void import("../features/bank-transactions/bank-transaction-deletion.android-test")
-    .then(({ testBankTransactionDeletionReopen }) =>
-      testBankTransactionDeletionReopen(),
-    )
-    .then(
-      () => console.info("Lastro bank transaction deletion test passed."),
-      (error: unknown) =>
-        console.error("Lastro bank transaction deletion test failed.", error),
-    );
-  void import("../features/bank-transactions/bank-transaction-collection.android-test")
-    .then(({ testBankTransactionDatabaseReopen }) =>
-      testBankTransactionDatabaseReopen(),
-    )
-    .then(
-      () => console.info("Lastro bank transaction persistence test passed."),
-      (error: unknown) =>
-        console.error(
-          "Lastro bank transaction persistence test failed.",
-          error,
-        ),
-    );
+  void getAppPersistence()
+    .catch(() => undefined)
+    .then(() => import("../development/persistence-suite.android-test"))
+    .then(({ runPersistenceSuite }) => runPersistenceSuite())
+    .catch((error: unknown) => {
+      console.error("Lastro could not run the persistence test suite.", error);
+    });
 }
 
 export default function RootLayout() {
@@ -121,6 +75,7 @@ export default function RootLayout() {
         <Stack.Screen name="bank-statement" />
         <Stack.Screen name="bank-transactions/[transactionId]" />
         <Stack.Screen name="bank-transactions/[transactionId]/edit" />
+        <Stack.Screen name="credit-card-purchases/[purchaseId]" />
       </Stack>
     </>
   );

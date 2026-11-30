@@ -1,18 +1,10 @@
 import { randomUUID } from "expo-crypto";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import {
-  BackHandler,
-  Image,
-  Keyboard,
-  Pressable,
-  Text,
-  View,
-} from "react-native";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { BackHandler, Keyboard, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
-import colors from "../../shared/ui/colors.json";
 import {
   getBankAccountName,
   type BankAccount,
@@ -26,7 +18,6 @@ import {
 } from "./bank-transaction";
 import { registerBankTransaction } from "./bank-transaction-collection";
 import {
-  createBankTransactionDraft,
   reviewBankTransaction,
   type BankTransactionDraft,
   type BankTransactionFieldErrors,
@@ -46,25 +37,9 @@ type ReviewedTransaction = {
 };
 
 type Stage =
-  | { kind: "choose" }
-  | { kind: "form"; direction: BankTransactionDirection }
+  | { kind: "form" }
   | (ReviewedTransaction & { kind: "review" })
   | { kind: "confirmation"; id: string };
-
-const transactionChoices = [
-  {
-    direction: "debit",
-    section: "Expenses",
-    icon: "↗",
-    description: "Record a one-off payment from a bank account.",
-  },
-  {
-    direction: "credit",
-    section: "Income",
-    icon: "↙",
-    description: "Record money received in a bank account.",
-  },
-] as const;
 
 function BankTransactionConfirmation({
   transactionId,
@@ -151,11 +126,24 @@ function BankTransactionConfirmation({
   );
 }
 
-export default function AddBankTransactionScreen() {
+export function AddBankTransaction({
+  direction,
+  draft,
+  onChange,
+  paymentMethod,
+  onCancel,
+  onDone,
+}: {
+  direction: BankTransactionDirection;
+  draft: BankTransactionDraft;
+  onChange: (field: keyof BankTransactionDraft, value: string) => void;
+  paymentMethod?: ReactNode;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
   const router = useRouter();
   const accounts = useBankAccounts();
-  const [stage, setStage] = useState<Stage>({ kind: "choose" });
-  const [draft, setDraft] = useState(createBankTransactionDraft);
+  const [stage, setStage] = useState<Stage>({ kind: "form" });
   const [errors, setErrors] = useState<BankTransactionFieldErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -164,17 +152,10 @@ export default function AddBankTransactionScreen() {
   const goBack = useCallback(() => {
     if (saveStatus.current === "saving") return;
 
-    if (stage.kind === "review") {
-      setStage({ kind: "form", direction: stage.transaction.direction });
-    } else if (stage.kind === "form") {
-      Keyboard.dismiss();
-      setStage({ kind: "choose" });
-    } else if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/");
-    }
-  }, [router, stage]);
+    if (stage.kind === "review") setStage({ kind: "form" });
+    else if (stage.kind === "confirmation") onDone();
+    else onCancel();
+  }, [onCancel, onDone, stage.kind]);
 
   useFocusEffect(
     useCallback(() => {
@@ -189,18 +170,12 @@ export default function AddBankTransactionScreen() {
     }, [goBack]),
   );
 
-  function startTransaction(direction: BankTransactionDirection) {
-    setDraft(createBankTransactionDraft());
-    setErrors({});
-    setStage({ kind: "form", direction });
-  }
-
   function changeField(field: keyof BankTransactionDraft, value: string) {
-    setDraft((previous) => ({ ...previous, [field]: value }));
+    onChange(field, value);
     setErrors((previous) => ({ ...previous, [field]: undefined }));
   }
 
-  function reviewTransaction(direction: BankTransactionDirection) {
+  function reviewTransaction() {
     if (accounts.status !== "ready") return;
 
     const result = reviewBankTransaction(direction, draft, accounts.accounts);
@@ -238,72 +213,25 @@ export default function AddBankTransactionScreen() {
     }
   }
 
-  if (stage.kind === "choose") {
-    return (
-      <BankTransactionPage key="choose" title="Add transaction" onBack={goBack}>
-        {transactionChoices.map(({ direction, section, icon, description }) => (
-          <View key={direction} className="gap-2">
-            <Text
-              accessibilityRole="header"
-              className="font-emphasis text-section text-ink"
-            >
-              {section}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={getTransactionTypeLabel(direction)}
-              accessibilityHint={description}
-              onPress={() => startTransaction(direction)}
-              className="active:opacity-75"
-            >
-              <Card>
-                <View className="flex-row items-center gap-3">
-                  <View
-                    importantForAccessibility="no-hide-descendants"
-                    className="size-[38px] items-center justify-center rounded-field bg-mint"
-                  >
-                    <Text className="font-emphasis text-section text-positive">
-                      {icon}
-                    </Text>
-                  </View>
-                  <View className="flex-1 gap-1">
-                    <Text className="font-emphasis text-body text-ink">
-                      {getTransactionTypeLabel(direction)}
-                    </Text>
-                    <Text className="font-body text-caption text-muted">
-                      {description}
-                    </Text>
-                  </View>
-                  <Image
-                    accessible={false}
-                    source={require("../../shared/ui/assets/chevron-right.png")}
-                    tintColor={colors.positive}
-                  />
-                </View>
-              </Card>
-            </Pressable>
-          </View>
-        ))}
-      </BankTransactionPage>
-    );
-  }
-
   if (stage.kind === "form") {
-    const { direction } = stage;
+    const hasAccounts =
+      accounts.status === "ready" && accounts.accounts.length > 0;
     return (
       <BankTransactionPage
         key="form"
         title={getTransactionTypeLabel(direction)}
         onBack={goBack}
       >
-        {accounts.status === "ready" && accounts.accounts.length > 0 ? (
+        {!hasAccounts && paymentMethod}
+        {hasAccounts ? (
           <BankTransactionForm
             direction={direction}
             accounts={accounts.accounts}
             draft={draft}
             errors={errors}
             onChange={changeField}
-            onReview={() => reviewTransaction(direction)}
+            onReview={reviewTransaction}
+            paymentMethod={paymentMethod}
           />
         ) : (
           <Card>
