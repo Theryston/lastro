@@ -11,7 +11,7 @@ import {
 import { TransactionRow } from "../../shared/ui/transaction-row";
 import {
   bankRecurrenceStatusLabels,
-  getBankRecurrenceCharges,
+  getBankRecurrenceHistory,
   getNextBankRecurrenceCharge,
 } from "./bank-recurrence";
 import {
@@ -40,13 +40,18 @@ export default function BankRecurrenceDetailScreen() {
     );
   }
 
-  const { recurrence, today, accountName } = state;
-  const nextCharge = getNextBankRecurrenceCharge(recurrence, today);
-  const charges = getBankRecurrenceCharges([recurrence], {
-    from: recurrence.firstScheduledDate,
-    through: nextCharge?.scheduledDate ?? today,
+  const { recurrence, today, accountName, transactions } = state;
+  const nextCharge = getNextBankRecurrenceCharge(
+    recurrence,
     today,
-  });
+    transactions,
+  );
+  const charges = getBankRecurrenceHistory(
+    recurrence,
+    today,
+    transactions,
+    nextCharge?.scheduledDate ?? today,
+  );
 
   return (
     <TransactionPage title="Recurrence details" onBack={goBack}>

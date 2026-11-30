@@ -5,6 +5,7 @@ import { Alert, BackHandler, Text } from "react-native";
 import { Button } from "../../shared/ui/button";
 import { getBankAccountName } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
+import { getBankRecurrenceChargeHref } from "../bank-recurrences/bank-recurrence-routes";
 import {
   getSignedAmountInCents,
   getTransactionTypeLabel,
@@ -43,6 +44,7 @@ export default function BankTransactionDetailScreen() {
     state.status === "ready"
       ? state.transactions.find(({ id }) => id === transactionId)
       : undefined;
+  const linkedCharge = transaction?.recurrenceCharge;
   const account =
     transaction && accounts.status === "ready"
       ? accounts.accounts.find(({ id }) => id === transaction.accountId)
@@ -161,7 +163,11 @@ export default function BankTransactionDetailScreen() {
       ) : transaction ? (
         <>
           <BankTransactionSummary
-            label={getTransactionTypeLabel(transaction.direction)}
+            label={
+              linkedCharge
+                ? "Recurring debit"
+                : getTransactionTypeLabel(transaction.direction)
+            }
             amountInCents={getSignedAmountInCents(transaction)}
           />
           <BankTransactionFields
@@ -172,15 +178,24 @@ export default function BankTransactionDetailScreen() {
                 : "Account unavailable"
             }
           />
-          <Button
-            label="Edit transaction"
-            onPress={() =>
-              router.push({
-                pathname: "/bank-transactions/[transactionId]/edit",
-                params: { transactionId: transaction.id },
-              })
-            }
-          />
+          {linkedCharge ? (
+            <Button
+              label="View charge"
+              onPress={() =>
+                router.navigate(getBankRecurrenceChargeHref(linkedCharge))
+              }
+            />
+          ) : (
+            <Button
+              label="Edit transaction"
+              onPress={() =>
+                router.push({
+                  pathname: "/bank-transactions/[transactionId]/edit",
+                  params: { transactionId: transaction.id },
+                })
+              }
+            />
+          )}
           {account && (
             <Button
               label="View account"
@@ -204,11 +219,13 @@ export default function BankTransactionDetailScreen() {
               Could not delete the transaction. Try again.
             </Text>
           )}
-          <Button
-            label="Delete transaction"
-            variant="secondary"
-            onPress={() => confirmDeletion(transaction)}
-          />
+          {!linkedCharge && (
+            <Button
+              label="Delete transaction"
+              variant="secondary"
+              onPress={() => confirmDeletion(transaction)}
+            />
+          )}
         </>
       ) : (
         <Text

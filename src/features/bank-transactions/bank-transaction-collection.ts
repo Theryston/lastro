@@ -3,7 +3,11 @@ import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence
 
 import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import type { BankTransaction, BankTransactionInput } from "./bank-transaction";
+import type {
+  BankTransaction,
+  BankTransactionInput,
+  BankTransactionRecord,
+} from "./bank-transaction";
 
 export function createBankTransactionCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
@@ -18,8 +22,11 @@ export function createBankTransactionCollection(
   );
 }
 
-let bankTransactionCollection:
-  Promise<ReturnType<typeof createBankTransactionCollection>> | undefined;
+export type BankTransactionCollection = ReturnType<
+  typeof createBankTransactionCollection
+>;
+
+let bankTransactionCollection: Promise<BankTransactionCollection> | undefined;
 
 export function getBankTransactionCollection() {
   bankTransactionCollection ??= getAppPersistence()
@@ -44,7 +51,7 @@ function validateTransactionKind({
 }
 
 export async function updateBankTransaction(
-  transactions: ReturnType<typeof createBankTransactionCollection>,
+  transactions: BankTransactionCollection,
   id: string,
   changes: BankTransactionInput,
 ) {
@@ -52,6 +59,11 @@ export async function updateBankTransaction(
   await transactions.preload();
   await transactions
     .update(id, { optimistic: false }, (transaction) => {
+      if (transaction.recurrenceCharge) {
+        throw new Error(
+          "Use the linked charge to change this recurring debit.",
+        );
+      }
       if (transaction.direction !== changes.direction) {
         throw new Error("A saved transaction's type cannot change.");
       }
@@ -68,20 +80,51 @@ export async function registerBankTransaction(
   id: string,
   transaction: BankTransactionInput,
 ) {
-  validateTransactionKind(transaction);
-  const transactions = await getBankTransactionCollection();
-  await transactions.preload();
-
-  const lastRegistrationOrder = transactions.toArray.reduce(
-    (latest, movement) => Math.max(latest, movement.registrationOrder),
-    0,
+  await insertBankTransaction(
+    await getBankTransactionCollection(),
+    id,
+    transaction,
   );
+}
 
-  await transactions
-    .insert({
+const pendingRegistrations = new WeakMap<
+  BankTransactionCollection,
+  Promise<void>
+>();
+
+export function insertBankTransaction<Record extends BankTransactionRecord>(
+  transactions: BankTransactionCollection,
+  id: string,
+  transaction: Record,
+) {
+  // Recurring and one-off writes share the same registration order.
+  const registration = (
+    pendingRegistrations.get(transactions) ?? Promise.resolve()
+  ).then(async () => {
+    validateTransactionKind(transaction);
+    await transactions.preload();
+
+    const lastRegistrationOrder = transactions.toArray.reduce(
+      (latest, movement) => Math.max(latest, movement.registrationOrder),
+      0,
+    );
+    const registered = {
       ...transaction,
       id,
       registrationOrder: lastRegistrationOrder + 1,
-    })
-    .when("settled");
+    };
+    await transactions
+      .insert(registered, { optimistic: false })
+      .when("settled");
+    return registered;
+  });
+
+  pendingRegistrations.set(
+    transactions,
+    registration.then(
+      () => {},
+      () => {},
+    ),
+  );
+  return registration;
 }
