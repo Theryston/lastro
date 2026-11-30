@@ -2,7 +2,7 @@ import { Link } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
 import { BankAccountOverview } from "../../features/bank-accounts/bank-account-overview";
-import { Card } from "../../shared/ui/card";
+import { RecentBankTransactions } from "../../features/bank-transactions/recent-bank-transactions";
 import { Page } from "../../shared/ui/page";
 
 export default function OverviewScreen() {
@@ -28,11 +28,7 @@ export default function OverviewScreen() {
             </Pressable>
           </Link>
         </View>
-        <Card>
-          <Text className="font-body text-body text-muted">
-            No transactions yet.
-          </Text>
-        </Card>
+        <RecentBankTransactions />
       </View>
     </Page>
   );
