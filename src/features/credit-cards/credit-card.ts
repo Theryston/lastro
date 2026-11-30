@@ -1,3 +1,5 @@
+import type { CreditCardPurchase } from "./credit-card-purchase";
+
 export type CreditCard = {
   id: string;
   name: string;
@@ -6,6 +8,27 @@ export type CreditCard = {
   dueDay: number;
   registrationOrder: number;
 };
+
+export function getAvailableCreditByCard(
+  cards: readonly CreditCard[],
+  purchases: readonly CreditCardPurchase[],
+) {
+  const availableByCard = new Map(
+    cards.map((card) => [card.id, BigInt(card.limitInCents)]),
+  );
+
+  for (const purchase of purchases) {
+    const available = availableByCard.get(purchase.cardId);
+    if (available !== undefined) {
+      availableByCard.set(
+        purchase.cardId,
+        available - BigInt(purchase.amountInCents),
+      );
+    }
+  }
+
+  return availableByCard;
+}
 
 export function getCreditCardName(
   card: CreditCard,
