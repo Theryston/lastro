@@ -11,12 +11,14 @@ import {
   bankRecurrenceStatusLabels,
   getBankRecurrenceCharge,
   getBankRecurrenceFrequencyLabel,
+  isOpenBankRecurrenceCharge,
 } from "./bank-recurrence";
 import {
   BankRecurrenceMessage,
   BankRecurrenceSummary,
 } from "./bank-recurrence-panels";
 import { getBankRecurrenceHref } from "./bank-recurrence-routes";
+import { BankRecurrenceSkipAction } from "./bank-recurrence-skip-action";
 import { ConfirmBankRecurrenceCharge } from "./confirm-bank-recurrence-charge";
 import { useBankRecurrenceDetail } from "./use-bank-recurrence-detail";
 
@@ -46,6 +48,7 @@ export default function BankRecurrenceChargeDetailScreen() {
     scheduledDate,
     state.today,
     state.transactions,
+    state.skips,
   );
   if (!charge) {
     return (
@@ -87,10 +90,26 @@ export default function BankRecurrenceChargeDetailScreen() {
             : []),
         ]}
       />
-      {(charge.status === "scheduled" || charge.status === "pending") && (
-        <ConfirmBankRecurrenceCharge
-          key={charge.scheduledDate}
-          charge={{ recurrenceId, scheduledDate }}
+      {isOpenBankRecurrenceCharge(charge) && (
+        <>
+          <ConfirmBankRecurrenceCharge
+            key={charge.scheduledDate}
+            charge={charge}
+            today={state.today}
+          />
+          <BankRecurrenceSkipAction
+            key={`skip-${charge.scheduledDate}`}
+            action="skip"
+            charge={charge}
+            today={state.today}
+          />
+        </>
+      )}
+      {charge.status === "skipped" && (
+        <BankRecurrenceSkipAction
+          key={`reopen-${charge.scheduledDate}`}
+          action="reopen"
+          charge={charge}
           today={state.today}
         />
       )}

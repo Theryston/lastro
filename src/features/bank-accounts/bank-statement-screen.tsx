@@ -63,6 +63,7 @@ export function BankStatementScreen({
           accounts: statementAccounts,
           transactions: history.transactions,
           recurrences: recurrences.recurrences,
+          skips: recurrences.skips,
           today,
           requestedMonth,
         })

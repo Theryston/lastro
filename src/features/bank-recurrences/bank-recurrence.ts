@@ -36,6 +36,7 @@ export const bankRecurrenceStatusLabels = {
   scheduled: "Scheduled",
   pending: "Pending",
   confirmed: "Confirmed",
+  skipped: "Skipped",
 } as const;
 
 export type BankRecurrenceInput = {
@@ -49,6 +50,11 @@ export type BankRecurrenceInput = {
 
 export type BankRecurrence = BankRecurrenceInput & { id: string };
 
+export type BankRecurrenceSkip = BankRecurrenceChargeLink & {
+  id: string;
+  category: ExpenseCategory;
+};
+
 export type BankRecurrenceCharge = Omit<
   BankRecurrenceInput,
   "firstScheduledDate"
@@ -58,7 +64,17 @@ export type BankRecurrenceCharge = Omit<
 } & (
     | { status: "scheduled" | "pending" }
     | { status: "confirmed"; transactionId: string; movementDate: string }
+    | { status: "skipped" }
   );
+
+export function isOpenBankRecurrenceCharge(
+  charge: BankRecurrenceCharge | undefined,
+): charge is Extract<
+  BankRecurrenceCharge,
+  { status: "scheduled" | "pending" }
+> {
+  return charge?.status === "scheduled" || charge?.status === "pending";
+}
 
 export function getBankRecurrenceDebitId({
   recurrenceId,
@@ -67,11 +83,19 @@ export function getBankRecurrenceDebitId({
   return `bank-recurrence:${recurrenceId}:${scheduledDate}`;
 }
 
+export function getBankRecurrenceSkipId({
+  recurrenceId,
+  scheduledDate,
+}: BankRecurrenceChargeLink) {
+  return `${recurrenceId}:${scheduledDate}`;
+}
+
 type ChargeRange = {
   from: string;
   through: string;
   today: string;
   transactions?: readonly BankTransaction[];
+  skips?: readonly BankRecurrenceSkip[];
 };
 
 function getConfirmedDebits(transactions: readonly BankTransaction[]) {
@@ -82,11 +106,15 @@ function getConfirmedDebits(transactions: readonly BankTransaction[]) {
   );
 }
 
+function getSkippedCharges(skips: readonly BankRecurrenceSkip[]) {
+  return new Map(skips.map((skip) => [skip.id, skip]));
+}
+
 export function getBankRecurrenceCharges(
   recurrences: readonly BankRecurrence[],
   range: ChargeRange,
 ): BankRecurrenceCharge[] {
-  const { from, through, today, transactions = [] } = range;
+  const { from, through, today, transactions = [], skips = [] } = range;
   if (
     from > through ||
     !isLocalDateKey(from) ||
@@ -98,6 +126,7 @@ export function getBankRecurrenceCharges(
 
   const charges: BankRecurrenceCharge[] = [];
   const confirmedDebits = getConfirmedDebits(transactions);
+  const skippedCharges = getSkippedCharges(skips);
   const rangeStart = toCalendarDate(from);
   for (const recurrence of recurrences) {
     const anchor = toCalendarDate(recurrence.firstScheduledDate);
@@ -106,7 +135,9 @@ export function getBankRecurrenceCharges(
       const date = getScheduledDate(anchor, index, recurrence.frequency);
       if (!date || date > through) break;
       if (date >= from)
-        charges.push(getCharge(recurrence, date, today, confirmedDebits));
+        charges.push(
+          getCharge(recurrence, date, today, confirmedDebits, skippedCharges),
+        );
     }
   }
   return charges.sort(
@@ -121,12 +152,14 @@ export function getBankRecurrenceCharge(
   scheduledDate: string,
   today: string,
   transactions?: readonly BankTransaction[],
-) {
+  skips?: readonly BankRecurrenceSkip[],
+): BankRecurrenceCharge | undefined {
   return getBankRecurrenceCharges([recurrence], {
     from: scheduledDate,
     through: scheduledDate,
     today,
     transactions,
+    skips,
   })[0];
 }
 
@@ -134,10 +167,12 @@ export function getNextBankRecurrenceCharge(
   recurrence: BankRecurrence,
   today: string,
   transactions: readonly BankTransaction[] = [],
+  skips: readonly BankRecurrenceSkip[] = [],
 ) {
   if (!isLocalDateKey(today)) return undefined;
 
   const confirmedDebits = getConfirmedDebits(transactions);
+  const skippedCharges = getSkippedCharges(skips);
   const anchor = toCalendarDate(recurrence.firstScheduledDate);
   const firstIndex = getFirstIndex(
     anchor,
@@ -149,7 +184,13 @@ export function getNextBankRecurrenceCharge(
     if (!date) return undefined;
     if (date <= today) continue;
 
-    const charge = getCharge(recurrence, date, today, confirmedDebits);
+    const charge = getCharge(
+      recurrence,
+      date,
+      today,
+      confirmedDebits,
+      skippedCharges,
+    );
     if (charge.status === "scheduled") return charge;
   }
 }
@@ -159,6 +200,7 @@ export function getBankRecurrenceHistory(
   today: string,
   transactions: readonly BankTransaction[],
   through: string,
+  skips: readonly BankRecurrenceSkip[] = [],
 ) {
   const lastConfirmedDate = transactions.reduce(
     (latest, { recurrenceCharge }) => {
@@ -172,15 +214,25 @@ export function getBankRecurrenceHistory(
     },
     through,
   );
+  const lastOutcomeDate = skips.reduce(
+    (latest, { recurrenceId, scheduledDate }) =>
+      recurrenceId === recurrence.id && scheduledDate > latest
+        ? scheduledDate
+        : latest,
+    lastConfirmedDate,
+  );
 
   return getBankRecurrenceCharges([recurrence], {
     from: recurrence.firstScheduledDate,
-    through: lastConfirmedDate,
+    through: lastOutcomeDate,
     today,
     transactions,
+    skips,
   }).filter(
     (charge) =>
-      charge.scheduledDate <= through || charge.status === "confirmed",
+      charge.scheduledDate <= through ||
+      charge.status === "confirmed" ||
+      charge.status === "skipped",
   );
 }
 
@@ -189,6 +241,7 @@ function getCharge(
   scheduledDate: string,
   today: string,
   confirmedDebits: ReadonlyMap<string, BankTransaction>,
+  skippedCharges: ReadonlyMap<string, BankRecurrenceSkip>,
 ): BankRecurrenceCharge {
   const link = { recurrenceId: recurrence.id, scheduledDate };
   const debit = confirmedDebits.get(getBankRecurrenceDebitId(link));
@@ -200,18 +253,22 @@ function getCharge(
     amountInCents: recurrence.amountInCents,
     frequency: recurrence.frequency,
   };
-  return debit?.direction === "debit"
-    ? {
-        ...charge,
-        accountId: debit.accountId,
-        description: debit.description,
-        category: debit.category,
-        amountInCents: debit.amountInCents,
-        status: "confirmed",
-        transactionId: debit.id,
-        movementDate: debit.movementDate,
-      }
-    : { ...charge, status: scheduledDate > today ? "scheduled" : "pending" };
+  if (debit?.direction === "debit") {
+    return {
+      ...charge,
+      accountId: debit.accountId,
+      description: debit.description,
+      category: debit.category,
+      amountInCents: debit.amountInCents,
+      status: "confirmed",
+      transactionId: debit.id,
+      movementDate: debit.movementDate,
+    };
+  }
+  const skip = skippedCharges.get(getBankRecurrenceSkipId(link));
+  if (skip) return { ...charge, category: skip.category, status: "skipped" };
+
+  return { ...charge, status: scheduledDate > today ? "scheduled" : "pending" };
 }
 
 const weeklyInterval = 7 * 24 * 60 * 60 * 1000;

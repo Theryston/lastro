@@ -66,6 +66,7 @@ export default function MonthlyFixedCostsScreen() {
     history.transactions,
     today,
     requestedMonth,
+    recurrences.skips,
   );
   const total = formatBrlAmount(totalInCents);
 

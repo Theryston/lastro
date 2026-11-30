@@ -18,6 +18,7 @@ import {
   correctBankRecurrenceDebitDate,
   undoBankRecurrenceConfirmation,
 } from "./bank-recurrence-confirmation";
+import { createBankRecurrenceSkipCollection } from "./bank-recurrence-skip-collection";
 
 export function testBankRecurrenceCorrectionReopen() {
   const checking = {
@@ -43,20 +44,24 @@ export function testBankRecurrenceCorrectionReopen() {
     (persistence) => {
       const recurrences = createBankRecurrenceCollection(persistence);
       const transactions = createBankTransactionCollection(persistence);
+      const skips = createBankRecurrenceSkipCollection(persistence);
       return {
         recurrences,
         transactions,
+        skips,
         async preload() {
           await recurrences.preload();
           await transactions.preload();
+          await skips.preload();
         },
         async cleanup() {
           await recurrences.cleanup();
           await transactions.cleanup();
+          await skips.cleanup();
         },
       };
     },
-    async ({ recurrences, transactions }) => {
+    async ({ recurrences, transactions, skips }) => {
       await insertBankTransaction(transactions, "opening-transfer", {
         direction: "credit",
         category: "transfers",
@@ -81,6 +86,7 @@ export function testBankRecurrenceCorrectionReopen() {
       await confirmBankRecurrenceCharge(
         recurrences,
         transactions,
+        skips,
         { ...link, movementDate: "2026-10-29" },
         today,
       );
@@ -177,7 +183,7 @@ export function testBankRecurrenceCorrectionReopen() {
 
       await undoBankRecurrenceConfirmation(recurrences, transactions, debitId);
     },
-    async ({ recurrences, transactions }) => {
+    async ({ recurrences, transactions, skips }) => {
       const recurrence = recurrences.get(link.recurrenceId);
       const ledger = transactions.toArray;
       if (!recurrence || ledger.length !== 1 || transactions.has(debitId)) {
@@ -229,8 +235,20 @@ export function testBankRecurrenceCorrectionReopen() {
 
       const charge = { ...link, movementDate: today };
       const [first, retry] = await Promise.all([
-        confirmBankRecurrenceCharge(recurrences, transactions, charge, today),
-        confirmBankRecurrenceCharge(recurrences, transactions, charge, today),
+        confirmBankRecurrenceCharge(
+          recurrences,
+          transactions,
+          skips,
+          charge,
+          today,
+        ),
+        confirmBankRecurrenceCharge(
+          recurrences,
+          transactions,
+          skips,
+          charge,
+          today,
+        ),
       ]);
       if (first.id !== debitId || retry.id !== debitId) {
         throw new Error(

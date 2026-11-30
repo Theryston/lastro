@@ -15,6 +15,7 @@ import {
   confirmBankRecurrenceCharge,
   isBankRecurrenceDebitDate,
 } from "./bank-recurrence-confirmation";
+import { getBankRecurrenceSkipCollection } from "./bank-recurrence-skip-collection";
 
 export function ConfirmBankRecurrenceCharge({
   charge,
@@ -48,13 +49,15 @@ export function ConfirmBankRecurrenceCharge({
     setIsSaving(true);
     setSaveError(false);
     try {
-      const [recurrences, transactions] = await Promise.all([
+      const [recurrences, transactions, skips] = await Promise.all([
         getBankRecurrenceCollection(),
         getBankTransactionCollection(),
+        getBankRecurrenceSkipCollection(),
       ]);
       await confirmBankRecurrenceCharge(
         recurrences,
         transactions,
+        skips,
         { ...charge, movementDate },
         today,
       );
