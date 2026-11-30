@@ -20,6 +20,7 @@ import {
   type ExpensePaymentMethod,
 } from "../../shared/ui/expense-payment-method";
 import { TransactionPage } from "../../shared/ui/transaction-panels";
+import { AddBankRecurrence } from "../bank-recurrences/add-bank-recurrence";
 import { AddBankTransaction } from "../bank-transactions/add-bank-transaction";
 import { AddCreditCardPurchase } from "../credit-cards/add-credit-card-purchase";
 
@@ -30,6 +31,13 @@ const transactionChoices = [
     title: "One-off expense",
     icon: "↗",
     description: "Record a one-off credit card or bank account expense.",
+  },
+  {
+    kind: "fixed-cost",
+    section: "Expenses",
+    title: "Fixed cost",
+    icon: "↻",
+    description: "Schedule a recurring expense from a bank account.",
   },
   {
     kind: "income",
@@ -100,6 +108,10 @@ export default function AddTransactionScreen() {
     setDraft((previous) => ({ ...previous, [field]: value }));
   }
 
+  if (kind === "fixed-cost") {
+    return <AddBankRecurrence onCancel={returnToChoices} />;
+  }
+
   if (kind) {
     const paymentMethodField = kind === "expense" && (
       <ExpensePaymentMethodField
@@ -134,49 +146,53 @@ export default function AddTransactionScreen() {
 
   return (
     <TransactionPage title="Add transaction" onBack={closeEntry}>
-      {transactionChoices.map(({ kind, section, title, icon, description }) => (
-        <View key={kind} className="gap-2">
-          <Text
-            accessibilityRole="header"
-            className="font-emphasis text-section text-ink"
-          >
-            {section}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={title}
-            accessibilityHint={description}
-            onPress={() => startTransaction(kind)}
-            className="active:opacity-75"
-          >
-            <Card>
-              <View className="flex-row items-center gap-3">
-                <View
-                  importantForAccessibility="no-hide-descendants"
-                  className="size-[38px] items-center justify-center rounded-field bg-mint"
-                >
-                  <Text className="font-emphasis text-section text-positive">
-                    {icon}
-                  </Text>
+      {transactionChoices.map(
+        ({ kind, section, title, icon, description }, index) => (
+          <View key={kind} className="gap-2">
+            {section !== transactionChoices[index - 1]?.section && (
+              <Text
+                accessibilityRole="header"
+                className="font-emphasis text-section text-ink"
+              >
+                {section}
+              </Text>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={title}
+              accessibilityHint={description}
+              onPress={() => startTransaction(kind)}
+              className="active:opacity-75"
+            >
+              <Card>
+                <View className="flex-row items-center gap-3">
+                  <View
+                    importantForAccessibility="no-hide-descendants"
+                    className="size-[38px] items-center justify-center rounded-field bg-mint"
+                  >
+                    <Text className="font-emphasis text-section text-positive">
+                      {icon}
+                    </Text>
+                  </View>
+                  <View className="flex-1 gap-1">
+                    <Text className="font-emphasis text-body text-ink">
+                      {title}
+                    </Text>
+                    <Text className="font-body text-caption text-muted">
+                      {description}
+                    </Text>
+                  </View>
+                  <Image
+                    accessible={false}
+                    source={require("../../shared/ui/assets/chevron-right.png")}
+                    tintColor={colors.positive}
+                  />
                 </View>
-                <View className="flex-1 gap-1">
-                  <Text className="font-emphasis text-body text-ink">
-                    {title}
-                  </Text>
-                  <Text className="font-body text-caption text-muted">
-                    {description}
-                  </Text>
-                </View>
-                <Image
-                  accessible={false}
-                  source={require("../../shared/ui/assets/chevron-right.png")}
-                  tintColor={colors.positive}
-                />
-              </View>
-            </Card>
-          </Pressable>
-        </View>
-      ))}
+              </Card>
+            </Pressable>
+          </View>
+        ),
+      )}
     </TransactionPage>
   );
 }

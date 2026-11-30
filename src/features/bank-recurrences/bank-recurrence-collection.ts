@@ -1,0 +1,69 @@
+import { createCollection } from "@tanstack/db";
+import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
+
+import { isExpenseCategory } from "../../shared/finance/expense-category";
+import {
+  getLocalDateKey,
+  isLocalDateKey,
+} from "../../shared/finance/local-date";
+import { getAppPersistence } from "../../shared/persistence/local-database";
+import {
+  isBankRecurrenceFrequency,
+  type BankRecurrence,
+  type BankRecurrenceInput,
+} from "./bank-recurrence";
+
+export function createBankRecurrenceCollection(
+  persistence: Awaited<ReturnType<typeof getAppPersistence>>,
+) {
+  return createCollection(
+    persistedCollectionOptions<BankRecurrence, string>({
+      id: "bank-recurrences",
+      getKey: ({ id }) => id,
+      persistence,
+      schemaVersion: 1,
+    }),
+  );
+}
+
+export type BankRecurrenceCollection = ReturnType<
+  typeof createBankRecurrenceCollection
+>;
+
+let bankRecurrenceCollection: Promise<BankRecurrenceCollection> | undefined;
+
+export function getBankRecurrenceCollection() {
+  bankRecurrenceCollection ??= getAppPersistence()
+    .then(createBankRecurrenceCollection)
+    .catch((error: unknown) => {
+      bankRecurrenceCollection = undefined;
+      throw error;
+    });
+
+  return bankRecurrenceCollection;
+}
+
+export async function registerBankRecurrence(
+  recurrences: BankRecurrenceCollection,
+  id: string,
+  recurrence: BankRecurrenceInput,
+  today = getLocalDateKey(),
+) {
+  if (
+    !recurrence.accountId ||
+    !recurrence.description.trim() ||
+    !Number.isSafeInteger(recurrence.amountInCents) ||
+    recurrence.amountInCents <= 0 ||
+    !isExpenseCategory(recurrence.category) ||
+    !isBankRecurrenceFrequency(recurrence.frequency) ||
+    !isLocalDateKey(recurrence.firstScheduledDate) ||
+    recurrence.firstScheduledDate < today
+  ) {
+    throw new Error("Enter valid fixed cost details.");
+  }
+
+  await recurrences.preload();
+  await recurrences
+    .insert({ ...recurrence, id }, { optimistic: false })
+    .when("settled");
+}
