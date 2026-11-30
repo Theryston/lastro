@@ -5,65 +5,114 @@ import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import { Page } from "../../shared/ui/page";
-import { formatCreditCardAmount, type CreditCard } from "./credit-card";
+import {
+  formatCreditCardAmount,
+  getAvailableCreditByCard,
+  getCreditCardName,
+  type CreditCard,
+} from "./credit-card";
+import { useCreditCardPurchases } from "./use-credit-card-purchases";
 import { useCreditCards } from "./use-credit-cards";
 
-function CreditCardRow({ card }: { card: CreditCard }) {
+function CreditCardAmountRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <View className="flex-row flex-wrap items-center justify-between gap-2">
+      <Text className="font-body text-body text-muted">{label}</Text>
+      <Text className="font-strong text-body text-ink">{value}</Text>
+    </View>
+  );
+}
+
+function CreditCardRow({
+  card,
+  name,
+  availableCredit,
+}: {
+  card: CreditCard;
+  name: string;
+  availableCredit: string;
+}) {
   const router = useRouter();
-  const limit = formatCreditCardAmount(card.limitInCents);
 
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`Open statement for ${card.name}, credit limit ${limit}`}
-      className="active:opacity-75"
-      onPress={() =>
-        router.push({
-          pathname: "/statement/[cardId]",
-          params: { cardId: card.id },
-        })
-      }
-    >
-      <Card>
-        <View className="gap-2">
-          <View className="flex-row items-center justify-between gap-2">
-            <Text className="shrink font-emphasis text-section text-ink">
-              {card.name}
-            </Text>
-            <Image
-              accessible={false}
-              source={require("../../shared/ui/assets/statement.png")}
-              tintColor={colors.positive}
-              className="size-5"
-            />
-          </View>
-          <View className="flex-row flex-wrap items-center justify-between gap-2">
-            <Text className="font-body text-body text-muted">Credit limit</Text>
-            <Text className="font-strong text-body text-ink">{limit}</Text>
-          </View>
-          <View className="items-center rounded-field border border-line p-2">
-            <Text className="font-emphasis text-body text-forest">
-              Open statement
-            </Text>
-          </View>
+    <Card>
+      <View className="gap-2">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text className="shrink font-emphasis text-section text-ink">
+            {name}
+          </Text>
+          <Image
+            accessible={false}
+            source={require("../../shared/ui/assets/statement.png")}
+            tintColor={colors.positive}
+            className="size-5"
+          />
         </View>
-      </Card>
-    </Pressable>
+        <CreditCardAmountRow
+          label="Total limit"
+          value={formatCreditCardAmount(card.limitInCents)}
+        />
+        <CreditCardAmountRow label="Available credit" value={availableCredit} />
+        <Text className="font-body text-caption text-muted">
+          {`Closes on day ${card.closingDay} · Due on day ${card.dueDay}`}
+        </Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Open statement for ${name}`}
+          className="min-h-11 items-center justify-center rounded-field border border-line p-2 active:opacity-75"
+          onPress={() =>
+            router.push({
+              pathname: "/statement/[cardId]",
+              params: { cardId: card.id },
+            })
+          }
+        >
+          <Text className="font-emphasis text-body text-forest">
+            Open statement
+          </Text>
+        </Pressable>
+      </View>
+    </Card>
   );
 }
 
 export default function CreditCardList() {
   const router = useRouter();
   const state = useCreditCards();
+  const purchaseState = useCreditCardPurchases();
   const cards = state.status === "ready" ? state.cards : [];
+  const availableByCard =
+    purchaseState.status === "ready"
+      ? getAvailableCreditByCard(cards, purchaseState.purchases)
+      : undefined;
+  const unavailableCredit =
+    purchaseState.status === "failed" ? "Unavailable" : "Loading…";
 
   return (
     <Page title="My cards">
       {cards.length > 0 ? (
         <View className="gap-2">
-          {cards.map((card) => (
-            <CreditCardRow key={card.id} card={card} />
-          ))}
+          {cards.map((card) => {
+            const available = availableByCard?.get(card.id);
+            return (
+              <CreditCardRow
+                key={card.id}
+                card={card}
+                name={getCreditCardName(card, cards)}
+                availableCredit={
+                  available === undefined
+                    ? unavailableCredit
+                    : formatCreditCardAmount(available)
+                }
+              />
+            );
+          })}
         </View>
       ) : (
         <Card>
