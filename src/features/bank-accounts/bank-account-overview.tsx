@@ -11,11 +11,16 @@ import {
   getTotalAccountBalance,
   type BankAccount,
 } from "./bank-account";
+import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import { useBankAccounts } from "./use-bank-accounts";
 
-function BankAccountCard({ account }: { account: BankAccount }) {
-  const balance = formatAccountBalance(getAccountBalance(account));
-
+function BankAccountCard({
+  account,
+  balance,
+}: {
+  account: BankAccount;
+  balance: string;
+}) {
   return (
     <Link
       href={{
@@ -53,15 +58,21 @@ function BankAccountCard({ account }: { account: BankAccount }) {
 export function BankAccountOverview() {
   const router = useRouter();
   const state = useBankAccounts();
+  const transactionState = useBankTransactions();
   const accounts = state.status === "ready" ? state.accounts : [];
   const hasAccounts = accounts.length > 0;
+  const balanceStatus =
+    state.status === "ready" ? transactionState.status : state.status;
   const balanceText = {
     loading: "Loading balance…",
     failed: "Could not load balance",
-    ready: hasAccounts
-      ? formatAccountBalance(getTotalAccountBalance(accounts))
-      : "No balance to show",
-  }[state.status];
+    ready:
+      hasAccounts && transactionState.status === "ready"
+        ? formatAccountBalance(
+            getTotalAccountBalance(accounts, transactionState.transactions),
+          )
+        : "No balance to show",
+  }[balanceStatus];
 
   return (
     <>
@@ -102,7 +113,19 @@ export function BankAccountOverview() {
           <View className="flex-row flex-wrap justify-between gap-y-2">
             {accounts.map((account) => (
               <View key={account.id} className="w-[48.5%]">
-                <BankAccountCard account={account} />
+                <BankAccountCard
+                  account={account}
+                  balance={
+                    transactionState.status === "ready"
+                      ? formatAccountBalance(
+                          getAccountBalance(
+                            account,
+                            transactionState.transactions,
+                          ),
+                        )
+                      : balanceText
+                  }
+                />
               </View>
             ))}
           </View>

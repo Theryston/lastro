@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Text } from "react-native";
 
 import { Card } from "../../shared/ui/card";
+import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import {
   bankAccountTypeLabels,
   formatAccountBalance,
@@ -19,6 +20,7 @@ const accountMessages = {
 export default function BankAccountDetailScreen() {
   const { accountId } = useLocalSearchParams<{ accountId: string }>();
   const state = useBankAccounts();
+  const transactionState = useBankTransactions();
   const account =
     state.status === "ready"
       ? state.accounts.find((account) => account.id === accountId)
@@ -37,6 +39,16 @@ export default function BankAccountDetailScreen() {
     );
   }
 
+  const balanceText =
+    transactionState.status === "ready"
+      ? formatAccountBalance(
+          getAccountBalance(account, transactionState.transactions),
+        )
+      : {
+          loading: "Loading balance…",
+          failed: "Could not load balance",
+        }[transactionState.status];
+
   return (
     <BankAccountPage title={account.name}>
       <Card tone="summary">
@@ -44,7 +56,7 @@ export default function BankAccountDetailScreen() {
           {bankAccountTypeLabels[account.type]}
         </Text>
         <Text className="mt-2 font-emphasis text-title text-surface">
-          {formatAccountBalance(getAccountBalance(account))}
+          {balanceText}
         </Text>
       </Card>
     </BankAccountPage>

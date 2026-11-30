@@ -47,7 +47,8 @@ EXPO_PUBLIC_RUN_PERSISTENCE_TEST=1 nub run start --host localhost --android
 ```
 
 Look for `Lastro persistence test passed.`,
-`Lastro bank account persistence test passed.`, and
+`Lastro bank account persistence test passed.`,
+`Lastro bank transaction persistence test passed.`, and
 `Lastro credit card persistence test passed.` in the Android JavaScript logs
 (`adb logcat -s ReactNativeJS`). Each test writes through a TanStack DB collection
 in a separate temporary database, recovers the record after reopening it, and
@@ -56,8 +57,8 @@ removes its test database.
 ## App shell
 
 The tab routes live in `src/app/(tabs)` and open on Overview. The **+** action
-opens the add-transaction placeholder. Shared controls, the page header, and
-the bottom navigation live in `src/shared/ui`. Use the NativeWind tokens in
+opens transaction entry. Shared controls, the page header, and the bottom
+navigation live in `src/shared/ui`. Use the NativeWind tokens in
 `tailwind.config.js` when building new screens.
 
 ## Checks

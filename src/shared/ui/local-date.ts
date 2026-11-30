@@ -29,3 +29,7 @@ export function formatLocalDate(date: Date) {
 export function formatLocalMonth(date: Date) {
   return monthFormat.format(toUtcCalendarDate(date));
 }
+
+export function formatDateOnly(date: string) {
+  return dateFormat.format(new Date(date + "T00:00:00Z"));
+}
