@@ -11,6 +11,7 @@ import {
   bankRecurrenceStatusLabels,
   getBankRecurrenceCharge,
   getBankRecurrenceFrequencyLabel,
+  isBankRecurrenceDateAfterEnd,
   isOpenBankRecurrenceCharge,
 } from "./bank-recurrence";
 import {
@@ -105,14 +106,18 @@ export default function BankRecurrenceChargeDetailScreen() {
           />
         </>
       )}
-      {charge.status === "skipped" && (
-        <BankRecurrenceSkipAction
-          key={`reopen-${charge.scheduledDate}`}
-          action="reopen"
-          charge={charge}
-          today={state.today}
-        />
-      )}
+      {charge.status === "skipped" &&
+        !isBankRecurrenceDateAfterEnd(
+          state.recurrence,
+          charge.scheduledDate,
+        ) && (
+          <BankRecurrenceSkipAction
+            key={`reopen-${charge.scheduledDate}`}
+            action="reopen"
+            charge={charge}
+            today={state.today}
+          />
+        )}
       {charge.status === "confirmed" && (
         <Button
           label="View bank debit"
