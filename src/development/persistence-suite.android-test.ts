@@ -62,6 +62,13 @@ const cases = [
         await import("../features/bank-recurrences/bank-recurrence-collection.android-test")
       ).testBankRecurrenceDatabaseReopen(),
   },
+  {
+    name: "bank recurrence confirmation test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-confirmation.android-test")
+      ).testBankRecurrenceConfirmationReopen(),
+  },
 ];
 
 export async function runPersistenceSuite() {

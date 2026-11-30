@@ -16,7 +16,18 @@ export type BankTransactionInput = BankTransactionKind & {
   movementDate: string;
 };
 
-export type BankTransaction = BankTransactionInput & {
+export type BankRecurrenceChargeLink = {
+  recurrenceId: string;
+  scheduledDate: string;
+};
+
+export type BankTransactionRecord = BankTransactionInput &
+  (
+    | { recurrenceCharge?: undefined }
+    | { direction: "debit"; recurrenceCharge: BankRecurrenceChargeLink }
+  );
+
+export type BankTransaction = BankTransactionRecord & {
   id: string;
   registrationOrder: number;
 };

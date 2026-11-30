@@ -17,6 +17,7 @@ import {
   BankRecurrenceSummary,
 } from "./bank-recurrence-panels";
 import { getBankRecurrenceHref } from "./bank-recurrence-routes";
+import { ConfirmBankRecurrenceCharge } from "./confirm-bank-recurrence-charge";
 import { useBankRecurrenceDetail } from "./use-bank-recurrence-detail";
 
 export default function BankRecurrenceChargeDetailScreen() {
@@ -44,6 +45,7 @@ export default function BankRecurrenceChargeDetailScreen() {
     state.recurrence,
     scheduledDate,
     state.today,
+    state.transactions,
   );
   if (!charge) {
     return (
@@ -75,8 +77,34 @@ export default function BankRecurrenceChargeDetailScreen() {
             value: formatDateOnly(charge.scheduledDate),
           },
           { label: "Status", value: bankRecurrenceStatusLabels[charge.status] },
+          ...(charge.status === "confirmed"
+            ? [
+                {
+                  label: "Actual debit date",
+                  value: formatDateOnly(charge.movementDate),
+                },
+              ]
+            : []),
         ]}
       />
+      {(charge.status === "scheduled" || charge.status === "pending") && (
+        <ConfirmBankRecurrenceCharge
+          key={charge.scheduledDate}
+          charge={{ recurrenceId, scheduledDate }}
+          today={state.today}
+        />
+      )}
+      {charge.status === "confirmed" && (
+        <Button
+          label="View bank debit"
+          onPress={() =>
+            router.push({
+              pathname: "/bank-transactions/[transactionId]",
+              params: { transactionId: charge.transactionId },
+            })
+          }
+        />
+      )}
       <Button
         label="View recurrence"
         variant="secondary"

@@ -1,5 +1,9 @@
 import type { ExpenseCategory } from "../../shared/finance/expense-category";
 import { isLocalDateKey } from "../../shared/finance/local-date";
+import type {
+  BankRecurrenceChargeLink,
+  BankTransaction,
+} from "../bank-transactions/bank-transaction";
 
 const frequencyLabels = {
   weekly: "Weekly",
@@ -31,6 +35,7 @@ export const bankRecurrenceFrequencyOptions = Object.keys(frequencyLabels)
 export const bankRecurrenceStatusLabels = {
   scheduled: "Scheduled",
   pending: "Pending",
+  confirmed: "Confirmed",
 } as const;
 
 export type BankRecurrenceInput = {
@@ -50,14 +55,38 @@ export type BankRecurrenceCharge = Omit<
 > & {
   recurrenceId: string;
   scheduledDate: string;
-  status: keyof typeof bankRecurrenceStatusLabels;
+} & (
+    | { status: "scheduled" | "pending" }
+    | { status: "confirmed"; transactionId: string; movementDate: string }
+  );
+
+export function getBankRecurrenceDebitId({
+  recurrenceId,
+  scheduledDate,
+}: BankRecurrenceChargeLink) {
+  return `bank-recurrence:${recurrenceId}:${scheduledDate}`;
+}
+
+type ChargeRange = {
+  from: string;
+  through: string;
+  today: string;
+  transactions?: readonly BankTransaction[];
 };
+
+function getConfirmedDebits(transactions: readonly BankTransaction[]) {
+  return new Map(
+    transactions
+      .filter((transaction) => transaction.recurrenceCharge)
+      .map((debit) => [debit.id, debit]),
+  );
+}
 
 export function getBankRecurrenceCharges(
   recurrences: readonly BankRecurrence[],
-  range: { from: string; through: string; today: string },
+  range: ChargeRange,
 ): BankRecurrenceCharge[] {
-  const { from, through, today } = range;
+  const { from, through, today, transactions = [] } = range;
   if (
     from > through ||
     !isLocalDateKey(from) ||
@@ -68,6 +97,7 @@ export function getBankRecurrenceCharges(
   }
 
   const charges: BankRecurrenceCharge[] = [];
+  const confirmedDebits = getConfirmedDebits(transactions);
   const rangeStart = toCalendarDate(from);
   for (const recurrence of recurrences) {
     const anchor = toCalendarDate(recurrence.firstScheduledDate);
@@ -75,7 +105,8 @@ export function getBankRecurrenceCharges(
     for (let index = firstIndex; ; index++) {
       const date = getScheduledDate(anchor, index, recurrence.frequency);
       if (!date || date > through) break;
-      if (date >= from) charges.push(getCharge(recurrence, date, today));
+      if (date >= from)
+        charges.push(getCharge(recurrence, date, today, confirmedDebits));
     }
   }
   return charges.sort(
@@ -89,48 +120,98 @@ export function getBankRecurrenceCharge(
   recurrence: BankRecurrence,
   scheduledDate: string,
   today: string,
+  transactions?: readonly BankTransaction[],
 ) {
   return getBankRecurrenceCharges([recurrence], {
     from: scheduledDate,
     through: scheduledDate,
     today,
+    transactions,
   })[0];
 }
 
 export function getNextBankRecurrenceCharge(
   recurrence: BankRecurrence,
   today: string,
+  transactions: readonly BankTransaction[] = [],
 ) {
   if (!isLocalDateKey(today)) return undefined;
 
+  const confirmedDebits = getConfirmedDebits(transactions);
   const anchor = toCalendarDate(recurrence.firstScheduledDate);
-  const index = getFirstIndex(
+  const firstIndex = getFirstIndex(
     anchor,
     toCalendarDate(today),
     recurrence.frequency,
   );
-  let date = getScheduledDate(anchor, index, recurrence.frequency);
-  if (date && date <= today) {
-    date = getScheduledDate(anchor, index + 1, recurrence.frequency);
+  for (let index = firstIndex; ; index++) {
+    const date = getScheduledDate(anchor, index, recurrence.frequency);
+    if (!date) return undefined;
+    if (date <= today) continue;
+
+    const charge = getCharge(recurrence, date, today, confirmedDebits);
+    if (charge.status === "scheduled") return charge;
   }
-  return date ? getCharge(recurrence, date, today) : undefined;
+}
+
+export function getBankRecurrenceHistory(
+  recurrence: BankRecurrence,
+  today: string,
+  transactions: readonly BankTransaction[],
+  through: string,
+) {
+  const lastConfirmedDate = transactions.reduce(
+    (latest, { recurrenceCharge }) => {
+      if (
+        recurrenceCharge?.recurrenceId === recurrence.id &&
+        recurrenceCharge.scheduledDate > latest
+      ) {
+        return recurrenceCharge.scheduledDate;
+      }
+      return latest;
+    },
+    through,
+  );
+
+  return getBankRecurrenceCharges([recurrence], {
+    from: recurrence.firstScheduledDate,
+    through: lastConfirmedDate,
+    today,
+    transactions,
+  }).filter(
+    (charge) =>
+      charge.scheduledDate <= through || charge.status === "confirmed",
+  );
 }
 
 function getCharge(
   recurrence: BankRecurrence,
   scheduledDate: string,
   today: string,
+  confirmedDebits: ReadonlyMap<string, BankTransaction>,
 ): BankRecurrenceCharge {
-  return {
-    recurrenceId: recurrence.id,
+  const link = { recurrenceId: recurrence.id, scheduledDate };
+  const debit = confirmedDebits.get(getBankRecurrenceDebitId(link));
+  const charge = {
+    ...link,
     accountId: recurrence.accountId,
     description: recurrence.description,
     category: recurrence.category,
     amountInCents: recurrence.amountInCents,
     frequency: recurrence.frequency,
-    scheduledDate,
-    status: scheduledDate > today ? "scheduled" : "pending",
   };
+  return debit?.direction === "debit"
+    ? {
+        ...charge,
+        accountId: debit.accountId,
+        description: debit.description,
+        category: debit.category,
+        amountInCents: debit.amountInCents,
+        status: "confirmed",
+        transactionId: debit.id,
+        movementDate: debit.movementDate,
+      }
+    : { ...charge, status: scheduledDate > today ? "scheduled" : "pending" };
 }
 
 const weeklyInterval = 7 * 24 * 60 * 60 * 1000;
