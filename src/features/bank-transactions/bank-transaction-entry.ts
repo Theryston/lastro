@@ -2,6 +2,7 @@ import { getLocalDateKey } from "../../shared/ui/local-date";
 import type { BankAccount } from "../bank-accounts/bank-account";
 import {
   bankExpenseCategories,
+  type BankTransaction,
   type BankTransactionDirection,
   type BankTransactionInput,
 } from "./bank-transaction";
@@ -61,6 +62,19 @@ export function createBankTransactionDraft(): BankTransactionDraft {
     category: "",
     accountId: "",
     date: formatMovementDateInput(getLocalDateKey()),
+  };
+}
+
+export function createBankTransactionEditDraft(
+  transaction: BankTransaction,
+): BankTransactionDraft {
+  const cents = String(transaction.amountInCents).padStart(3, "0");
+  return {
+    amount: `${cents.slice(0, -2)},${cents.slice(-2)}`,
+    description: transaction.description,
+    category: transaction.category,
+    accountId: transaction.accountId,
+    date: formatMovementDateInput(transaction.movementDate),
   };
 }
 
