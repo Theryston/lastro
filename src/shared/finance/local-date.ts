@@ -31,6 +31,10 @@ export function isLocalDateKey(value: string) {
   return parseLocalDateInput(formatLocalDateInput(value)) === value;
 }
 
+export function isLocalDateOnOrAfter(value: string, earliestDate: string) {
+  return isLocalDateKey(value) && value >= earliestDate;
+}
+
 export function getLocalCalendarMonth(today: Date, requestedMonth?: string) {
   const month =
     requestedMonth && isLocalDateKey(`${requestedMonth}-01`)

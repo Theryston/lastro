@@ -24,14 +24,15 @@ export function ConfirmBankRecurrenceCharge({
   charge: BankRecurrenceChargeLink;
   today: string;
 }) {
-  const [date, setDate] = useState(() => formatLocalDateInput(today));
+  const [editedDate, setEditedDate] = useState<string>();
+  const date = editedDate ?? formatLocalDateInput(today);
   const [dateError, setDateError] = useState<string>();
   const [saveError, setSaveError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
 
   function changeDate(value: string) {
-    setDate(value);
+    setEditedDate(value);
     setDateError(undefined);
     setSaveError(false);
   }

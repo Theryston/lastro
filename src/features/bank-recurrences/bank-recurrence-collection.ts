@@ -8,6 +8,7 @@ import {
 import {
   getLocalDateKey,
   isLocalDateKey,
+  isLocalDateOnOrAfter,
 } from "../../shared/finance/local-date";
 import { getAppPersistence } from "../../shared/persistence/local-database";
 import {
@@ -81,8 +82,7 @@ export async function registerBankRecurrence(
     recurrence.amountInCents <= 0 ||
     !isExpenseCategory(recurrence.category) ||
     !isBankRecurrenceFrequency(recurrence.frequency) ||
-    !isLocalDateKey(recurrence.firstScheduledDate) ||
-    recurrence.firstScheduledDate < today
+    !isLocalDateOnOrAfter(recurrence.firstScheduledDate, today)
   ) {
     throw new Error("Enter valid fixed cost details.");
   }

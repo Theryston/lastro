@@ -6,6 +6,7 @@ import { getAppPersistence } from "../../shared/persistence/local-database";
 import type { BankRecurrenceChargeLink } from "../bank-transactions/bank-transaction";
 import type { BankTransactionCollection } from "../bank-transactions/bank-transaction-collection";
 import {
+  canReopenBankRecurrenceCharge,
   getBankRecurrenceCharge,
   getBankRecurrenceDebitId,
   getBankRecurrenceSkipId,
@@ -93,13 +94,18 @@ export function reopenBankRecurrenceCharge(
     const { recurrenceId, scheduledDate } = link;
     const id = getBankRecurrenceSkipId(link);
     const recurrence = recurrences.get(recurrenceId);
-    const charge =
-      recurrence && getBankRecurrenceCharge(recurrence, scheduledDate, today);
-    if (
-      !isOpenBankRecurrenceCharge(charge) ||
-      transactions.has(getBankRecurrenceDebitId(link)) ||
-      !skips.has(id)
-    ) {
+    if (!recurrence || transactions.has(getBankRecurrenceDebitId(link))) {
+      throw new Error("This charge cannot be reopened.");
+    }
+    const skip = skips.get(id);
+    const charge = getBankRecurrenceCharge(
+      recurrence,
+      scheduledDate,
+      today,
+      undefined,
+      skip ? [skip] : [],
+    );
+    if (!canReopenBankRecurrenceCharge(recurrence, charge)) {
       throw new Error("This charge cannot be reopened.");
     }
 

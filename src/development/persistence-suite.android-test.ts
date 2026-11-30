@@ -1,5 +1,12 @@
 const cases = [
   {
+    name: "bank recurrence archive test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-management.android-test")
+      ).testBankRecurrenceArchiveReopen(),
+  },
+  {
     name: "bank recurrence ending test",
     run: async () =>
       (

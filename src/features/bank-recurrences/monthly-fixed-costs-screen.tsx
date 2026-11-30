@@ -21,9 +21,20 @@ import {
   getBankRecurrenceFrequencyLabel,
 } from "./bank-recurrence";
 import { BankRecurrenceMessage } from "./bank-recurrence-panels";
-import { getBankRecurrenceChargeHref } from "./bank-recurrence-routes";
+import {
+  getBankRecurrenceChargeHref,
+  getBankRecurrenceHref,
+} from "./bank-recurrence-routes";
 import { getMonthlyFixedCosts } from "./monthly-fixed-costs";
 import { useBankRecurrences } from "./use-bank-recurrences";
+
+const fixedCostIcon = (
+  <Image
+    accessible={false}
+    source={require("../../shared/ui/assets/fixed-costs.png")}
+    tintColor={colors.positive}
+  />
+);
 
 export default function MonthlyFixedCostsScreen() {
   const router = useRouter();
@@ -59,6 +70,7 @@ export default function MonthlyFixedCostsScreen() {
     previousMonth,
     nextMonth,
     charges,
+    endedRecurrences,
     chargeCount,
     totalInCents,
   } = getMonthlyFixedCosts(
@@ -69,6 +81,14 @@ export default function MonthlyFixedCostsScreen() {
     recurrences.skips,
   );
   const total = formatBrlAmount(totalInCents);
+  const bankAccounts = accounts.accounts;
+
+  function getSourceAccountName(accountId: string) {
+    const account = bankAccounts.find(({ id }) => id === accountId);
+    return account
+      ? getBankAccountName(account, bankAccounts)
+      : "Account unavailable";
+  }
 
   return (
     <Page title="Monthly fixed costs" date={today}>
@@ -121,19 +141,13 @@ export default function MonthlyFixedCostsScreen() {
         <Card>
           {charges.length ? (
             charges.map((charge) => {
-              const account = accounts.accounts.find(
-                ({ id }) => id === charge.accountId,
-              );
-              const accountName = account
-                ? getBankAccountName(account, accounts.accounts)
-                : "Account unavailable";
               const schedule = [
                 formatDateOnly(charge.scheduledDate),
                 bankRecurrenceStatusLabels[charge.status],
               ].join(" · ");
               const terms = [
                 getBankRecurrenceFrequencyLabel(charge.frequency),
-                accountName,
+                getSourceAccountName(charge.accountId),
               ].join(" · ");
 
               return (
@@ -142,13 +156,7 @@ export default function MonthlyFixedCostsScreen() {
                   title={charge.description}
                   detail={`${schedule}\n${terms}`}
                   amount={formatBrlAmount(charge.amountInCents)}
-                  icon={
-                    <Image
-                      accessible={false}
-                      source={require("../../shared/ui/assets/fixed-costs.png")}
-                      tintColor={colors.positive}
-                    />
-                  }
+                  icon={fixedCostIcon}
                   onPress={() =>
                     router.push(getBankRecurrenceChargeHref(charge))
                   }
@@ -162,6 +170,30 @@ export default function MonthlyFixedCostsScreen() {
           )}
         </Card>
       </View>
+      {endedRecurrences.length > 0 && (
+        <View className="gap-2">
+          <Text
+            accessibilityRole="header"
+            className="font-emphasis text-section text-ink"
+          >
+            Ended recurrences
+          </Text>
+          <Card>
+            {endedRecurrences.map((recurrence) => (
+              <TransactionRow
+                key={recurrence.id}
+                title={recurrence.description}
+                detail={`Ended ${formatDateOnly(recurrence.endedOn)} · ${getSourceAccountName(recurrence.accountId)}`}
+                amount={formatBrlAmount(recurrence.amountInCents)}
+                icon={fixedCostIcon}
+                onPress={() =>
+                  router.push(getBankRecurrenceHref(recurrence.id))
+                }
+              />
+            ))}
+          </Card>
+        </View>
+      )}
     </Page>
   );
 }

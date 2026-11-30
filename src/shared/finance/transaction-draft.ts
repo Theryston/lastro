@@ -1,6 +1,7 @@
 import {
   formatLocalDateInput,
   getLocalDateKey,
+  isLocalDateOnOrAfter,
   parseLocalDateInput,
 } from "./local-date";
 import { parsePositiveBrlAmountInCents } from "./parse-brl-amount";
@@ -44,7 +45,7 @@ export function reviewTransactionDraft(
   if (!date) errors.date = "Enter a valid date in DD/MM/YYYY format.";
   else if (dateRange === "through-today" && date > today) {
     errors.date = `The ${dateLabel.toLowerCase()} cannot be in the future.`;
-  } else if (dateRange === "from-today" && date < today) {
+  } else if (dateRange === "from-today" && !isLocalDateOnOrAfter(date, today)) {
     errors.date = `The ${dateLabel.toLowerCase()} must be today or later.`;
   }
 
