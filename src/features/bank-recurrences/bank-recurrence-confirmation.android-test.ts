@@ -1,7 +1,6 @@
 import { testCollectionReopen } from "../../shared/persistence/test-collection-reopen.android-test";
 import { getBankOverview } from "../bank-accounts/bank-overview";
 import { getBankStatement } from "../bank-accounts/bank-statement";
-import { getBankTransactionsForAccounts } from "../bank-transactions/bank-movement-summary";
 import { createBankTransactionCollection } from "../bank-transactions/bank-transaction-collection";
 import { getRecentBankTransactions } from "../bank-transactions/bank-transaction-order";
 import {
@@ -145,21 +144,37 @@ export function testBankRecurrenceConfirmationReopen() {
 
       const accounts = [checking, savings];
       const reportingDate = new Date(2026, 9, 31);
+      const statementOptions = {
+        accounts,
+        transactions: ledger,
+        recurrences: [recurrence],
+        today: reportingDate,
+      };
       for (const scope of [accounts, [checking], [savings]]) {
-        const statement = getBankStatement(
-          getBankTransactionsForAccounts(scope, ledger),
-          reportingDate,
-        );
+        const { summary } = getBankStatement({
+          ...statementOptions,
+          accounts: scope,
+        });
         const expected = scope.includes(checking) ? 7_520n : 0n;
         if (
-          statement.movements.length !== (expected ? 1 : 0) ||
-          statement.outflowsInCents !== expected ||
-          statement.balanceInCents !== -expected
+          summary?.movements.length !== (expected ? 1 : 0) ||
+          summary.outflowsInCents !== expected ||
+          summary.balanceInCents !== -expected
         ) {
           throw new Error(
             "October statements must debit only the paying account.",
           );
         }
+      }
+
+      const scheduledMonth = getBankStatement({
+        ...statementOptions,
+        requestedMonth: "2026-11",
+      });
+      if (scheduledMonth.openCharges[0]?.scheduledDate !== "2026-11-10") {
+        throw new Error(
+          "The scheduled month must omit the confirmed charge and keep the next occurrence open.",
+        );
       }
 
       const overview = getBankOverview(accounts, ledger, reportingDate);
