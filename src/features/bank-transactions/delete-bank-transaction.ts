@@ -6,7 +6,7 @@ export async function deleteBankTransaction(
 ) {
   await transactions.preload();
   if (transactions.get(id)?.recurrenceCharge) {
-    throw new Error("Use the linked charge to undo this recurring debit.");
+    throw new Error("Use Undo confirmation to remove this recurring debit.");
   }
   await transactions.delete(id, { optimistic: false }).when("settled");
 }

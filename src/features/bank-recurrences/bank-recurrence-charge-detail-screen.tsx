@@ -100,7 +100,10 @@ export default function BankRecurrenceChargeDetailScreen() {
           onPress={() =>
             router.push({
               pathname: "/bank-transactions/[transactionId]",
-              params: { transactionId: charge.transactionId },
+              params: {
+                transactionId: charge.transactionId,
+                source: "recurrence-charge",
+              },
             })
           }
         />
