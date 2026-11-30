@@ -1,12 +1,16 @@
+import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { parsePositiveBrlAmountInCents } from "../../shared/finance/parse-brl-amount";
-import { getLocalDateKey } from "../../shared/ui/local-date";
-import type { BankAccount } from "../bank-accounts/bank-account";
 import {
-  isBankExpenseCategory,
-  type BankTransaction,
-  type BankTransactionDirection,
-  type BankTransactionInput,
-  type BankTransactionKind,
+  formatLocalDateInput,
+  getLocalDateKey,
+  parseLocalDateInput,
+} from "../../shared/ui/local-date";
+import type { BankAccount } from "../bank-accounts/bank-account";
+import type {
+  BankTransaction,
+  BankTransactionDirection,
+  BankTransactionInput,
+  BankTransactionKind,
 } from "./bank-transaction";
 
 export type BankTransactionDraft = {
@@ -26,35 +30,13 @@ export const bankTransactionEntryLabels = {
   debit: { account: "Source account", date: "Expense date" },
 } as const;
 
-export function formatMovementDateInput(date: string) {
-  const [year, month, day] = date.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-function parseMovementDate(date: string) {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date.trim());
-  if (!match) return undefined;
-
-  const [, day, month, year] = match;
-  const dateKey = `${year}-${month}-${day}`;
-  const parsed = new Date(dateKey + "T00:00:00Z");
-  if (
-    year === "0000" ||
-    !Number.isFinite(parsed.getTime()) ||
-    parsed.toISOString().slice(0, 10) !== dateKey
-  ) {
-    return undefined;
-  }
-  return dateKey;
-}
-
 export function createBankTransactionDraft(): BankTransactionDraft {
   return {
     amount: "",
     description: "",
     category: "",
     accountId: "",
-    date: formatMovementDateInput(getLocalDateKey()),
+    date: formatLocalDateInput(getLocalDateKey()),
   };
 }
 
@@ -67,7 +49,7 @@ export function createBankTransactionEditDraft(
     description: transaction.description,
     category: transaction.category,
     accountId: transaction.accountId,
-    date: formatMovementDateInput(transaction.movementDate),
+    date: formatLocalDateInput(transaction.movementDate),
   };
 }
 
@@ -84,7 +66,7 @@ function getTransactionKind(
   category: string,
 ): BankTransactionKind | undefined {
   if (direction === "credit") return { direction, category: "transfers" };
-  if (isBankExpenseCategory(category)) return { direction, category };
+  if (isExpenseCategory(category)) return { direction, category };
 }
 
 export function reviewBankTransaction(
@@ -99,7 +81,7 @@ export function reviewBankTransaction(
   const description = draft.description.trim();
   const kind = getTransactionKind(direction, draft.category);
   const account = getSelectedAccount(accounts, draft.accountId);
-  const movementDate = parseMovementDate(draft.date);
+  const movementDate = parseLocalDateInput(draft.date);
 
   if (amountInCents === undefined) {
     errors.amount =

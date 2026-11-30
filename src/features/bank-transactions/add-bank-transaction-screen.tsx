@@ -14,10 +14,15 @@ import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import {
+  ExpensePaymentMethodField,
+  type ExpensePaymentMethod,
+} from "../../shared/ui/expense-payment-method";
+import {
   getBankAccountName,
   type BankAccount,
 } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
+import { AddCreditCardPurchase } from "../credit-cards/add-credit-card-purchase";
 import {
   getSignedAmountInCents,
   getTransactionTypeLabel,
@@ -28,7 +33,6 @@ import { registerBankTransaction } from "./bank-transaction-collection";
 import {
   createBankTransactionDraft,
   reviewBankTransaction,
-  type BankTransactionDraft,
   type BankTransactionFieldErrors,
 } from "./bank-transaction-entry";
 import { BankTransactionForm } from "./bank-transaction-form";
@@ -56,7 +60,7 @@ const transactionChoices = [
     direction: "debit",
     section: "Expenses",
     icon: "↗",
-    description: "Record a one-off payment from a bank account.",
+    description: "Record a one-off credit card or bank account expense.",
   },
   {
     direction: "credit",
@@ -151,33 +155,48 @@ function BankTransactionConfirmation({
   );
 }
 
-export default function AddBankTransactionScreen() {
+export default function AddTransactionScreen() {
   const router = useRouter();
   const accounts = useBankAccounts();
   const [stage, setStage] = useState<Stage>({ kind: "choose" });
-  const [draft, setDraft] = useState(createBankTransactionDraft);
+  const [draft, setDraft] = useState(() => ({
+    ...createBankTransactionDraft(),
+    cardId: "",
+  }));
+  const [paymentMethod, setPaymentMethod] =
+    useState<ExpensePaymentMethod>("bank-account");
   const [errors, setErrors] = useState<BankTransactionFieldErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const saveStatus = useRef<"idle" | "saving" | "saved">("idle");
+  const isCreditCardExpense =
+    stage.kind === "form" &&
+    stage.direction === "debit" &&
+    paymentMethod === "credit-card";
+
+  const closeEntry = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  }, [router]);
+
+  const returnToChoices = useCallback(() => {
+    Keyboard.dismiss();
+    setStage({ kind: "choose" });
+  }, []);
 
   const goBack = useCallback(() => {
     if (saveStatus.current === "saving") return;
 
     if (stage.kind === "review") {
       setStage({ kind: "form", direction: stage.transaction.direction });
-    } else if (stage.kind === "form") {
-      Keyboard.dismiss();
-      setStage({ kind: "choose" });
-    } else if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/");
-    }
-  }, [router, stage]);
+    } else if (stage.kind === "form") returnToChoices();
+    else closeEntry();
+  }, [closeEntry, returnToChoices, stage]);
 
   useFocusEffect(
     useCallback(() => {
+      if (isCreditCardExpense) return;
+
       const subscription = BackHandler.addEventListener(
         "hardwareBackPress",
         () => {
@@ -186,18 +205,26 @@ export default function AddBankTransactionScreen() {
         },
       );
       return () => subscription.remove();
-    }, [goBack]),
+    }, [goBack, isCreditCardExpense]),
   );
 
   function startTransaction(direction: BankTransactionDirection) {
-    setDraft(createBankTransactionDraft());
+    setDraft({ ...createBankTransactionDraft(), cardId: "" });
+    setPaymentMethod("bank-account");
     setErrors({});
     setStage({ kind: "form", direction });
   }
 
-  function changeField(field: keyof BankTransactionDraft, value: string) {
+  function changeField(field: keyof typeof draft, value: string) {
     setDraft((previous) => ({ ...previous, [field]: value }));
     setErrors((previous) => ({ ...previous, [field]: undefined }));
+  }
+
+  function changePaymentMethod(method: ExpensePaymentMethod) {
+    if (method === paymentMethod) return;
+    Keyboard.dismiss();
+    setErrors({});
+    setPaymentMethod(method);
   }
 
   function reviewTransaction(direction: BankTransactionDirection) {
@@ -290,13 +317,35 @@ export default function AddBankTransactionScreen() {
 
   if (stage.kind === "form") {
     const { direction } = stage;
+    const paymentMethodField = direction === "debit" && (
+      <ExpensePaymentMethodField
+        value={paymentMethod}
+        onChange={changePaymentMethod}
+      />
+    );
+
+    if (isCreditCardExpense) {
+      return (
+        <AddCreditCardPurchase
+          draft={draft}
+          onChange={changeField}
+          paymentMethod={paymentMethodField}
+          onCancel={returnToChoices}
+          onDone={closeEntry}
+        />
+      );
+    }
+
+    const hasAccounts =
+      accounts.status === "ready" && accounts.accounts.length > 0;
     return (
       <BankTransactionPage
         key="form"
         title={getTransactionTypeLabel(direction)}
         onBack={goBack}
       >
-        {accounts.status === "ready" && accounts.accounts.length > 0 ? (
+        {!hasAccounts && paymentMethodField}
+        {hasAccounts ? (
           <BankTransactionForm
             direction={direction}
             accounts={accounts.accounts}
@@ -304,6 +353,7 @@ export default function AddBankTransactionScreen() {
             errors={errors}
             onChange={changeField}
             onReview={() => reviewTransaction(direction)}
+            paymentMethod={paymentMethodField}
           />
         ) : (
           <Card>

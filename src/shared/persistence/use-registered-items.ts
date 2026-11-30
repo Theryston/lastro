@@ -1,19 +1,20 @@
 import type { Collection } from "@tanstack/db";
 import { useEffect, useState } from "react";
 
-type RegisteredCollection<Item extends { registrationOrder: number }> = Pick<
+type ReadableCollection<Item extends object> = Pick<
   Collection<Item, string>,
   "preload" | "subscribeChanges" | "toArray"
 >;
 
-type RegisteredItemsState<Item> =
+type CollectionItemsState<Item> =
   { status: "loading" | "failed" } | { status: "ready"; items: Item[] };
 
-export function useRegisteredItems<Item extends { registrationOrder: number }>(
-  getCollection: () => Promise<RegisteredCollection<Item>>,
+export function useCollectionItems<Item extends object>(
+  getCollection: () => Promise<ReadableCollection<Item>>,
   loadErrorMessage: string,
+  compare?: (first: Item, second: Item) => number,
 ) {
-  const [state, setState] = useState<RegisteredItemsState<Item>>({
+  const [state, setState] = useState<CollectionItemsState<Item>>({
     status: "loading",
   });
 
@@ -27,10 +28,8 @@ export function useRegisteredItems<Item extends { registrationOrder: number }>(
         if (!mounted) return;
 
         function refreshItems() {
-          const items = collection.toArray.sort(
-            (first, second) =>
-              first.registrationOrder - second.registrationOrder,
-          );
+          const items = collection.toArray;
+          if (compare) items.sort(compare);
           setState({ status: "ready", items });
         }
 
@@ -50,7 +49,27 @@ export function useRegisteredItems<Item extends { registrationOrder: number }>(
       mounted = false;
       unsubscribe?.();
     };
-  }, [getCollection, loadErrorMessage]);
+  }, [getCollection, loadErrorMessage, compare]);
 
   return state;
+}
+
+type RegisteredItem = { registrationOrder: number };
+
+function compareRegistrationOrder(
+  first: RegisteredItem,
+  second: RegisteredItem,
+) {
+  return first.registrationOrder - second.registrationOrder;
+}
+
+export function useRegisteredItems<Item extends RegisteredItem>(
+  getCollection: () => Promise<ReadableCollection<Item>>,
+  loadErrorMessage: string,
+) {
+  return useCollectionItems(
+    getCollection,
+    loadErrorMessage,
+    compareRegistrationOrder,
+  );
 }
