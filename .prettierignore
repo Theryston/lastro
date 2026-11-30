@@ -1,0 +1,8 @@
+.agents/
+.expo/
+docs/agents/
+android/
+ios/
+dist/
+nub.lock
+skills-lock.json

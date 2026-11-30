@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Lastro",
+    "slug": "lastro",
+    "version": "0.1.0",
+    "scheme": "lastro",
+    "platforms": ["android"],
+    "android": {
+      "package": "dev.theryston.lastro"
+    },
+    "plugins": ["expo-router"]
+  }
+}
