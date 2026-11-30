@@ -32,8 +32,14 @@ through its dependencies. The manifest constrains those packages to the SDK's
 compatible versions.
 
 The [TanStack Expo SQLite adapter](https://tanstack.com/db/latest/docs/guides/sqlite-persistence)
-supports `expo-sqlite` 57. The navigation and persistence tickets add those
-integrations.
+supports `expo-sqlite` 57. The persistence ticket adds that integration.
+
+## App shell
+
+The tab routes live in `src/app/(tabs)` and open on Overview. The **+** action
+opens the add-transaction placeholder. Shared controls, the page header, and
+the bottom navigation live in `src/shared/ui`. Use the NativeWind tokens in
+`tailwind.config.js` when building new screens.
 
 ## Checks
 
