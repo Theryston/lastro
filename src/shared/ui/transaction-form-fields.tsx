@@ -39,3 +39,28 @@ export function TransactionIdentityFields({
     </>
   );
 }
+
+export function TransactionDateField({
+  label,
+  value,
+  error,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <View className="gap-1.5">
+      <TextField
+        label={label}
+        value={value}
+        onChangeText={onChange}
+        placeholder="DD/MM/YYYY"
+        returnKeyType="done"
+      />
+      <FieldError message={error} />
+    </View>
+  );
+}

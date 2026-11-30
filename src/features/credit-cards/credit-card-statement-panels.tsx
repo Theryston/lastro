@@ -1,41 +1,15 @@
 import type { PropsWithChildren, ReactNode } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
-import { formatLocalDate, formatLocalMonth } from "../../shared/ui/local-date";
+import {
+  formatDateOnly,
+  formatDateOnlyMonth,
+} from "../../shared/ui/local-date";
+import { StatementMonthButton } from "../../shared/ui/statement-month-button";
 import { formatCreditCardAmount } from "./credit-card";
 import type { CreditCardStatement } from "./credit-card-statement";
-
-function StatementMonthButton({
-  direction,
-  month,
-  onSelect,
-}: {
-  direction: "previous" | "next";
-  month?: string;
-  onSelect: (month: string) => void;
-}) {
-  const previous = direction === "previous";
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={previous ? "Previous statement" : "Next statement"}
-      accessibilityState={{ disabled: !month }}
-      disabled={!month}
-      onPress={month ? () => onSelect(month) : undefined}
-      className="size-11 items-center justify-center active:opacity-75 disabled:opacity-35"
-    >
-      <Image
-        accessible={false}
-        source={require("../../shared/ui/assets/chevron-right.png")}
-        tintColor={colors.positive}
-        className={previous ? "rotate-180" : undefined}
-      />
-    </Pressable>
-  );
-}
 
 export function CreditCardStatementMonthSelector({
   statement,
@@ -44,23 +18,25 @@ export function CreditCardStatementMonthSelector({
   statement: CreditCardStatement;
   onSelect: (month: string) => void;
 }) {
+  const { previousMonth, nextMonth } = statement;
+
   return (
     <View className="min-h-12 flex-row items-center justify-between rounded-card border border-line bg-surface px-1">
       <StatementMonthButton
         direction="previous"
-        month={statement.previousMonth}
-        onSelect={onSelect}
+        label="Previous statement"
+        onPress={previousMonth ? () => onSelect(previousMonth) : undefined}
       />
       <Text
         accessibilityLiveRegion="polite"
         className="shrink text-center font-emphasis text-body text-ink"
       >
-        {formatLocalMonth(statement.closingDate)}
+        {formatDateOnlyMonth(statement.closingDate)}
       </Text>
       <StatementMonthButton
         direction="next"
-        month={statement.nextMonth}
-        onSelect={onSelect}
+        label="Next statement"
+        onPress={nextMonth ? () => onSelect(nextMonth) : undefined}
       />
     </View>
   );
@@ -115,13 +91,13 @@ export function CreditCardStatementDates({
         <View className="flex-1 gap-1 pr-3">
           <Text className="font-body text-body text-muted">Closing date</Text>
           <Text className="font-emphasis text-body text-ink">
-            {formatLocalDate(statement.closingDate)}
+            {formatDateOnly(statement.closingDate)}
           </Text>
         </View>
         <View className="flex-1 gap-1 border-l border-line pl-3">
           <Text className="font-body text-body text-muted">Due date</Text>
           <Text className="font-emphasis text-body text-ink">
-            {formatLocalDate(statement.dueDate)}
+            {formatDateOnly(statement.dueDate)}
           </Text>
         </View>
       </View>

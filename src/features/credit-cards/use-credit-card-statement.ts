@@ -1,3 +1,4 @@
+import { getLocalDateKey } from "../../shared/finance/local-date";
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { getCreditCardName } from "./credit-card";
 import { getCreditCardStatement } from "./credit-card-statement";
@@ -24,6 +25,11 @@ export function useCreditCardStatement(cardId: string, month?: string) {
     status: "ready",
     today,
     cardName: getCreditCardName(card, cards.cards),
-    statement: getCreditCardStatement(card, today, purchases.purchases, month),
+    statement: getCreditCardStatement(
+      card,
+      getLocalDateKey(today),
+      purchases.purchases,
+      month,
+    ),
   } as const;
 }

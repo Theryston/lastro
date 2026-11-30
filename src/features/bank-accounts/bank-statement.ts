@@ -1,4 +1,4 @@
-import { getLocalDateKey } from "../../shared/ui/local-date";
+import { getLocalDateKey } from "../../shared/finance/local-date";
 import { summarizeBankMovements } from "../bank-transactions/bank-movement-summary";
 import type { BankTransaction } from "../bank-transactions/bank-transaction";
 import { compareBankTransactionsByRecency } from "../bank-transactions/bank-transaction-order";

@@ -1,13 +1,13 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { Card } from "../../shared/ui/card";
-import colors from "../../shared/ui/colors.json";
 import {
   formatDateOnly,
   formatDateOnlyMonth,
 } from "../../shared/ui/local-date";
+import { StatementMonthButton } from "../../shared/ui/statement-month-button";
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { getBankTransactionsForAccounts } from "../bank-transactions/bank-movement-summary";
 import { getTransactionCategoryLabel } from "../bank-transactions/bank-transaction";
@@ -28,34 +28,6 @@ const statementMessages = {
   failed: "Could not load the bank statement.",
   ready: "This account could not be found.",
 };
-
-function MonthButton({
-  direction,
-  onPress,
-}: {
-  direction: "previous" | "next";
-  onPress?: () => void;
-}) {
-  const previous = direction === "previous";
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={previous ? "Previous month" : "Next month"}
-      accessibilityState={{ disabled: !onPress }}
-      disabled={!onPress}
-      className="size-11 items-center justify-center active:opacity-75 disabled:opacity-35"
-      onPress={onPress}
-    >
-      <Image
-        accessible={false}
-        source={require("../../shared/ui/assets/chevron-right.png")}
-        tintColor={colors.positive}
-        className={previous ? "rotate-180" : undefined}
-      />
-    </Pressable>
-  );
-}
 
 export function BankStatementScreen({
   accountId,
@@ -105,8 +77,9 @@ export function BankStatementScreen({
       {statement ? (
         <>
           <View className="flex-row items-center justify-center self-center rounded-full border border-line bg-surface">
-            <MonthButton
+            <StatementMonthButton
               direction="previous"
+              label="Previous month"
               onPress={
                 statement.previousMonth
                   ? () => setRequestedMonth(statement.previousMonth)
@@ -119,8 +92,9 @@ export function BankStatementScreen({
             >
               {formatDateOnlyMonth(statement.firstDate)}
             </Text>
-            <MonthButton
+            <StatementMonthButton
               direction="next"
+              label="Next month"
               onPress={
                 statement.nextMonth
                   ? () => setRequestedMonth(statement.nextMonth)

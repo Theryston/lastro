@@ -30,14 +30,42 @@ export function getAvailableCreditByCard(
   return availableByCard;
 }
 
+export function getCreditCardNames(cards: readonly CreditCard[]) {
+  const nameCounts = new Map<string, number>();
+  for (const { name } of cards) {
+    nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+  }
+
+  const usedNames = new Set(nameCounts.keys());
+  const positions = new Map<string, number>();
+  const namesByCard = new Map<string, string>();
+  for (const { id, name } of cards) {
+    const count = nameCounts.get(name) ?? 1;
+    if (count === 1) {
+      namesByCard.set(id, name);
+      continue;
+    }
+
+    const position = (positions.get(name) ?? 0) + 1;
+    positions.set(name, position);
+    let label = `${name} (Card ${position})`;
+    // Start above the usual positions so other cards can keep those labels.
+    let fallbackPosition = count + 1;
+    while (usedNames.has(label)) {
+      label = `${name} (Card ${fallbackPosition})`;
+      fallbackPosition += 1;
+    }
+    usedNames.add(label);
+    namesByCard.set(id, label);
+  }
+  return namesByCard;
+}
+
 export function getCreditCardName(
   card: CreditCard,
   cards: readonly CreditCard[],
 ) {
-  const matchingCards = cards.filter(({ name }) => name === card.name);
-  const position = matchingCards.findIndex(({ id }) => id === card.id) + 1;
-  return matchingCards.length > 1
-    ? `${card.name} (Card ${position})`
-    : card.name;
+  return getCreditCardNames(cards).get(card.id) ?? card.name;
 }
+
 export { formatBrlAmount as formatCreditCardAmount } from "../../shared/finance/format-brl-amount";
