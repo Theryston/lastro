@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Keyboard, Pressable, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
 import colors from "../../shared/ui/colors.json";
@@ -8,8 +8,13 @@ import {
   getBankAccountName,
   type BankAccount,
 } from "../bank-accounts/bank-account";
-import { getTransactionCategoryLabel } from "./bank-transaction";
 import {
+  bankExpenseCategories,
+  getTransactionCategoryLabel,
+  type BankTransactionDirection,
+} from "./bank-transaction";
+import {
+  bankTransactionEntryLabels,
   getSelectedAccount,
   type BankTransactionDraft,
   type BankTransactionFieldErrors,
@@ -27,25 +32,117 @@ function FieldError({ message }: { message?: string }) {
   );
 }
 
+function SelectField({
+  label,
+  placeholder,
+  options,
+  value,
+  open,
+  disabled = false,
+  onToggle,
+  onSelect,
+  error,
+}: {
+  label: string;
+  placeholder: string;
+  options: readonly { value: string; label: string }[];
+  value: string;
+  open: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  onSelect: (value: string) => void;
+  error?: string;
+}) {
+  const selectedOption = options.find((option) => option.value === value);
+  const displayLabel = selectedOption?.label ?? placeholder;
+
+  return (
+    <View className="gap-1.5">
+      <Text className="font-strong text-caption text-ink">{label}</Text>
+      <Pressable
+        accessibilityRole="combobox"
+        accessibilityLabel={label}
+        accessibilityValue={{ text: displayLabel }}
+        accessibilityState={{ expanded: open, disabled }}
+        disabled={disabled}
+        onPress={onToggle}
+        className="min-h-11 flex-row items-center justify-between gap-2 rounded-field border border-line bg-surface px-3 py-2"
+      >
+        <Text
+          className={`shrink font-body text-body ${selectedOption ? "text-ink" : "text-muted"}`}
+        >
+          {displayLabel}
+        </Text>
+        {!disabled && (
+          <Image
+            accessible={false}
+            source={require("../../shared/ui/assets/chevron-right.png")}
+            tintColor={colors.muted}
+            className={open ? "-rotate-90" : "rotate-90"}
+          />
+        )}
+      </Pressable>
+      {open && !disabled && (
+        <View className="rounded-field border border-line bg-surface p-1">
+          {options.map((option) => (
+            <Pressable
+              key={option.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: value === option.value }}
+              onPress={() => onSelect(option.value)}
+              className={`min-h-11 justify-center rounded-field px-2 py-2 active:opacity-75 ${value === option.value ? "bg-mint" : ""}`}
+            >
+              <Text className="font-body text-body text-ink">
+                {option.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <FieldError message={error} />
+    </View>
+  );
+}
+
+const expenseCategoryOptions = bankExpenseCategories.map((category) => ({
+  value: category,
+  label: getTransactionCategoryLabel(category),
+}));
+
+type ChoiceField = "category" | "accountId";
+
 export function BankTransactionForm({
+  direction,
   accounts,
   draft,
   errors,
   onChange,
   onReview,
 }: {
+  direction: BankTransactionDirection;
   accounts: readonly BankAccount[];
   draft: BankTransactionDraft;
   errors: BankTransactionFieldErrors;
   onChange: (field: keyof BankTransactionDraft, value: string) => void;
   onReview: () => void;
 }) {
-  const [accountsOpen, setAccountsOpen] = useState(false);
+  const [openField, setOpenField] = useState<ChoiceField>();
+  const labels = bankTransactionEntryLabels[direction];
   const selectedAccount = getSelectedAccount(accounts, draft.accountId);
-  const allowAccountChoice = accounts.length > 1;
-  const accountLabel = selectedAccount
-    ? getBankAccountName(selectedAccount, accounts)
-    : "Select an account";
+  const accountOptions = accounts.map((account) => ({
+    value: account.id,
+    label: getBankAccountName(account, accounts),
+  }));
+
+  function toggleOptions(field: ChoiceField) {
+    Keyboard.dismiss();
+    setOpenField((current) => (current === field ? undefined : field));
+  }
+
+  function selectOption(field: ChoiceField, value: string) {
+    onChange(field, value);
+    setOpenField(undefined);
+  }
 
   return (
     <View className="gap-4">
@@ -69,68 +166,38 @@ export function BankTransactionForm({
         />
         <FieldError message={errors.description} />
       </View>
-      <TextField
-        label="Category"
-        value={getTransactionCategoryLabel("transfers")}
-        editable={false}
+      {direction === "credit" ? (
+        <TextField
+          label="Category"
+          value={getTransactionCategoryLabel("transfers")}
+          editable={false}
+        />
+      ) : (
+        <SelectField
+          label="Category"
+          placeholder="Select a category"
+          options={expenseCategoryOptions}
+          value={draft.category}
+          open={openField === "category"}
+          onToggle={() => toggleOptions("category")}
+          onSelect={(value) => selectOption("category", value)}
+          error={errors.category}
+        />
+      )}
+      <SelectField
+        label={labels.account}
+        placeholder="Select an account"
+        options={accountOptions}
+        value={selectedAccount?.id ?? ""}
+        open={openField === "accountId"}
+        disabled={accounts.length <= 1}
+        onToggle={() => toggleOptions("accountId")}
+        onSelect={(value) => selectOption("accountId", value)}
+        error={errors.accountId}
       />
       <View className="gap-1.5">
-        <Text className="font-strong text-caption text-ink">
-          Destination account
-        </Text>
-        <Pressable
-          accessibilityRole="combobox"
-          accessibilityLabel="Destination account"
-          accessibilityValue={{ text: accountLabel }}
-          accessibilityState={{
-            expanded: accountsOpen,
-            disabled: !allowAccountChoice,
-          }}
-          disabled={!allowAccountChoice}
-          onPress={() => setAccountsOpen(!accountsOpen)}
-          className="min-h-11 flex-row items-center justify-between gap-2 rounded-field border border-line bg-surface px-3 py-2"
-        >
-          <Text
-            className={`shrink font-body text-body ${selectedAccount ? "text-ink" : "text-muted"}`}
-          >
-            {accountLabel}
-          </Text>
-          {allowAccountChoice && (
-            <Image
-              accessible={false}
-              source={require("../../shared/ui/assets/chevron-right.png")}
-              tintColor={colors.muted}
-              className={accountsOpen ? "-rotate-90" : "rotate-90"}
-            />
-          )}
-        </Pressable>
-        {accountsOpen && allowAccountChoice && (
-          <View className="rounded-field border border-line bg-surface p-1">
-            {accounts.map((account) => (
-              <Pressable
-                key={account.id}
-                accessibilityRole="radio"
-                accessibilityState={{
-                  checked: selectedAccount?.id === account.id,
-                }}
-                onPress={() => {
-                  onChange("accountId", account.id);
-                  setAccountsOpen(false);
-                }}
-                className={`min-h-11 justify-center rounded-field px-2 py-2 active:opacity-75 ${selectedAccount?.id === account.id ? "bg-mint" : ""}`}
-              >
-                <Text className="font-body text-body text-ink">
-                  {getBankAccountName(account, accounts)}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        <FieldError message={errors.accountId} />
-      </View>
-      <View className="gap-1.5">
         <TextField
-          label="Receipt date"
+          label={labels.date}
           value={draft.date}
           onChangeText={(value) => onChange("date", value)}
           placeholder="DD/MM/YYYY"

@@ -10,6 +10,7 @@ import {
   getTransactionCategoryLabel,
   type BankTransactionInput,
 } from "./bank-transaction";
+import { bankTransactionEntryLabels } from "./bank-transaction-entry";
 
 export function BankTransactionPage({
   title,
@@ -63,14 +64,15 @@ export function BankTransactionFields({
   transaction: BankTransactionInput;
   accountName: string;
 }) {
+  const labels = bankTransactionEntryLabels[transaction.direction];
   const rows = [
     { label: "Description", value: transaction.description },
     {
       label: "Category",
       value: getTransactionCategoryLabel(transaction.category),
     },
-    { label: "Destination account", value: accountName },
-    { label: "Receipt date", value: formatDateOnly(transaction.movementDate) },
+    { label: labels.account, value: accountName },
+    { label: labels.date, value: formatDateOnly(transaction.movementDate) },
   ];
 
   return (
