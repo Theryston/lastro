@@ -5,9 +5,21 @@ import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
 import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
-import { StatusBar, View } from "react-native";
+import { useEffect, useState } from "react";
+import { StatusBar, Text, View } from "react-native";
 
+import { getAppPersistence } from "../shared/persistence/local-database";
 import colors from "../shared/ui/colors.json";
+
+if (__DEV__ && process.env.EXPO_PUBLIC_RUN_PERSISTENCE_TEST === "1") {
+  void import("../shared/persistence/local-database.android-test")
+    .then(({ testLocalDatabaseReopen }) => testLocalDatabaseReopen())
+    .then(
+      () => console.info("Lastro persistence test passed."),
+      (error: unknown) =>
+        console.error("Lastro persistence test failed.", error),
+    );
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -15,8 +27,34 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+  const [databaseStatus, setDatabaseStatus] = useState<
+    "loading" | "ready" | "failed"
+  >("loading");
 
-  if (!fontsLoaded && !fontError) {
+  useEffect(() => {
+    void getAppPersistence().then(
+      () => setDatabaseStatus("ready"),
+      (error: unknown) => {
+        console.error("Lastro could not open its database.", error);
+        setDatabaseStatus("failed");
+      },
+    );
+  }, []);
+
+  if (databaseStatus === "failed") {
+    return (
+      <View className="flex-1 items-center justify-center bg-paper p-section">
+        <Text
+          accessibilityRole="alert"
+          className="font-body text-body text-ink"
+        >
+          Could not open local storage.
+        </Text>
+      </View>
+    );
+  }
+
+  if (databaseStatus === "loading" || (!fontsLoaded && !fontError)) {
     return <View className="flex-1 bg-paper" />;
   }
 

@@ -11,12 +11,21 @@ importers:
       '@expo-google-fonts/inter':
         specifier: ^0.4.2
         version: 0.4.2
+      '@tanstack/db':
+        specifier: 1.0.0-rc.1.6
+        version: 1.0.0-rc.1.6(typescript@6.0.3)
+      '@tanstack/expo-db-sqlite-persistence':
+        specifier: 1.0.0-rc.1.6
+        version: 1.0.0-rc.1.6(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo-sqlite@57.0.3(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
       expo:
         specifier: 57.0.26
         version: 57.0.26(@babel/core@7.29.16)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
       expo-constants:
         specifier: 57.0.20
         version: 57.0.20(@babel/runtime@7.29.16)(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo-modules-core@57.0.26(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(yargs@17.7.3)
+      expo-crypto:
+        specifier: 57.0.3
+        version: 57.0.3(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
       expo-dev-client:
         specifier: 57.0.19
         version: 57.0.19(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
@@ -29,6 +38,9 @@ importers:
       expo-router:
         specifier: 57.0.24
         version: 57.0.24(2e8ab2b9479e305dac93e5df5f5c67d3)
+      expo-sqlite:
+        specifier: 57.0.3
+        version: 57.0.3(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
       nativewind:
         specifier: 4.2.7
         version: 4.2.7(@babel/runtime@7.29.16)(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-reanimated@4.5.1(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))))(react-native-safe-area-context@5.7.0(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(tailwindcss@3.4.19)(typescript@6.0.3)(yargs@17.7.3)
@@ -1157,6 +1169,46 @@ packages:
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
 
+  '@standard-schema/spec@1.1.0':
+    resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@tanstack/db-ivm@1.0.0-rc.1.4':
+    resolution: {integrity: sha512-PXBT6DEf2/kzjK98EDvazqpNHdd6/j8Li9IJ44iEB8gSMfldKX+IjhqvrwHiU2Inc+Q8o9ZJVxu4FTT23cbY0g==}
+    peerDependencies:
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@tanstack/db-sqlite-persistence-core@1.0.0-rc.1.6':
+    resolution: {integrity: sha512-FZ8VICJQ9pnG8hcbyAc/f3dGfn7Z7tS6qolkb9KTexHynVO92UKWV+XCXBdVS+qo1Wy+7bD1UZbCTBTAi9j91g==}
+    peerDependencies:
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@tanstack/db@1.0.0-rc.1.6':
+    resolution: {integrity: sha512-2cA5+/+AKBJmyt3nsVipp+BBPBtxJD5fh3sAwBUlgo0c4k7ZvHf8IP/DPLnx4/mHGNjFS39gKrrfVARnFIF+cw==}
+    peerDependencies:
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@tanstack/expo-db-sqlite-persistence@1.0.0-rc.1.6':
+    resolution: {integrity: sha512-K1SDPZFamxohwoNON7WpNWmK2554kXSM/PF87TMQ8vKjCveruGIxGAao4IfG7i70YuxcCheCwqhGN3wnDjg52g==}
+    peerDependencies:
+      expo-sqlite: ^55.0.10 || ^57.0.0
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@tanstack/pacer-lite@0.3.0':
+    resolution: {integrity: sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw==}
+    engines: {node: '>=20'}
+
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
@@ -1510,6 +1562,9 @@ packages:
   available-typed-arrays@1.0.7:
     resolution: {integrity: sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==}
     engines: {node: '>= 0.4'}
+
+  await-lock@2.2.2:
+    resolution: {integrity: sha512-aDczADvlvTGajTDjcjpJMqRkOF6Qdz3YbPZm/PyW6tKPkx2hlYBzxMhEywM/tU72HrVZjgl5VCdRuMlA7pZ8Gw==}
 
   babel-plugin-polyfill-corejs2@0.4.17:
     resolution: {integrity: sha512-aTyf30K/rqAsNwN76zYrdtx8obu0E4KoUME29B1xj+B3WxgvWkp943vYQ+z8Mv3lw9xHXMHpvSPOBxzAkIa94w==}
@@ -2118,6 +2173,15 @@ packages:
       expo-modules-core:
         optional: true
 
+  expo-crypto@57.0.3:
+    resolution: {integrity: sha512-SAWqEfF37nc8ot7bXsVmu9AFYwQdC2kGvH/eNAHiR3bmlcf1Vv8wu9AnGKT+a90r3T8YfwMpZP4QAYlo4vCn9w==}
+    peerDependencies:
+      expo: '*'
+      expo-modules-core: '*'
+    peerDependenciesMeta:
+      expo-modules-core:
+        optional: true
+
   expo-dev-client@57.0.19:
     resolution: {integrity: sha512-7giMK6BLL685GECHem2UAQvS473ImZLi5l+Q5tq+XSyv6I9UNVPs0p07mKwgBzq8z7DR3d4nTl702ziFxTjO3Q==}
     peerDependencies:
@@ -2264,6 +2328,13 @@ packages:
     resolution: {integrity: sha512-aK+LdKzauHSGmsOStZtyxdzv0zWssCkxTw3m4QuOhfDSJsZaMRTd9O41d8ixU/QfELTbaJ0oRNcF7JFV/7O9YQ==}
     engines: {node: '>=20.16.0'}
 
+  expo-sqlite@57.0.3:
+    resolution: {integrity: sha512-gbu9Nwm76DNpSK+MEhCjjjF3/EMyFE96IEDSlfO9jPiF4q48a7bef5EXnWVrwW8rvqCZKYAfSGqSpYNhhhpgIg==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
+
   expo-symbols@57.0.3:
     resolution: {integrity: sha512-uuK5yHLVR7kExUCrO/ItBvp/kp1maQ9Nkb6KvNy5ZUQnN0NMKwuhJ4GvbfS9N3ACmvCjTT4gKvg4yH5UuKIYNA==}
     peerDependencies:
@@ -2396,6 +2467,10 @@ packages:
   for-each@0.3.5:
     resolution: {integrity: sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==}
     engines: {node: '>= 0.4'}
+
+  fractional-indexing@3.4.0:
+    resolution: {integrity: sha512-8J3glhz2rrpKG6KmI7wmJo3zH1VjeOpN+vTJSw1fOyO+Viqq3zX6/5NGh6oaZB2qIAYdOYuu5Dz9xp4faOO0Pg==}
+    engines: {node: ^14.13.1 || >=16.0.0}
 
   fresh@0.5.2:
     resolution: {integrity: sha512-zJ2mQYM18rEFOudeV4GShTGIQ7RbzA7ozbU9I/XBpm7kqgMywgmylMwXHxZJmkVoYkna9d2pVXVXPdYTP9ej8Q==}
@@ -5811,6 +5886,38 @@ snapshots:
 
   '@sinclair/typebox@0.27.12': {}
 
+  '@standard-schema/spec@1.1.0': {}
+
+  '@tanstack/db-ivm@1.0.0-rc.1.4(typescript@6.0.3)':
+    dependencies:
+      fractional-indexing: 3.4.0
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@tanstack/db-sqlite-persistence-core@1.0.0-rc.1.6(typescript@6.0.3)':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      '@tanstack/db': 1.0.0-rc.1.6(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@tanstack/db@1.0.0-rc.1.6(typescript@6.0.3)':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      '@tanstack/db-ivm': 1.0.0-rc.1.4(typescript@6.0.3)
+      '@tanstack/pacer-lite': 0.3.0
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@tanstack/expo-db-sqlite-persistence@1.0.0-rc.1.6(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo-sqlite@57.0.3(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)':
+    dependencies:
+      '@tanstack/db-sqlite-persistence-core': 1.0.0-rc.1.6(typescript@6.0.3)
+      expo-sqlite: 57.0.3(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@tanstack/pacer-lite@0.3.0': {}
+
   '@types/estree@1.0.11': {}
 
   '@types/hammerjs@2.0.46': {}
@@ -6169,6 +6276,8 @@ snapshots:
   available-typed-arrays@1.0.7:
     dependencies:
       possible-typed-array-names: 1.1.0
+
+  await-lock@2.2.2: {}
 
   babel-plugin-polyfill-corejs2@0.4.17(@babel/core@7.29.16):
     dependencies:
@@ -6940,6 +7049,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  expo-crypto@57.0.3(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3):
+    dependencies:
+      expo: 57.0.26(@babel/core@7.29.16)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
+
   expo-dev-client@57.0.19(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3):
     dependencies:
       expo: 57.0.26(@babel/core@7.29.16)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
@@ -7088,6 +7201,13 @@ snapshots:
       - supports-color
 
   expo-server@57.0.3: {}
+
+  expo-sqlite@57.0.3(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3):
+    dependencies:
+      await-lock: 2.2.2
+      expo: 57.0.26(@babel/core@7.29.16)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3)
+      react: 19.2.3
+      react-native: 0.86.3(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(@types/react@19.2.18)(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)
 
   expo-symbols@57.0.3(@babel/core@7.29.16)(@babel/runtime@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo@57.0.26(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.18)(react@19.2.3)(react-dom@19.3.1(react@19.2.3))(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(expo-font@57.0.4(9323acad5af0d6b4b2b1b5c25d3c18bd))(metro-file-map@0.87.3)(metro-resolver@0.87.3(metro@0.87.3))(metro-transform-worker@0.87.3)(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(react@19.2.3)(react-native@0.86.3(@types/react@19.2.18)(react@19.2.3)))(typescript@6.0.3)(yargs@17.7.3):
     dependencies:
@@ -7239,6 +7359,8 @@ snapshots:
   for-each@0.3.5:
     dependencies:
       is-callable: 1.2.7
+
+  fractional-indexing@3.4.0: {}
 
   fresh@0.5.2: {}
 

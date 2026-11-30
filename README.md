@@ -31,8 +31,25 @@ The development client resolves Gesture Handler, Reanimated, and Worklets
 through its dependencies. The manifest constrains those packages to the SDK's
 compatible versions.
 
-The [TanStack Expo SQLite adapter](https://tanstack.com/db/latest/docs/guides/sqlite-persistence)
-supports `expo-sqlite` 57. The persistence ticket adds that integration.
+## Local persistence
+
+On startup, Lastro opens `lastro.db` and applies pending SQLite migrations.
+The initial migration records the database version. Features can get the shared
+adapter with `getAppPersistence()` and pass it to `persistedCollectionOptions`
+with a stable collection ID, a key function, and a schema version. Omit the
+`sync` option for local-only collections.
+
+To run the persistence test, install the development build on a physical Android
+device and start Metro with the test enabled:
+
+```sh
+EXPO_PUBLIC_RUN_PERSISTENCE_TEST=1 nub run start --host localhost --android
+```
+
+Look for `Lastro persistence test passed.` in the Android JavaScript logs
+(`adb logcat -s ReactNativeJS`). The test writes through a TanStack DB collection
+in a temporary database, recovers the record after reopening it, and removes the
+test database.
 
 ## App shell
 
