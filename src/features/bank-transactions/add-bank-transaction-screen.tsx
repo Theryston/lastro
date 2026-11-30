@@ -1,5 +1,5 @@
 import { randomUUID } from "expo-crypto";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
   BackHandler,
@@ -157,6 +157,9 @@ function BankTransactionConfirmation({
 
 export default function AddTransactionScreen() {
   const router = useRouter();
+  const { registeredCardId } = useLocalSearchParams<{
+    registeredCardId?: string;
+  }>();
   const accounts = useBankAccounts();
   const [stage, setStage] = useState<Stage>({ kind: "choose" });
   const [draft, setDraft] = useState(() => ({
@@ -195,6 +198,12 @@ export default function AddTransactionScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (registeredCardId) {
+        if (isCreditCardExpense) {
+          setDraft((previous) => ({ ...previous, cardId: registeredCardId }));
+        }
+        router.setParams({ registeredCardId: undefined });
+      }
       if (isCreditCardExpense) return;
 
       const subscription = BackHandler.addEventListener(
@@ -205,7 +214,7 @@ export default function AddTransactionScreen() {
         },
       );
       return () => subscription.remove();
-    }, [goBack, isCreditCardExpense]),
+    }, [goBack, isCreditCardExpense, registeredCardId, router]),
   );
 
   function startTransaction(direction: BankTransactionDirection) {

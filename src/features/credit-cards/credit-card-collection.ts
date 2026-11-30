@@ -45,12 +45,14 @@ export async function registerCreditCard(values: CreditCardRegistration) {
     (latest, card) => Math.max(latest, card.registrationOrder),
     0,
   );
+  const id = randomUUID();
 
   await cards
     .insert({
       ...details,
-      id: randomUUID(),
+      id,
       registrationOrder: lastRegistrationOrder + 1,
     })
     .when("settled");
+  return id;
 }

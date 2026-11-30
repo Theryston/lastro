@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import type { PropsWithChildren } from "react";
 
 import { BackLink } from "../../shared/ui/back-link";
@@ -8,7 +8,16 @@ export function CreditCardPage({
   children,
   title,
   backDisabled = false,
-}: PropsWithChildren<{ title: string; backDisabled?: boolean }>) {
+  backLink = {
+    href: "/statement",
+    label: "My cards",
+    accessibilityLabel: "Back to credit cards",
+  },
+}: PropsWithChildren<{
+  title: string;
+  backDisabled?: boolean;
+  backLink?: { href: Href; label: string; accessibilityLabel: string };
+}>) {
   const router = useRouter();
 
   return (
@@ -17,10 +26,10 @@ export function CreditCardPage({
       includeBottomInset
       navigation={
         <BackLink
-          label="My cards"
-          accessibilityLabel="Back to credit cards"
+          label={backLink.label}
+          accessibilityLabel={backLink.accessibilityLabel}
           disabled={backDisabled}
-          onPress={() => router.dismissTo("/statement")}
+          onPress={() => router.dismissTo(backLink.href)}
         />
       }
     >
