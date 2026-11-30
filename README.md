@@ -46,8 +46,9 @@ device and start Metro with the test enabled:
 EXPO_PUBLIC_RUN_PERSISTENCE_TEST=1 nub run start --host localhost --android
 ```
 
-Look for `Lastro persistence test passed.` and
-`Lastro bank account persistence test passed.` in the Android JavaScript logs
+Look for `Lastro persistence test passed.`,
+`Lastro bank account persistence test passed.`, and
+`Lastro credit card persistence test passed.` in the Android JavaScript logs
 (`adb logcat -s ReactNativeJS`). Each test writes through a TanStack DB collection
 in a separate temporary database, recovers the record after reopening it, and
 removes its test database.

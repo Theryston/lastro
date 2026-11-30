@@ -28,6 +28,13 @@ if (__DEV__ && process.env.EXPO_PUBLIC_RUN_PERSISTENCE_TEST === "1") {
       (error: unknown) =>
         console.error("Lastro bank account persistence test failed.", error),
     );
+  void import("../features/credit-cards/credit-card-collection.android-test")
+    .then(({ testCreditCardDatabaseReopen }) => testCreditCardDatabaseReopen())
+    .then(
+      () => console.info("Lastro credit card persistence test passed."),
+      (error: unknown) =>
+        console.error("Lastro credit card persistence test failed.", error),
+    );
 }
 
 export default function RootLayout() {
@@ -78,6 +85,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-account" />
+        <Stack.Screen name="add-credit-card" />
         <Stack.Screen name="add-transaction" />
         <Stack.Screen name="bank-accounts/[accountId]" />
       </Stack>
