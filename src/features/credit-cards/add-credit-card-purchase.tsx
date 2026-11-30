@@ -49,7 +49,7 @@ type ChoiceField = "category" | "cardId";
 const cardMessages = {
   loading: "Loading credit cards…",
   failed: "Could not load credit cards.",
-  ready: "Add a credit card in My cards to record a purchase.",
+  ready: "No credit cards yet.",
 };
 
 export function AddCreditCardPurchase({
@@ -192,12 +192,28 @@ export function AddCreditCardPurchase({
             error={errors.cardId}
           />
           {savedCards.length === 0 && (
-            <Text
-              accessibilityLiveRegion="polite"
-              className="font-body text-body text-muted"
-            >
-              {cardMessages[cards.status]}
-            </Text>
+            <View className="gap-2">
+              <Text
+                accessibilityLiveRegion="polite"
+                className="font-body text-body text-muted"
+              >
+                {cardMessages[cards.status]}
+              </Text>
+              {cards.status === "ready" && (
+                <Button
+                  label="Add credit card"
+                  variant="secondary"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setOpenField(undefined);
+                    router.push({
+                      pathname: "/add-credit-card",
+                      params: { returnTo: "purchase" },
+                    });
+                  }}
+                />
+              )}
+            </View>
           )}
           <View className="gap-1.5">
             <TextField
@@ -211,7 +227,7 @@ export function AddCreditCardPurchase({
           </View>
           <Button
             label="Review"
-            disabled={cards.status !== "ready"}
+            disabled={savedCards.length === 0}
             onPress={reviewPurchase}
           />
         </View>

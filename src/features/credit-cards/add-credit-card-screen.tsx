@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { BackHandler, Text, View } from "react-native";
 
@@ -39,8 +39,16 @@ const fields = [
   },
 ] as const;
 
+const purchaseBackLink = {
+  href: "/add-transaction",
+  label: "Purchase",
+  accessibilityLabel: "Back to purchase",
+} as const;
+
 export default function AddCreditCardScreen() {
   const router = useRouter();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const fromPurchase = returnTo === "purchase";
   const [values, setValues] = useState<CreditCardRegistration>({
     name: "",
     limit: "",
@@ -77,8 +85,14 @@ export default function AddCreditCardScreen() {
     setSaveError(false);
 
     try {
-      await registerCreditCard(values);
-      if (focused.current) router.dismissTo("/statement");
+      const registeredCardId = await registerCreditCard(values);
+      if (focused.current) {
+        router.dismissTo(
+          fromPurchase
+            ? { pathname: purchaseBackLink.href, params: { registeredCardId } }
+            : "/statement",
+        );
+      }
     } catch (error) {
       if (error instanceof CreditCardRegistrationError) {
         setFieldErrors(error.fields);
@@ -93,7 +107,11 @@ export default function AddCreditCardScreen() {
   }
 
   return (
-    <CreditCardPage title="Add credit card" backDisabled={isSaving}>
+    <CreditCardPage
+      title="Add credit card"
+      backDisabled={isSaving}
+      backLink={fromPurchase ? purchaseBackLink : undefined}
+    >
       <View className="gap-4">
         {fields.map(({ key, label, placeholder, inputMode }) => (
           <View key={key} className="gap-1.5">
