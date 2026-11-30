@@ -46,16 +46,38 @@ export function BankTransactionPage({
 export function BankTransactionSummary({
   label,
   amountInCents,
+  confirmed = false,
 }: {
   label: string;
   amountInCents: number;
+  confirmed?: boolean;
 }) {
+  const title = <Text className="font-body text-body text-light">{label}</Text>;
+  const amount = (
+    <Text className="font-emphasis text-title text-surface">
+      {formatAccountBalance(amountInCents)}
+    </Text>
+  );
+
   return (
     <Card tone="summary">
-      <Text className="font-body text-body text-light">{label}</Text>
-      <Text className="mt-2 font-emphasis text-title text-surface">
-        {formatAccountBalance(amountInCents)}
-      </Text>
+      {confirmed ? (
+        <View className="items-center gap-2">
+          <View
+            importantForAccessibility="no-hide-descendants"
+            className="size-[38px] items-center justify-center rounded-full bg-lime/20"
+          >
+            <Text className="font-emphasis text-section text-lime">✓</Text>
+          </View>
+          {amount}
+          {title}
+        </View>
+      ) : (
+        <View className="gap-2">
+          {title}
+          {amount}
+        </View>
+      )}
     </Card>
   );
 }
@@ -63,13 +85,14 @@ export function BankTransactionSummary({
 export function BankTransactionFields({
   transaction,
   accountName,
+  includeDescription = true,
 }: {
   transaction: BankTransactionInput;
   accountName: string;
+  includeDescription?: boolean;
 }) {
   const labels = bankTransactionEntryLabels[transaction.direction];
   const rows = [
-    { label: "Description", value: transaction.description },
     {
       label: "Category",
       value: getTransactionCategoryLabel(transaction.category),
@@ -77,6 +100,9 @@ export function BankTransactionFields({
     { label: labels.account, value: accountName },
     { label: labels.date, value: formatDateOnly(transaction.movementDate) },
   ];
+  if (includeDescription) {
+    rows.unshift({ label: "Description", value: transaction.description });
+  }
 
   return (
     <Card>

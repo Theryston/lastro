@@ -21,13 +21,30 @@ export function testBankTransactionUpdateReopen() {
           registrationOrder: 7,
         })
         .when("settled");
-      await updateBankTransaction(transactions, "expense-1", {
+      const correctedExpense = {
+        direction: "debit",
         accountId: "account-2",
         amountInCents: 2_550,
         description: "Train ticket",
         category: "transport",
         movementDate: "2026-10-31",
-      });
+      } as const;
+      await updateBankTransaction(transactions, "expense-1", correctedExpense);
+
+      let rejected = false;
+      const transfer = {
+        ...correctedExpense,
+        direction: "credit",
+        category: "transfers",
+      } as const;
+      try {
+        await updateBankTransaction(transactions, "expense-1", transfer);
+      } catch {
+        rejected = true;
+      }
+      if (!rejected) {
+        throw new Error("An edit changed the type of a saved transaction.");
+      }
     },
     (transactions) => {
       const saved = transactions.get("expense-1");

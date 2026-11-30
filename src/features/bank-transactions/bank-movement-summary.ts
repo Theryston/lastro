@@ -17,24 +17,24 @@ export function summarizeBankMovements(
   firstDate: string,
   reportingDate: string,
 ) {
-  let openingBalanceInCents = 0;
-  let inflowsInCents = 0;
-  let outflowsInCents = 0;
+  let openingBalanceInCents = 0n;
+  let inflowsInCents = 0n;
+  let outflowsInCents = 0n;
   const movements: BankTransaction[] = [];
 
   for (const transaction of transactions) {
     if (transaction.movementDate > reportingDate) continue;
 
     if (transaction.movementDate < firstDate) {
-      openingBalanceInCents += getSignedAmountInCents(transaction);
+      openingBalanceInCents += BigInt(getSignedAmountInCents(transaction));
       continue;
     }
 
     movements.push(transaction);
     if (transaction.direction === "credit") {
-      inflowsInCents += transaction.amountInCents;
+      inflowsInCents += BigInt(transaction.amountInCents);
     } else {
-      outflowsInCents += transaction.amountInCents;
+      outflowsInCents += BigInt(transaction.amountInCents);
     }
   }
 

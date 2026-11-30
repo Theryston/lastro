@@ -20,6 +20,7 @@ import {
 } from "./bank-account";
 import { BankAccountPage } from "./bank-account-page";
 import { getBankStatement } from "./bank-statement";
+import { MonthlyCashFlow } from "./monthly-cash-flow";
 import { useBankAccounts } from "./use-bank-accounts";
 
 const statementMessages = {
@@ -53,31 +54,6 @@ function MonthButton({
         className={previous ? "rotate-180" : undefined}
       />
     </Pressable>
-  );
-}
-
-function CashFlowTotals({
-  inflowsInCents,
-  outflowsInCents,
-}: {
-  inflowsInCents: number;
-  outflowsInCents: number;
-}) {
-  return (
-    <View className="flex-row rounded-card bg-deep p-control">
-      <View className="flex-1 gap-1 pr-3">
-        <Text className="font-body text-caption text-light">Inflows</Text>
-        <Text className="font-emphasis text-body text-lime">
-          {formatAccountBalance(inflowsInCents)}
-        </Text>
-      </View>
-      <View className="flex-1 gap-1 border-l border-light/25 pl-3">
-        <Text className="font-body text-caption text-light">Outflows</Text>
-        <Text className="font-emphasis text-body text-surface">
-          {formatAccountBalance(outflowsInCents)}
-        </Text>
-      </View>
-    </View>
   );
 }
 
@@ -118,7 +94,11 @@ export function BankStatementScreen({
   return (
     <BankAccountPage
       title={
-        account?.name ?? (accountId ? "Account statement" : "Bank statement")
+        account && allAccounts
+          ? getBankAccountName(account, allAccounts)
+          : accountId
+            ? "Account statement"
+            : "Bank statement"
       }
       date={today}
     >
@@ -160,9 +140,10 @@ export function BankStatementScreen({
               As of {formatDateOnly(statement.reportingDate)}
             </Text>
           </Card>
-          <CashFlowTotals
+          <MonthlyCashFlow
             inflowsInCents={statement.inflowsInCents}
             outflowsInCents={statement.outflowsInCents}
+            placement="statement"
           />
           <View className="gap-2">
             <Text

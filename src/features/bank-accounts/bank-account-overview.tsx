@@ -9,17 +9,21 @@ import { useBankTransactions } from "../bank-transactions/use-bank-transactions"
 import {
   bankAccountTypeLabels,
   formatAccountBalance,
+  getBankAccountName,
   type BankAccount,
 } from "./bank-account";
 import { getBankOverview } from "./bank-overview";
 import { DailyBalanceChart } from "./daily-balance-chart";
+import { MonthlyCashFlow } from "./monthly-cash-flow";
 import { useBankAccounts } from "./use-bank-accounts";
 
 function BankAccountCard({
   account,
+  name,
   balance,
 }: {
   account: BankAccount;
+  name: string;
   balance: string;
 }) {
   return (
@@ -33,14 +37,18 @@ function BankAccountCard({
     >
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`${account.name}, ${bankAccountTypeLabels[account.type]}`}
+        accessibilityLabel={
+          name === account.name
+            ? `${name}, ${bankAccountTypeLabels[account.type]}`
+            : name
+        }
         accessibilityValue={{ text: balance }}
         className="active:opacity-75"
       >
         <Card>
           <View className="flex-row items-center justify-between gap-2">
             <Text className="shrink font-emphasis text-body text-ink">
-              {account.name}
+              {name}
             </Text>
             <Image
               accessible={false}
@@ -54,35 +62,6 @@ function BankAccountCard({
         </Card>
       </Pressable>
     </Link>
-  );
-}
-
-function MonthlyCashFlow({
-  inflowsInCents,
-  outflowsInCents,
-}: {
-  inflowsInCents: number;
-  outflowsInCents: number;
-}) {
-  return (
-    <View className="flex-row bg-deep px-screen py-control">
-      <View className="flex-1 gap-1 pr-3">
-        <Text className="font-body text-caption text-light">
-          This month’s inflows
-        </Text>
-        <Text className="font-emphasis text-body text-lime">
-          {formatAccountBalance(inflowsInCents)}
-        </Text>
-      </View>
-      <View className="flex-1 gap-1 border-l border-light/25 pl-3">
-        <Text className="font-body text-caption text-light">
-          This month’s outflows
-        </Text>
-        <Text className="font-emphasis text-body text-surface">
-          {formatAccountBalance(outflowsInCents)}
-        </Text>
-      </View>
-    </View>
   );
 }
 
@@ -111,6 +90,7 @@ export function BankAccountOverview() {
             <MonthlyCashFlow
               inflowsInCents={overview.inflowsInCents}
               outflowsInCents={overview.outflowsInCents}
+              placement="summary-footer"
             />
           )
         }
@@ -161,10 +141,11 @@ export function BankAccountOverview() {
               <View key={account.id} className="w-[48.5%]">
                 <BankAccountCard
                   account={account}
+                  name={getBankAccountName(account, accounts)}
                   balance={
                     overview
                       ? formatAccountBalance(
-                          overview.accountBalances.get(account.id) ?? 0,
+                          overview.accountBalances.get(account.id) ?? 0n,
                         )
                       : balanceStatusText
                   }

@@ -18,21 +18,29 @@ export const bankExpenseCategories = Object.keys(
 
 export type BankTransactionDirection = "credit" | "debit";
 
-export type BankTransaction = {
-  id: string;
-  direction: BankTransactionDirection;
+export type BankTransactionKind =
+  | { direction: "credit"; category: "transfers" }
+  | { direction: "debit"; category: BankExpenseCategory };
+
+export type BankTransactionInput = BankTransactionKind & {
   accountId: string;
   amountInCents: number;
   description: string;
-  category: "transfers" | BankExpenseCategory;
   movementDate: string;
+};
+
+export type BankTransaction = BankTransactionInput & {
+  id: string;
   registrationOrder: number;
 };
 
-export type BankTransactionInput = Omit<
-  BankTransaction,
-  "id" | "registrationOrder"
->;
+export function isBankExpenseCategory(
+  category: string,
+): category is BankExpenseCategory {
+  return bankExpenseCategories.some(
+    (expenseCategory) => expenseCategory === category,
+  );
+}
 
 export function getTransactionTypeLabel(direction: BankTransactionDirection) {
   return direction === "credit" ? "Received transfer" : "One-off expense";

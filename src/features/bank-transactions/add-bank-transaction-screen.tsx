@@ -13,7 +13,10 @@ import {
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
-import { getBankAccountName } from "../bank-accounts/bank-account";
+import {
+  getBankAccountName,
+  type BankAccount,
+} from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
 import {
   getSignedAmountInCents,
@@ -30,10 +33,12 @@ import {
 } from "./bank-transaction-entry";
 import { BankTransactionForm } from "./bank-transaction-form";
 import {
+  BankTransactionFields,
   BankTransactionPage,
   BankTransactionReview,
   BankTransactionSummary,
 } from "./bank-transaction-panels";
+import { useBankTransactions } from "./use-bank-transactions";
 
 type ReviewedTransaction = {
   id: string;
@@ -43,12 +48,108 @@ type ReviewedTransaction = {
 type Stage =
   | { kind: "choose" }
   | { kind: "form"; direction: BankTransactionDirection }
-  | (ReviewedTransaction & { kind: "review" | "confirmation" });
+  | (ReviewedTransaction & { kind: "review" })
+  | { kind: "confirmation"; id: string };
 
 const transactionChoices = [
-  { direction: "credit", section: "Income", icon: "↙" },
-  { direction: "debit", section: "Expenses", icon: "↗" },
+  {
+    direction: "credit",
+    section: "Income",
+    icon: "↙",
+    description: "Record money received in a bank account.",
+  },
+  {
+    direction: "debit",
+    section: "Expenses",
+    icon: "↗",
+    description: "Record a one-off payment from a bank account.",
+  },
 ] as const;
+
+function BankTransactionConfirmation({
+  transactionId,
+  accounts,
+  onBack,
+}: {
+  transactionId: string;
+  accounts: readonly BankAccount[];
+  onBack: () => void;
+}) {
+  const router = useRouter();
+  const history = useBankTransactions();
+  const transaction =
+    history.status === "ready"
+      ? history.transactions.find(({ id }) => id === transactionId)
+      : undefined;
+
+  if (!transaction) {
+    return (
+      <BankTransactionPage title="Transaction recorded" onBack={onBack}>
+        <Text
+          accessibilityLiveRegion="polite"
+          className="font-body text-body text-muted"
+        >
+          {
+            {
+              loading: "Loading transaction…",
+              failed: "Could not load the transaction.",
+              ready: "This transaction could not be found.",
+            }[history.status]
+          }
+        </Text>
+      </BankTransactionPage>
+    );
+  }
+
+  const account = accounts.find(({ id }) => id === transaction.accountId);
+  return (
+    <BankTransactionPage
+      title={
+        transaction.direction === "credit"
+          ? "Transfer recorded"
+          : "Expense recorded"
+      }
+      onBack={onBack}
+    >
+      <BankTransactionSummary
+        label={transaction.description}
+        amountInCents={getSignedAmountInCents(transaction)}
+        confirmed
+      />
+      <BankTransactionFields
+        transaction={transaction}
+        accountName={
+          account
+            ? getBankAccountName(account, accounts)
+            : "Account unavailable"
+        }
+        includeDescription={false}
+      />
+      <Button
+        label="View transaction"
+        onPress={() =>
+          router.push({
+            pathname: "/bank-transactions/[transactionId]",
+            params: { transactionId, source: "confirmation" },
+          })
+        }
+      />
+      <Button
+        label="View account"
+        variant="secondary"
+        onPress={() =>
+          router.push({
+            pathname: "/bank-accounts/[accountId]",
+            params: {
+              accountId: transaction.accountId,
+              month: transaction.movementDate.slice(0, 7),
+            },
+          })
+        }
+      />
+    </BankTransactionPage>
+  );
+}
 
 export default function AddBankTransactionScreen() {
   const router = useRouter();
@@ -127,7 +228,7 @@ export default function AddBankTransactionScreen() {
     try {
       await registerBankTransaction(reviewed.id, reviewed.transaction);
       saveStatus.current = "saved";
-      setStage({ ...reviewed, kind: "confirmation" });
+      setStage({ kind: "confirmation", id: reviewed.id });
     } catch (error: unknown) {
       console.error("Lastro could not save the bank transaction.", error);
       saveStatus.current = "idle";
@@ -140,7 +241,7 @@ export default function AddBankTransactionScreen() {
   if (stage.kind === "choose") {
     return (
       <BankTransactionPage key="choose" title="Add transaction" onBack={goBack}>
-        {transactionChoices.map(({ direction, section, icon }) => (
+        {transactionChoices.map(({ direction, section, icon, description }) => (
           <View key={direction} className="gap-2">
             <Text
               accessibilityRole="header"
@@ -150,6 +251,8 @@ export default function AddBankTransactionScreen() {
             </Text>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={getTransactionTypeLabel(direction)}
+              accessibilityHint={description}
               onPress={() => startTransaction(direction)}
               className="active:opacity-75"
             >
@@ -163,9 +266,14 @@ export default function AddBankTransactionScreen() {
                       {icon}
                     </Text>
                   </View>
-                  <Text className="flex-1 font-emphasis text-body text-ink">
-                    {getTransactionTypeLabel(direction)}
-                  </Text>
+                  <View className="flex-1 gap-1">
+                    <Text className="font-emphasis text-body text-ink">
+                      {getTransactionTypeLabel(direction)}
+                    </Text>
+                    <Text className="font-body text-caption text-muted">
+                      {description}
+                    </Text>
+                  </View>
                   <Image
                     accessible={false}
                     source={require("../../shared/ui/assets/chevron-right.png")}
@@ -230,49 +338,18 @@ export default function AddBankTransactionScreen() {
     );
   }
 
-  const { transaction } = stage;
-
   if (stage.kind === "confirmation") {
     return (
-      <BankTransactionPage
+      <BankTransactionConfirmation
         key="confirmation"
-        title={
-          transaction.direction === "credit"
-            ? "Transfer recorded"
-            : "Expense recorded"
-        }
+        transactionId={stage.id}
+        accounts={accounts.status === "ready" ? accounts.accounts : []}
         onBack={goBack}
-      >
-        <BankTransactionSummary
-          label={transaction.description}
-          amountInCents={getSignedAmountInCents(transaction)}
-        />
-        <Button
-          label="View transaction"
-          onPress={() =>
-            router.push({
-              pathname: "/bank-transactions/[transactionId]",
-              params: { transactionId: stage.id, source: "confirmation" },
-            })
-          }
-        />
-        <Button
-          label="View account"
-          variant="secondary"
-          onPress={() =>
-            router.push({
-              pathname: "/bank-accounts/[accountId]",
-              params: {
-                accountId: transaction.accountId,
-                month: transaction.movementDate.slice(0, 7),
-              },
-            })
-          }
-        />
-      </BankTransactionPage>
+      />
     );
   }
 
+  const { transaction } = stage;
   const account =
     accounts.status === "ready"
       ? accounts.accounts.find(({ id }) => id === transaction.accountId)

@@ -29,14 +29,20 @@ export function DailyBalanceChart({
   const selectedDay = dailyBalances[dayIndex];
   const firstDate = dailyBalances[0].date;
   const balances = dailyBalances.map(({ balanceInCents }) => balanceInCents);
-  const minBalance = Math.min(...balances);
-  const range = Math.max(...balances) - minBalance;
+  let minBalance = balances[0];
+  let maxBalance = minBalance;
+  for (const balance of balances) {
+    if (balance < minBalance) minBalance = balance;
+    if (balance > maxBalance) maxBalance = balance;
+  }
+  const range = maxBalance - minBalance;
   const position = balances.map((balance) =>
-    range === 0
+    range === 0n
       ? chartHeight / 2
       : chartHeight -
         chartInset -
-        ((balance - minBalance) / range) * (chartHeight - 2 * chartInset),
+        (Number(balance - minBalance) / Number(range)) *
+          (chartHeight - 2 * chartInset),
   );
 
   return (

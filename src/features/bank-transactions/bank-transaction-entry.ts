@@ -1,10 +1,12 @@
+import { parsePositiveBrlAmountInCents } from "../../shared/finance/parse-brl-amount";
 import { getLocalDateKey } from "../../shared/ui/local-date";
 import type { BankAccount } from "../bank-accounts/bank-account";
 import {
-  bankExpenseCategories,
+  isBankExpenseCategory,
   type BankTransaction,
   type BankTransactionDirection,
   type BankTransactionInput,
+  type BankTransactionKind,
 } from "./bank-transaction";
 
 export type BankTransactionDraft = {
@@ -27,15 +29,6 @@ export const bankTransactionEntryLabels = {
 export function formatMovementDateInput(date: string) {
   const [year, month, day] = date.split("-");
   return `${day}/${month}/${year}`;
-}
-
-function parseAmountInCents(amount: string) {
-  const match = /^(\d*)(?:[,.](\d{1,2}))?$/.exec(amount.trim());
-  if (!match) return undefined;
-
-  const [, whole, fraction = ""] = match;
-  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : undefined;
 }
 
 function parseMovementDate(date: string) {
@@ -86,6 +79,14 @@ export function getSelectedAccount(
   return accounts.find((account) => account.id === accountId);
 }
 
+function getTransactionKind(
+  direction: BankTransactionDirection,
+  category: string,
+): BankTransactionKind | undefined {
+  if (direction === "credit") return { direction, category: "transfers" };
+  if (isBankExpenseCategory(category)) return { direction, category };
+}
+
 export function reviewBankTransaction(
   direction: BankTransactionDirection,
   draft: BankTransactionDraft,
@@ -94,12 +95,9 @@ export function reviewBankTransaction(
   | { errors: BankTransactionFieldErrors }
   | { transaction: BankTransactionInput } {
   const errors: BankTransactionFieldErrors = {};
-  const amountInCents = parseAmountInCents(draft.amount);
+  const amountInCents = parsePositiveBrlAmountInCents(draft.amount);
   const description = draft.description.trim();
-  const category =
-    direction === "credit"
-      ? "transfers"
-      : bankExpenseCategories.find((category) => category === draft.category);
+  const kind = getTransactionKind(direction, draft.category);
   const account = getSelectedAccount(accounts, draft.accountId);
   const movementDate = parseMovementDate(draft.date);
 
@@ -108,7 +106,7 @@ export function reviewBankTransaction(
       "Enter an amount greater than zero with up to two decimal places.";
   }
   if (!description) errors.description = "Enter a description.";
-  if (!category) errors.category = "Select an expense category.";
+  if (!kind) errors.category = "Select an expense category.";
   if (!account) {
     errors.accountId =
       direction === "credit"
@@ -126,7 +124,7 @@ export function reviewBankTransaction(
   if (
     amountInCents === undefined ||
     !description ||
-    !category ||
+    !kind ||
     !account ||
     !movementDate ||
     errors.date
@@ -136,8 +134,7 @@ export function reviewBankTransaction(
 
   return {
     transaction: {
-      direction,
-      category,
+      ...kind,
       amountInCents,
       description,
       accountId: account.id,

@@ -2,7 +2,11 @@ import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import type { BankTransaction, BankTransactionInput } from "./bank-transaction";
+import {
+  isBankExpenseCategory,
+  type BankTransaction,
+  type BankTransactionInput,
+} from "./bank-transaction";
 
 export function createBankTransactionCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
@@ -31,14 +35,29 @@ export function getBankTransactionCollection() {
   return bankTransactionCollection;
 }
 
+function validateTransactionKind({
+  direction,
+  category,
+}: BankTransactionInput) {
+  const isValid =
+    (direction === "credit" && category === "transfers") ||
+    (direction === "debit" && isBankExpenseCategory(category));
+  if (!isValid)
+    throw new Error("This category is invalid for the transaction type.");
+}
+
 export async function updateBankTransaction(
   transactions: ReturnType<typeof createBankTransactionCollection>,
   id: string,
-  changes: Omit<BankTransactionInput, "direction">,
+  changes: BankTransactionInput,
 ) {
+  validateTransactionKind(changes);
   await transactions.preload();
   await transactions
     .update(id, { optimistic: false }, (transaction) => {
+      if (transaction.direction !== changes.direction) {
+        throw new Error("A saved transaction's type cannot change.");
+      }
       transaction.accountId = changes.accountId;
       transaction.amountInCents = changes.amountInCents;
       transaction.description = changes.description;
@@ -52,6 +71,7 @@ export async function registerBankTransaction(
   id: string,
   transaction: BankTransactionInput,
 ) {
+  validateTransactionKind(transaction);
   const transactions = await getBankTransactionCollection();
   await transactions.preload();
 
