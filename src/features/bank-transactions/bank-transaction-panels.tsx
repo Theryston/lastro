@@ -2,12 +2,15 @@ import type { PropsWithChildren } from "react";
 import { Text, View } from "react-native";
 
 import { BackLink } from "../../shared/ui/back-link";
+import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import { formatDateOnly } from "../../shared/ui/local-date";
 import { Page } from "../../shared/ui/page";
 import { formatAccountBalance } from "../bank-accounts/bank-account";
 import {
+  getSignedAmountInCents,
   getTransactionCategoryLabel,
+  getTransactionTypeLabel,
   type BankTransactionInput,
 } from "./bank-transaction";
 import { bankTransactionEntryLabels } from "./bank-transaction-entry";
@@ -89,5 +92,51 @@ export function BankTransactionFields({
         </View>
       ))}
     </Card>
+  );
+}
+
+export function BankTransactionReview({
+  transaction,
+  accountName,
+  isSaving,
+  saveError,
+  onBack,
+  onConfirm,
+}: {
+  transaction: BankTransactionInput;
+  accountName: string;
+  isSaving: boolean;
+  saveError: boolean;
+  onBack: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <BankTransactionPage
+      title="Review transaction"
+      onBack={onBack}
+      backDisabled={isSaving}
+    >
+      <BankTransactionSummary
+        label={getTransactionTypeLabel(transaction.direction)}
+        amountInCents={getSignedAmountInCents(transaction)}
+      />
+      <BankTransactionFields
+        transaction={transaction}
+        accountName={accountName}
+      />
+      {saveError && (
+        <Text
+          accessibilityRole="alert"
+          className="font-body text-body text-negative"
+        >
+          Could not save the transaction. Try again.
+        </Text>
+      )}
+      <Button
+        label={isSaving ? "Saving transaction…" : "Confirm"}
+        disabled={isSaving}
+        onPress={onConfirm}
+      />
+    </BankTransactionPage>
   );
 }

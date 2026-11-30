@@ -30,8 +30,8 @@ import {
 } from "./bank-transaction-entry";
 import { BankTransactionForm } from "./bank-transaction-form";
 import {
-  BankTransactionFields,
   BankTransactionPage,
+  BankTransactionReview,
   BankTransactionSummary,
 } from "./bank-transaction-panels";
 
@@ -231,7 +231,6 @@ export default function AddBankTransactionScreen() {
   }
 
   const { transaction } = stage;
-  const amountInCents = getSignedAmountInCents(transaction);
 
   if (stage.kind === "confirmation") {
     return (
@@ -246,7 +245,7 @@ export default function AddBankTransactionScreen() {
       >
         <BankTransactionSummary
           label={transaction.description}
-          amountInCents={amountInCents}
+          amountInCents={getSignedAmountInCents(transaction)}
         />
         <Button
           label="View transaction"
@@ -284,33 +283,13 @@ export default function AddBankTransactionScreen() {
       : "Account unavailable";
 
   return (
-    <BankTransactionPage
-      key="review"
-      title="Review transaction"
+    <BankTransactionReview
+      transaction={transaction}
+      accountName={accountName}
+      isSaving={isSaving}
+      saveError={saveError}
       onBack={goBack}
-      backDisabled={isSaving}
-    >
-      <BankTransactionSummary
-        label={getTransactionTypeLabel(transaction.direction)}
-        amountInCents={amountInCents}
-      />
-      <BankTransactionFields
-        transaction={transaction}
-        accountName={accountName}
-      />
-      {saveError && (
-        <Text
-          accessibilityRole="alert"
-          className="font-body text-body text-negative"
-        >
-          Could not save the transaction. Try again.
-        </Text>
-      )}
-      <Button
-        label={isSaving ? "Saving transaction…" : "Confirm"}
-        disabled={isSaving}
-        onPress={() => void confirmTransaction(stage)}
-      />
-    </BankTransactionPage>
+      onConfirm={() => void confirmTransaction(stage)}
+    />
   );
 }

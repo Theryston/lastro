@@ -31,6 +31,23 @@ export function getBankTransactionCollection() {
   return bankTransactionCollection;
 }
 
+export async function updateBankTransaction(
+  transactions: ReturnType<typeof createBankTransactionCollection>,
+  id: string,
+  changes: Omit<BankTransactionInput, "direction">,
+) {
+  await transactions.preload();
+  await transactions
+    .update(id, { optimistic: false }, (transaction) => {
+      transaction.accountId = changes.accountId;
+      transaction.amountInCents = changes.amountInCents;
+      transaction.description = changes.description;
+      transaction.category = changes.category;
+      transaction.movementDate = changes.movementDate;
+    })
+    .when("settled");
+}
+
 export async function registerBankTransaction(
   id: string,
   transaction: BankTransactionInput,

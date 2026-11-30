@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Text } from "react-native";
 
+import { Button } from "../../shared/ui/button";
 import { getBankAccountName } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
 import {
@@ -58,6 +59,30 @@ export default function BankTransactionDetailScreen() {
                 : "Account unavailable"
             }
           />
+          <Button
+            label="Edit transaction"
+            onPress={() =>
+              router.push({
+                pathname: "/bank-transactions/[transactionId]/edit",
+                params: { transactionId: transaction.id },
+              })
+            }
+          />
+          {account && (
+            <Button
+              label="View account"
+              variant="secondary"
+              onPress={() =>
+                router.push({
+                  pathname: "/bank-accounts/[accountId]",
+                  params: {
+                    accountId: account.id,
+                    month: transaction.movementDate.slice(0, 7),
+                  },
+                })
+              }
+            />
+          )}
         </>
       ) : (
         <Text
