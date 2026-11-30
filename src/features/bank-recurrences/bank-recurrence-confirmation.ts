@@ -10,11 +10,14 @@ import {
 import {
   getBankRecurrenceCharge,
   getBankRecurrenceDebitId,
+  getBankRecurrenceSkipId,
+  isOpenBankRecurrenceCharge,
 } from "./bank-recurrence";
 import {
   runBankRecurrenceCommand,
   type BankRecurrenceCollection,
 } from "./bank-recurrence-collection";
+import type { BankRecurrenceSkipCollection } from "./bank-recurrence-skip-collection";
 
 export function isBankRecurrenceDebitDate(movementDate: string, today: string) {
   return (
@@ -27,6 +30,7 @@ export function isBankRecurrenceDebitDate(movementDate: string, today: string) {
 export function confirmBankRecurrenceCharge(
   recurrences: BankRecurrenceCollection,
   transactions: BankTransactionCollection,
+  skips: BankRecurrenceSkipCollection,
   {
     recurrenceId,
     scheduledDate,
@@ -35,7 +39,7 @@ export function confirmBankRecurrenceCharge(
   today = getLocalDateKey(),
 ) {
   return runBankRecurrenceCommand(recurrences, async () => {
-    await transactions.preload();
+    await Promise.all([transactions.preload(), skips.preload()]);
 
     const link = { recurrenceId, scheduledDate };
     const id = getBankRecurrenceDebitId(link);
@@ -45,7 +49,10 @@ export function confirmBankRecurrenceCharge(
     const recurrence = recurrences.get(recurrenceId);
     const charge =
       recurrence && getBankRecurrenceCharge(recurrence, scheduledDate, today);
-    if (charge?.status !== "scheduled" && charge?.status !== "pending") {
+    if (
+      !isOpenBankRecurrenceCharge(charge) ||
+      skips.has(getBankRecurrenceSkipId(link))
+    ) {
       throw new Error("This charge cannot be confirmed.");
     }
     if (!isBankRecurrenceDebitDate(movementDate, today)) {

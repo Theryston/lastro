@@ -44,6 +44,7 @@ export function useBankRecurrenceDetail(recurrenceId: string) {
     status: "ready" as const,
     recurrence,
     transactions: ledger.transactions,
+    skips: recurrences.skips,
     today,
     accountName: account
       ? getBankAccountName(account, registeredAccounts)

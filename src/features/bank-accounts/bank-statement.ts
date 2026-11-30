@@ -4,7 +4,9 @@ import {
 } from "../../shared/finance/local-date";
 import {
   getBankRecurrenceCharges,
+  isOpenBankRecurrenceCharge,
   type BankRecurrence,
+  type BankRecurrenceSkip,
 } from "../bank-recurrences/bank-recurrence";
 import {
   getBankTransactionsForAccounts,
@@ -30,12 +32,14 @@ export function getBankStatement({
   accounts,
   transactions,
   recurrences,
+  skips,
   today,
   requestedMonth,
 }: {
   accounts: readonly BankAccount[];
   transactions: readonly BankTransaction[];
   recurrences: readonly BankRecurrence[];
+  skips?: readonly BankRecurrenceSkip[];
   today: Date;
   requestedMonth?: string;
 }) {
@@ -76,9 +80,10 @@ export function getBankStatement({
     through: lastDate,
     today: todayKey,
     transactions: scopedTransactions,
+    skips,
   };
   const openCharges = getBankRecurrenceCharges(scopedRecurrences, range).filter(
-    ({ status }) => status === "scheduled" || status === "pending",
+    isOpenBankRecurrenceCharge,
   );
   const overdueCharges =
     month === currentMonth && earliestMonth < currentMonth

@@ -1,5 +1,12 @@
 const cases = [
   {
+    name: "bank recurrence skip test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-skip.android-test")
+      ).testBankRecurrenceSkipReopen(),
+  },
+  {
     name: "monthly bank fixed costs test",
     run: async () =>
       (

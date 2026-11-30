@@ -12,6 +12,7 @@ import {
   registerBankRecurrence,
 } from "./bank-recurrence-collection";
 import { confirmBankRecurrenceCharge } from "./bank-recurrence-confirmation";
+import { createBankRecurrenceSkipCollection } from "./bank-recurrence-skip-collection";
 
 export function testBankRecurrenceConfirmationReopen() {
   const checking = {
@@ -38,20 +39,24 @@ export function testBankRecurrenceConfirmationReopen() {
     (persistence) => {
       const recurrences = createBankRecurrenceCollection(persistence);
       const transactions = createBankTransactionCollection(persistence);
+      const skips = createBankRecurrenceSkipCollection(persistence);
       return {
         recurrences,
         transactions,
+        skips,
         async preload() {
           await recurrences.preload();
           await transactions.preload();
+          await skips.preload();
         },
         async cleanup() {
           await recurrences.cleanup();
           await transactions.cleanup();
+          await skips.cleanup();
         },
       };
     },
-    async ({ recurrences, transactions }) => {
+    async ({ recurrences, transactions, skips }) => {
       await registerBankRecurrence(
         recurrences,
         charge.recurrenceId,
@@ -70,6 +75,7 @@ export function testBankRecurrenceConfirmationReopen() {
         await confirmBankRecurrenceCharge(
           recurrences,
           transactions,
+          skips,
           { ...charge, movementDate: "2026-11-01" },
           today,
         );
@@ -84,10 +90,17 @@ export function testBankRecurrenceConfirmationReopen() {
       }
 
       const [debit, retriedDebit] = await Promise.all([
-        confirmBankRecurrenceCharge(recurrences, transactions, charge, today),
         confirmBankRecurrenceCharge(
           recurrences,
           transactions,
+          skips,
+          charge,
+          today,
+        ),
+        confirmBankRecurrenceCharge(
+          recurrences,
+          transactions,
+          skips,
           { ...charge, movementDate: today },
           today,
         ),

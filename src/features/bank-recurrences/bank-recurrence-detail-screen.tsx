@@ -40,17 +40,19 @@ export default function BankRecurrenceDetailScreen() {
     );
   }
 
-  const { recurrence, today, accountName, transactions } = state;
+  const { recurrence, today, accountName, transactions, skips } = state;
   const nextCharge = getNextBankRecurrenceCharge(
     recurrence,
     today,
     transactions,
+    skips,
   );
   const charges = getBankRecurrenceHistory(
     recurrence,
     today,
     transactions,
     nextCharge?.scheduledDate ?? today,
+    skips,
   );
 
   return (
