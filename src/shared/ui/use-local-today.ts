@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
-export function useStatementDate() {
+export function useLocalToday() {
   const [today, setToday] = useState(() => new Date());
 
   useEffect(() => {

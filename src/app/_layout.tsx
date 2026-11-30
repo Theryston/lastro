@@ -12,6 +12,15 @@ import { getAppPersistence } from "../shared/persistence/local-database";
 import colors from "../shared/ui/colors.json";
 
 if (__DEV__ && process.env.EXPO_PUBLIC_RUN_PERSISTENCE_TEST === "1") {
+  void import("../features/bank-transactions/bank-transaction-update.android-test")
+    .then(({ testBankTransactionUpdateReopen }) =>
+      testBankTransactionUpdateReopen(),
+    )
+    .then(
+      () => console.info("Lastro bank transaction update test passed."),
+      (error: unknown) =>
+        console.error("Lastro bank transaction update test failed.", error),
+    );
   void import("../shared/persistence/local-database.android-test")
     .then(({ testLocalDatabaseReopen }) => testLocalDatabaseReopen())
     .then(
@@ -34,6 +43,27 @@ if (__DEV__ && process.env.EXPO_PUBLIC_RUN_PERSISTENCE_TEST === "1") {
       () => console.info("Lastro credit card persistence test passed."),
       (error: unknown) =>
         console.error("Lastro credit card persistence test failed.", error),
+    );
+  void import("../features/bank-transactions/bank-transaction-deletion.android-test")
+    .then(({ testBankTransactionDeletionReopen }) =>
+      testBankTransactionDeletionReopen(),
+    )
+    .then(
+      () => console.info("Lastro bank transaction deletion test passed."),
+      (error: unknown) =>
+        console.error("Lastro bank transaction deletion test failed.", error),
+    );
+  void import("../features/bank-transactions/bank-transaction-collection.android-test")
+    .then(({ testBankTransactionDatabaseReopen }) =>
+      testBankTransactionDatabaseReopen(),
+    )
+    .then(
+      () => console.info("Lastro bank transaction persistence test passed."),
+      (error: unknown) =>
+        console.error(
+          "Lastro bank transaction persistence test failed.",
+          error,
+        ),
     );
 }
 
@@ -88,6 +118,9 @@ export default function RootLayout() {
         <Stack.Screen name="add-credit-card" />
         <Stack.Screen name="add-transaction" />
         <Stack.Screen name="bank-accounts/[accountId]" />
+        <Stack.Screen name="bank-statement" />
+        <Stack.Screen name="bank-transactions/[transactionId]" />
+        <Stack.Screen name="bank-transactions/[transactionId]/edit" />
       </Stack>
     </>
   );

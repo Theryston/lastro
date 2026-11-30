@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { BackHandler, Image, Pressable, Text, View } from "react-native";
 
@@ -14,6 +14,11 @@ import { BankAccountPage } from "./bank-account-page";
 
 export default function AddBankAccountScreen() {
   const router = useRouter();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const backLink =
+    returnTo === "transaction"
+      ? ({ href: "/add-transaction", label: "Transaction" } as const)
+      : undefined;
   const [name, setName] = useState("");
   const [type, setType] = useState(bankAccountTypes[0]);
   const [typesOpen, setTypesOpen] = useState(false);
@@ -46,7 +51,7 @@ export default function AddBankAccountScreen() {
 
     try {
       await registerBankAccount({ name, type });
-      if (focused.current) router.dismissTo("/");
+      if (focused.current) router.dismissTo(backLink?.href ?? "/");
     } catch (error) {
       if (error instanceof BankAccountNameRequiredError) {
         setNameError(error.message);
@@ -61,7 +66,11 @@ export default function AddBankAccountScreen() {
   }
 
   return (
-    <BankAccountPage title="Add account" backDisabled={isSaving}>
+    <BankAccountPage
+      title="Add account"
+      backDisabled={isSaving}
+      backLink={backLink}
+    >
       <View className="gap-4">
         <View className="gap-1.5">
           <TextField

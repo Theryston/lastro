@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import type { PropsWithChildren } from "react";
 
 import { BackLink } from "../../shared/ui/back-link";
@@ -7,20 +7,28 @@ import { Page } from "../../shared/ui/page";
 export function BankAccountPage({
   children,
   title,
+  date,
   backDisabled = false,
-}: PropsWithChildren<{ title: string; backDisabled?: boolean }>) {
+  backLink = { href: "/", label: "Overview" },
+}: PropsWithChildren<{
+  title: string;
+  date?: Date;
+  backDisabled?: boolean;
+  backLink?: { href: Href; label: string };
+}>) {
   const router = useRouter();
 
   return (
     <Page
       title={title}
+      date={date}
       includeBottomInset
       navigation={
         <BackLink
-          label="Overview"
-          accessibilityLabel="Back to Overview"
+          label={backLink.label}
+          accessibilityLabel={`Back to ${backLink.label}`}
           disabled={backDisabled}
-          onPress={() => router.dismissTo("/")}
+          onPress={() => router.dismissTo(backLink.href)}
         />
       }
     >

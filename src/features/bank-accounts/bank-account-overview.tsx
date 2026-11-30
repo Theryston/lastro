@@ -4,36 +4,51 @@ import { Image, Pressable, Text, View } from "react-native";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
+import { useLocalToday } from "../../shared/ui/use-local-today";
+import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import {
   bankAccountTypeLabels,
   formatAccountBalance,
-  getAccountBalance,
-  getTotalAccountBalance,
+  getBankAccountName,
   type BankAccount,
 } from "./bank-account";
+import { getBankOverview } from "./bank-overview";
+import { DailyBalanceChart } from "./daily-balance-chart";
+import { MonthlyCashFlow } from "./monthly-cash-flow";
 import { useBankAccounts } from "./use-bank-accounts";
 
-function BankAccountCard({ account }: { account: BankAccount }) {
-  const balance = formatAccountBalance(getAccountBalance(account));
-
+function BankAccountCard({
+  account,
+  name,
+  balance,
+}: {
+  account: BankAccount;
+  name: string;
+  balance: string;
+}) {
   return (
     <Link
       href={{
         pathname: "/bank-accounts/[accountId]",
         params: { accountId: account.id },
       }}
+      push
       asChild
     >
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`${account.name}, ${bankAccountTypeLabels[account.type]}`}
+        accessibilityLabel={
+          name === account.name
+            ? `${name}, ${bankAccountTypeLabels[account.type]}`
+            : name
+        }
         accessibilityValue={{ text: balance }}
         className="active:opacity-75"
       >
         <Card>
           <View className="flex-row items-center justify-between gap-2">
             <Text className="shrink font-emphasis text-body text-ink">
-              {account.name}
+              {name}
             </Text>
             <Image
               accessible={false}
@@ -52,28 +67,50 @@ function BankAccountCard({ account }: { account: BankAccount }) {
 
 export function BankAccountOverview() {
   const router = useRouter();
+  const today = useLocalToday();
   const state = useBankAccounts();
+  const transactionState = useBankTransactions();
   const accounts = state.status === "ready" ? state.accounts : [];
   const hasAccounts = accounts.length > 0;
-  const balanceText = {
-    loading: "Loading balance…",
-    failed: "Could not load balance",
-    ready: hasAccounts
-      ? formatAccountBalance(getTotalAccountBalance(accounts))
-      : "No balance to show",
-  }[state.status];
+  const balanceStatus =
+    state.status === "ready" ? transactionState.status : state.status;
+  const overview =
+    state.status === "ready" && transactionState.status === "ready"
+      ? getBankOverview(accounts, transactionState.transactions, today)
+      : undefined;
+  const balanceStatusText =
+    balanceStatus === "failed" ? "Could not load balance" : "Loading balance…";
 
   return (
     <>
-      <Card tone="summary">
+      <Card
+        tone="summary"
+        footer={
+          overview && (
+            <MonthlyCashFlow
+              inflowsInCents={overview.inflowsInCents}
+              outflowsInCents={overview.outflowsInCents}
+              placement="summary-footer"
+            />
+          )
+        }
+      >
         <Text className="font-body text-body text-light">
           Total account balance
         </Text>
         <Text
-          className={`mt-2 font-emphasis text-surface ${hasAccounts ? "text-title" : "text-section"}`}
+          className={`mt-2 font-emphasis text-surface ${overview ? "text-title" : "text-section"}`}
         >
-          {balanceText}
+          {overview
+            ? formatAccountBalance(overview.balanceInCents)
+            : balanceStatusText}
         </Text>
+        {overview && (
+          <DailyBalanceChart
+            key={overview.dailyBalances[0].date}
+            dailyBalances={overview.dailyBalances}
+          />
+        )}
       </Card>
       <View className="gap-2">
         <View className="flex-row items-center justify-between gap-2">
@@ -102,7 +139,17 @@ export function BankAccountOverview() {
           <View className="flex-row flex-wrap justify-between gap-y-2">
             {accounts.map((account) => (
               <View key={account.id} className="w-[48.5%]">
-                <BankAccountCard account={account} />
+                <BankAccountCard
+                  account={account}
+                  name={getBankAccountName(account, accounts)}
+                  balance={
+                    overview
+                      ? formatAccountBalance(
+                          overview.accountBalances.get(account.id) ?? 0n,
+                        )
+                      : balanceStatusText
+                  }
+                />
               </View>
             ))}
           </View>
