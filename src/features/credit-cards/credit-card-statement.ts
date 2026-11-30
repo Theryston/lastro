@@ -10,15 +10,21 @@ function effectiveDate(year: number, month: number, day: number) {
   return date;
 }
 
-export function getCreditCardStatementForDate(card: CreditCard, date: Date) {
+function getClosingDate(card: CreditCard, date: Date) {
   const year = date.getFullYear();
   const month = date.getMonth();
-  let closingDate = effectiveDate(year, month, card.closingDay);
+  const closingDate = effectiveDate(year, month, card.closingDay);
+  return date.getDate() <= closingDate.getDate()
+    ? closingDate
+    : effectiveDate(year, month + 1, card.closingDay);
+}
 
-  if (closingDate.getDate() < date.getDate()) {
-    closingDate = effectiveDate(year, month + 1, card.closingDay);
-  }
+function getClosingMonth(closingDate: Date) {
+  return getLocalDateKey(closingDate).slice(0, 7);
+}
 
+export function getCreditCardStatementForDate(card: CreditCard, date: Date) {
+  const closingDate = getClosingDate(card, date);
   const closingYear = closingDate.getFullYear();
   const closingMonth = closingDate.getMonth();
   let dueDate = effectiveDate(closingYear, closingMonth, card.dueDay);
@@ -27,47 +33,61 @@ export function getCreditCardStatementForDate(card: CreditCard, date: Date) {
     dueDate = effectiveDate(closingYear, closingMonth + 1, card.dueDay);
   }
 
-  const previousClosingDate = effectiveDate(
-    closingYear,
-    closingMonth - 1,
-    card.closingDay,
-  );
-  return { closingDate, dueDate, previousClosingDate };
+  return { closingDate, dueDate, month: getClosingMonth(closingDate) };
 }
+
+export type CreditCardStatement = ReturnType<
+  typeof getCreditCardStatementForDate
+> & {
+  status: "Open" | "Closed";
+  previousMonth: string | undefined;
+  nextMonth: string | undefined;
+  purchases: readonly CreditCardPurchase[];
+  totalInCents: bigint;
+};
 
 export function getCreditCardStatement(
   card: CreditCard,
   today: Date,
   purchases: readonly CreditCardPurchase[],
   requestedMonth?: string,
-) {
+): CreditCardStatement {
   const openDates = getCreditCardStatementForDate(card, today);
-  const openMonth = getLocalDateKey(openDates.closingDate).slice(0, 7);
-  const dates =
-    typeof requestedMonth === "string" &&
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) &&
-    requestedMonth >= "0001-01" &&
-    requestedMonth < openMonth
-      ? getCreditCardStatementForDate(
-          card,
-          dateFromLocalKey(`${requestedMonth}-01`),
-        )
-      : openDates;
-  const close = getLocalDateKey(dates.closingDate);
-  const previousClose = getLocalDateKey(dates.previousClosingDate);
-  const statementPurchases = purchases.filter(
-    (purchase) =>
-      purchase.cardId === card.id &&
-      purchase.purchaseDate > previousClose &&
-      purchase.purchaseDate <= close,
-  );
+  const purchasesByMonth = new Map<string, CreditCardPurchase[]>([
+    [openDates.month, []],
+  ]);
 
-  const month = close.slice(0, 7);
-  const status = month === openMonth ? "Open" : "Closed";
+  for (const purchase of purchases) {
+    if (purchase.cardId !== card.id) continue;
+    const closingDate = getClosingDate(
+      card,
+      dateFromLocalKey(purchase.purchaseDate),
+    );
+    const month = getClosingMonth(closingDate);
+    if (month > openDates.month) continue;
+
+    const statementPurchases = purchasesByMonth.get(month);
+    if (statementPurchases) statementPurchases.push(purchase);
+    else purchasesByMonth.set(month, [purchase]);
+  }
+
+  const month =
+    requestedMonth && purchasesByMonth.has(requestedMonth)
+      ? requestedMonth
+      : openDates.month;
+  const months = [...purchasesByMonth.keys()].sort();
+  const monthIndex = months.indexOf(month);
+  const statementPurchases = purchasesByMonth.get(month) ?? [];
+  const dates =
+    month === openDates.month
+      ? openDates
+      : getCreditCardStatementForDate(card, dateFromLocalKey(`${month}-01`));
+
   return {
     ...dates,
-    month,
-    status,
+    status: month === openDates.month ? "Open" : "Closed",
+    previousMonth: months[monthIndex - 1],
+    nextMonth: months[monthIndex + 1],
     purchases: statementPurchases,
     totalInCents: statementPurchases.reduce(
       (total, purchase) => total + BigInt(purchase.amountInCents),
@@ -75,5 +95,3 @@ export function getCreditCardStatement(
     ),
   };
 }
-
-export type CreditCardStatement = ReturnType<typeof getCreditCardStatement>;

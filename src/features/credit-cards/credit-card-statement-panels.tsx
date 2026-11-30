@@ -1,11 +1,70 @@
 import type { PropsWithChildren, ReactNode } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
-import { formatLocalDate } from "../../shared/ui/local-date";
+import { formatLocalDate, formatLocalMonth } from "../../shared/ui/local-date";
 import { formatCreditCardAmount } from "./credit-card";
 import type { CreditCardStatement } from "./credit-card-statement";
+
+function StatementMonthButton({
+  direction,
+  month,
+  onSelect,
+}: {
+  direction: "previous" | "next";
+  month?: string;
+  onSelect: (month: string) => void;
+}) {
+  const previous = direction === "previous";
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={previous ? "Previous statement" : "Next statement"}
+      accessibilityState={{ disabled: !month }}
+      disabled={!month}
+      onPress={month ? () => onSelect(month) : undefined}
+      className="size-11 items-center justify-center active:opacity-75 disabled:opacity-35"
+    >
+      <Image
+        accessible={false}
+        source={require("../../shared/ui/assets/chevron-right.png")}
+        tintColor={colors.positive}
+        className={previous ? "rotate-180" : undefined}
+      />
+    </Pressable>
+  );
+}
+
+export function CreditCardStatementMonthSelector({
+  statement,
+  onSelect,
+}: {
+  statement: CreditCardStatement;
+  onSelect: (month: string) => void;
+}) {
+  return (
+    <View className="min-h-12 flex-row items-center justify-between rounded-card border border-line bg-surface px-1">
+      <StatementMonthButton
+        direction="previous"
+        month={statement.previousMonth}
+        onSelect={onSelect}
+      />
+      <Text
+        accessibilityLiveRegion="polite"
+        className="shrink text-center font-emphasis text-body text-ink"
+      >
+        {formatLocalMonth(statement.closingDate)}
+      </Text>
+      <StatementMonthButton
+        direction="next"
+        month={statement.nextMonth}
+        onSelect={onSelect}
+      />
+    </View>
+  );
+}
 
 export function CreditCardStatementSummary({
   title,
