@@ -136,7 +136,7 @@ export function CreditCardStatementTransactions({
                 ? frequencies.get(recurrenceCharge.recurrenceId)
                 : undefined;
               const category =
-                !recurrenceCharge && categories.status === "ready"
+                categories.status === "ready"
                   ? resolveCategory(categories.items, purchase.category)
                   : undefined;
 

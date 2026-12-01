@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
 import { Alert, View } from "react-native";
 
-import { expenseCategoryOptions } from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
-import { FieldError, SelectField } from "../../shared/ui/select-field";
+import { FieldError } from "../../shared/ui/select-field";
 import type { CategoryId } from "../categories/category";
 import { CategoryField } from "../categories/category-field";
 
@@ -12,37 +11,31 @@ type ManagementAction = "category" | "end";
 export function FixedCostManagement({
   currentCategory,
   endMessage,
-  legacyCategory,
   onChangeCategory,
   onEnd,
 }: {
   currentCategory?: CategoryId;
   endMessage: string;
-  legacyCategory?: boolean;
   onChangeCategory: (category: CategoryId | undefined) => Promise<void>;
   onEnd: () => Promise<void>;
 }) {
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [categoryEdit, setCategoryEdit] = useState<{ category?: CategoryId }>();
-  const [categoryOpen, setCategoryOpen] = useState(false);
   const [error, setError] = useState<string>();
 
   function openCategoryEditor() {
     setError(undefined);
     setCategoryEdit({ category: currentCategory });
-    setCategoryOpen(!!legacyCategory);
   }
 
   function closeCategoryEditor() {
     setCategoryEdit(undefined);
-    setCategoryOpen(false);
     setError(undefined);
   }
 
   function selectCategory(category?: CategoryId) {
     setCategoryEdit({ category });
-    setCategoryOpen(false);
     setError(undefined);
   }
 
@@ -108,24 +101,11 @@ export function FixedCostManagement({
         </>
       ) : (
         <>
-          {legacyCategory ? (
-            <SelectField
-              label="Category"
-              placeholder="Select a category"
-              options={expenseCategoryOptions}
-              value={categoryEdit.category ?? ""}
-              open={categoryOpen}
-              disabled={isSaving}
-              onToggle={() => setCategoryOpen((open) => !open)}
-              onSelect={selectCategory}
-            />
-          ) : (
-            <CategoryField
-              value={categoryEdit.category}
-              disabled={isSaving}
-              onSelect={selectCategory}
-            />
-          )}
+          <CategoryField
+            value={categoryEdit.category}
+            disabled={isSaving}
+            onSelect={selectCategory}
+          />
           <Button
             label={isSaving ? "Saving category…" : "Save category"}
             disabled={isSaving || categoryEdit.category === currentCategory}

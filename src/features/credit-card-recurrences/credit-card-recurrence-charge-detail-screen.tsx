@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Text } from "react-native";
 
-import { getExpenseCategoryLabel } from "../../shared/finance/expense-category";
 import { getRecurrenceFrequencyLabel } from "../../shared/finance/recurrence-calendar";
 import { Button } from "../../shared/ui/button";
 import { formatDateOnly } from "../../shared/ui/local-date";
@@ -9,6 +8,7 @@ import {
   TransactionFields,
   TransactionPage,
 } from "../../shared/ui/transaction-panels";
+import { CategoryValue } from "../categories/category-value";
 import { FixedCostSummary } from "../fixed-costs/fixed-cost-panels";
 import {
   creditCardRecurrenceStatusLabels,
@@ -73,7 +73,7 @@ export default function CreditCardRecurrenceChargeDetailScreen() {
           { label: "Credit card", value: state.cardName },
           {
             label: "Category",
-            value: getExpenseCategoryLabel(charge.category),
+            value: <CategoryValue categoryId={charge.category} />,
           },
           {
             label: "Frequency",

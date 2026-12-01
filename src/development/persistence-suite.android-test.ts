@@ -280,6 +280,20 @@ const cases = [
       ).testCreditCardRecurrenceCategoryChangeReopen(),
   },
   {
+    name: "uncategorized credit card recurrence save test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testUncategorizedCreditCardRecurrenceSaveReopen(),
+  },
+  {
+    name: "optional credit card recurrence category change test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testOptionalCreditCardRecurrenceCategoryChangeReopen(),
+  },
+  {
     name: "credit card recurrence end test",
     run: async () =>
       (

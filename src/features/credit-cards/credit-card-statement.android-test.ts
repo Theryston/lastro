@@ -54,6 +54,7 @@ function createStatementStorage(
         cards.cleanup(),
         recurrences.cleanup(),
         purchases.cleanup(),
+        recurrences.utils.getCategories().cleanup(),
       ]);
     },
   };
@@ -186,7 +187,7 @@ export function testCreditCardStatementForecastReopen() {
   const today = "2028-02-28";
   const closingDate = "2028-02-29";
   const afterClosing = "2028-03-01";
-  const terms = { category: "other", frequency: "monthly" } as const;
+  const terms = { category: "subscriptions", frequency: "monthly" } as const;
 
   return testCollectionReopen(
     "lastro-card-statement-forecast-test",

@@ -1,4 +1,3 @@
-import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { getLocalDateKey } from "../../shared/finance/local-date";
 import {
   reviewRecurrenceDraft,
@@ -25,17 +24,13 @@ export function reviewCreditCardRecurrence(
   | { errors?: never; recurrence: CreditCardRecurrenceInput } {
   const reviewed = reviewRecurrenceDraft(draft, today);
   const card = getSelectedCreditCard(cards, draft.cardId);
-  const category = draft.category;
-  if (!card || !isExpenseCategory(category) || !reviewed.terms) {
+  if (!card || !reviewed.terms) {
     return {
       errors: {
         ...reviewed.errors,
         ...(!card && { cardId: "Select a credit card." }),
-        ...(!isExpenseCategory(category) && {
-          category: "Select an expense category.",
-        }),
       },
     };
   }
-  return { recurrence: { ...reviewed.terms, category, cardId: card.id } };
+  return { recurrence: { ...reviewed.terms, cardId: card.id } };
 }

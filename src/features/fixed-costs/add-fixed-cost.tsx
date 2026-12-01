@@ -246,7 +246,6 @@ export function AddFixedCost({
           key={method}
           draft={draft}
           errors={errors}
-          method={method}
           paymentMethod={paymentMethod}
           source={source}
           onChange={changeField}

@@ -2,6 +2,7 @@ import {
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import {
   getCreditCardRecurrencePurchaseId,
@@ -30,7 +31,7 @@ export function correctCreditCardRecurrenceCharge(
     if (!recurrence) throw new Error("This recurrence could not be found.");
     if (!isLocalDateKey(today)) throw new Error("Enter a valid date.");
 
-    await purchases.preload();
+    await preloadRecoverableCollection(purchases);
     const charge = getCreditCardRecurrenceCharge(
       recurrence,
       scheduledDate,

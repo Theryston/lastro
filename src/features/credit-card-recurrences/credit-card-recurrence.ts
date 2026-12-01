@@ -1,7 +1,7 @@
-import type { ExpenseCategory } from "../../shared/finance/expense-category";
 import { isLocalDateKey } from "../../shared/finance/local-date";
 import { getRecurrenceDates } from "../../shared/finance/recurrence-calendar";
 import type { RecurrenceTerms } from "../../shared/finance/recurrence-terms";
+import type { CategoryId } from "../categories/category";
 import {
   getCreditCardRecurrencePurchaseId,
   type CreditCardPurchaseRecord,
@@ -9,14 +9,13 @@ import {
 } from "../credit-cards/credit-card-purchase";
 
 export type CreditCardRecurrenceInput = RecurrenceTerms & {
-  category: ExpenseCategory;
   cardId: string;
 };
 
 export type CreditCardRecurrence = CreditCardRecurrenceInput & {
   id: string;
   endedOn?: string;
-  categoryHistory?: { through: string; category: ExpenseCategory }[];
+  categoryHistory?: { through: string; category?: CategoryId }[];
 };
 
 export type CreditCardRecurrenceCharge = Omit<
@@ -204,10 +203,10 @@ export function getScheduledCreditCardRecurrenceCategory(
   recurrence: CreditCardRecurrence,
   scheduledDate: string,
 ) {
-  return (
-    recurrence.categoryHistory?.find(({ through }) => scheduledDate <= through)
-      ?.category ?? recurrence.category
+  const history = recurrence.categoryHistory?.find(
+    ({ through }) => scheduledDate <= through,
   );
+  return history ? history.category : recurrence.category;
 }
 
 function getCharge(

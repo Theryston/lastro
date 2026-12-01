@@ -1,4 +1,3 @@
-import type { ExpenseCategory } from "../../shared/finance/expense-category";
 import type { CategoryId } from "../categories/category";
 
 export type CreditCardRecurrenceChargeLink = {
@@ -12,16 +11,15 @@ type CreditCardPurchaseDetails = {
   amountInCents: number;
   description: string;
   purchaseDate: string;
+  category?: CategoryId;
 };
 
 export type OneOffCreditCardPurchase = CreditCardPurchaseDetails & {
-  category?: CategoryId;
   recurrenceCharge?: never;
   recurrenceOutcome?: never;
 };
 
 type RecurringCreditCardPurchaseDetails = CreditCardPurchaseDetails & {
-  category: ExpenseCategory;
   recurrenceCharge: CreditCardRecurrenceChargeLink;
 };
 

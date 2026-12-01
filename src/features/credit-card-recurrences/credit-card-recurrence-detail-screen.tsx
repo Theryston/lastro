@@ -10,6 +10,9 @@ import {
   TransactionPage,
 } from "../../shared/ui/transaction-panels";
 import { TransactionRow } from "../../shared/ui/transaction-row";
+import { resolveCategory } from "../categories/category";
+import { CategoryIcon } from "../categories/category-icon";
+import { useCategories } from "../categories/category-storage";
 import {
   FixedCostSummary,
   getFixedCostTermFields,
@@ -30,6 +33,7 @@ export default function CreditCardRecurrenceDetailScreen() {
     scheduledDate?: string;
   }>();
   const state = useCreditCardRecurrenceDetail(recurrenceId);
+  const categories = useCategories();
 
   function goBack() {
     if (router.canGoBack()) router.back();
@@ -108,22 +112,33 @@ export default function CreditCardRecurrenceDetailScreen() {
             Charge history
           </Text>
           <Card>
-            {history.map((charge) => (
-              <TransactionRow
-                key={charge.scheduledDate}
-                title={formatDateOnly(charge.scheduledDate)}
-                detail={creditCardRecurrenceStatusLabels[charge.status]}
-                amount={formatBrlAmount(charge.amountInCents)}
-                icon={
-                  <Text className="font-emphasis text-body text-positive">
-                    ↻
-                  </Text>
-                }
-                onPress={() =>
-                  router.push(getCreditCardRecurrenceChargeHref(charge))
-                }
-              />
-            ))}
+            {history.map((charge) => {
+              const category =
+                categories.status === "ready"
+                  ? resolveCategory(categories.items, charge.category)
+                  : undefined;
+              const status = creditCardRecurrenceStatusLabels[charge.status];
+              return (
+                <TransactionRow
+                  key={charge.scheduledDate}
+                  title={formatDateOnly(charge.scheduledDate)}
+                  detail={category ? `${status} · ${category.name}` : status}
+                  amount={formatBrlAmount(charge.amountInCents)}
+                  icon={
+                    category ? (
+                      <CategoryIcon icon={category.icon} />
+                    ) : (
+                      <Text className="font-emphasis text-body text-positive">
+                        ↻
+                      </Text>
+                    )
+                  }
+                  onPress={() =>
+                    router.push(getCreditCardRecurrenceChargeHref(charge))
+                  }
+                />
+              );
+            })}
           </Card>
         </View>
       )}
