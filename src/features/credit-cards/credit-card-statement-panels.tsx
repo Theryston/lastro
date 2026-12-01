@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Image, Text, View } from "react-native";
 
 import { Card } from "../../shared/ui/card";
@@ -8,6 +8,7 @@ import {
   formatDateOnlyMonth,
 } from "../../shared/ui/local-date";
 import { StatementMonthButton } from "../../shared/ui/statement-month-button";
+import { TransactionFields } from "../../shared/ui/transaction-panels";
 import { formatCreditCardAmount } from "./credit-card";
 import type { CreditCardStatement } from "./credit-card-statement";
 
@@ -46,12 +47,11 @@ export function CreditCardStatementSummary({
   title,
   statement,
   footer,
-  children,
-}: PropsWithChildren<{
+}: {
   title: string;
   statement: CreditCardStatement;
   footer?: ReactNode;
-}>) {
+}) {
   return (
     <Card tone="summary" footer={footer}>
       <View className="flex-row items-center justify-between gap-2">
@@ -75,7 +75,6 @@ export function CreditCardStatementSummary({
       <Text className="mt-2 font-emphasis text-title text-surface">
         {formatCreditCardAmount(statement.totalInCents)}
       </Text>
-      {children}
     </Card>
   );
 }
@@ -102,5 +101,40 @@ export function CreditCardStatementDates({
         </View>
       </View>
     </Card>
+  );
+}
+
+export function CreditCardStatementForecast({
+  statement,
+}: {
+  statement: Extract<CreditCardStatement, { status: "Open" }>;
+}) {
+  return (
+    <View className="gap-2">
+      <Text
+        accessibilityRole="header"
+        className="font-emphasis text-section text-ink"
+      >
+        Through closing
+      </Text>
+      <TransactionFields
+        rows={[
+          {
+            label: "Posted",
+            value: formatCreditCardAmount(statement.totalInCents),
+          },
+          {
+            label: "Expected",
+            value: formatCreditCardAmount(statement.forecast.totalInCents),
+          },
+          {
+            label: "Estimated closing total",
+            value: formatCreditCardAmount(
+              statement.forecast.estimatedClosingTotalInCents,
+            ),
+          },
+        ]}
+      />
+    </View>
   );
 }
