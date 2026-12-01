@@ -10,8 +10,9 @@ import {
 import { StatementMonthButton } from "../../shared/ui/statement-month-button";
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { useBankRecurrences } from "../bank-recurrences/use-bank-recurrences";
-import { getTransactionCategoryLabel } from "../bank-transactions/bank-transaction";
 import { BankTransactionRow } from "../bank-transactions/bank-transaction-row";
+import { resolveCategory } from "../categories/category";
+import { useCategories } from "../categories/category-storage";
 import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import {
   bankAccountTypeLabels,
@@ -38,6 +39,7 @@ export function BankStatementScreen({
   initialMonth?: string;
 }) {
   const router = useRouter();
+  const categories = useCategories();
   const today = useLocalToday();
   const accounts = useBankAccounts();
   const history = useBankTransactions();
@@ -148,20 +150,26 @@ export function BankStatementScreen({
                       const movementAccount = allAccounts?.find(
                         ({ id }) => id === transaction.accountId,
                       );
-                      const detail = [
-                        formatDateOnly(transaction.movementDate),
-                        transaction.category &&
-                          getTransactionCategoryLabel(transaction.category),
-                        !accountId && movementAccount && allAccounts
-                          ? getBankAccountName(movementAccount, allAccounts)
-                          : undefined,
-                      ].filter(Boolean);
+                      const detail = [formatDateOnly(transaction.movementDate)];
+                      if (!accountId && movementAccount && allAccounts) {
+                        detail.push(
+                          getBankAccountName(movementAccount, allAccounts),
+                        );
+                      }
 
                       return (
                         <BankTransactionRow
                           key={transaction.id}
                           transaction={transaction}
-                          detail={detail.join(" · ")}
+                          details={detail}
+                          category={
+                            categories.status === "ready"
+                              ? resolveCategory(
+                                  categories.items,
+                                  transaction.category,
+                                )
+                              : undefined
+                          }
                           onPress={() =>
                             router.push({
                               pathname: "/bank-transactions/[transactionId]",

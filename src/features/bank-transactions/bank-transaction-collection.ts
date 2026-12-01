@@ -1,9 +1,13 @@
 import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
-import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { getAppPersistence } from "../../shared/persistence/local-database";
 import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
+import {
+  getCategoryCollectionForPersistence,
+  runCategoryAssignment,
+  type CategoryCollection,
+} from "../categories/category-collection";
 import type {
   BankTransaction,
   BankTransactionInput,
@@ -14,15 +18,27 @@ import type {
   StatementPaymentDebitInput,
 } from "./bank-transaction";
 
+type BankTransactionUtils = {
+  getCategories: () => CategoryCollection;
+};
+
 export function createBankTransactionCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
 ) {
   return createCollection(
-    persistedCollectionOptions<BankTransaction, string>({
+    persistedCollectionOptions<
+      BankTransaction,
+      string,
+      never,
+      BankTransactionUtils
+    >({
       id: "bank-transactions",
       getKey: (transaction) => transaction.id,
       persistence,
       schemaVersion: 1,
+      utils: {
+        getCategories: () => getCategoryCollectionForPersistence(persistence),
+      },
     }),
   );
 }
@@ -43,50 +59,40 @@ export function getBankTransactionCollection() {
   return bankTransactionCollection;
 }
 
-function validateTransactionKind({
-  direction,
-  category,
-  statementPayment,
-}: BankTransactionRecord) {
-  const isValid =
-    (direction === "credit" && category === "transfers") ||
-    (direction === "debit" &&
-      (statementPayment
-        ? category === undefined
-        : isExpenseCategory(category)));
-  if (!isValid)
-    throw new Error("This category is invalid for the transaction type.");
-}
-
-export async function updateBankTransaction(
+export function updateBankTransaction(
   transactions: BankTransactionCollection,
   id: string,
   changes: BankTransactionInput,
 ) {
-  validateTransactionKind(changes);
-  await preloadRecoverableCollection(transactions);
-  await transactions
-    .update(id, { optimistic: false }, (transaction) => {
-      if (transaction.statementPayment) {
-        throw new Error(
-          "Use the statement payment editor to change this payment.",
-        );
-      }
-      if (transaction.recurrenceCharge) {
-        throw new Error(
-          "Use the recurring debit date editor to change this transaction.",
-        );
-      }
-      if (transaction.direction !== changes.direction) {
-        throw new Error("A saved transaction's type cannot change.");
-      }
-      transaction.accountId = changes.accountId;
-      transaction.amountInCents = changes.amountInCents;
-      transaction.description = changes.description;
-      transaction.category = changes.category;
-      transaction.movementDate = changes.movementDate;
-    })
-    .when("settled");
+  return runCategoryAssignment(
+    transactions.utils.getCategories(),
+    changes.category,
+    () =>
+      writeBankMovementInOrder(transactions, async () => {
+        await transactions
+          .update(id, { optimistic: false }, (transaction) => {
+            if (transaction.statementPayment) {
+              throw new Error(
+                "Use the statement payment editor to change this payment.",
+              );
+            }
+            if (transaction.recurrenceCharge) {
+              throw new Error(
+                "Use the recurring debit date editor to change this transaction.",
+              );
+            }
+            if (transaction.direction !== changes.direction) {
+              throw new Error("A saved transaction's type cannot change.");
+            }
+            transaction.accountId = changes.accountId;
+            transaction.amountInCents = changes.amountInCents;
+            transaction.description = changes.description;
+            transaction.category = changes.category;
+            transaction.movementDate = changes.movementDate;
+          })
+          .when("settled");
+      }),
+  );
 }
 
 export async function registerBankTransaction(
@@ -149,9 +155,15 @@ function writeBankMovementInOrder<Result>(
 export function insertBankTransaction<
   Record extends OrdinaryBankTransactionRecord,
 >(transactions: BankTransactionCollection, id: string, transaction: Record) {
-  validateTransactionKind(transaction);
-  return writeBankMovementInOrder(transactions, () =>
-    registerBankMovement(transactions, id, transaction),
+  const write = () =>
+    writeBankMovementInOrder(transactions, () =>
+      registerBankMovement(transactions, id, transaction),
+    );
+  if (transaction.recurrenceCharge) return write();
+  return runCategoryAssignment(
+    transactions.utils.getCategories(),
+    transaction.category,
+    write,
   );
 }
 

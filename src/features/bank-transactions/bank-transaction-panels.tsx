@@ -8,9 +8,9 @@ import {
   TransactionSummary,
 } from "../../shared/ui/transaction-panels";
 import { formatAccountBalance } from "../bank-accounts/bank-account";
+import { CategoryValue } from "../categories/category-value";
 import {
   getSignedAmountInCents,
-  getTransactionCategoryLabel,
   getTransactionTypeLabel,
   type BankTransactionInput,
   type BankTransactionRecord,
@@ -48,11 +48,11 @@ export function BankTransactionFields({
 }) {
   const labels = bankTransactionEntryLabels[transaction.direction];
   const rows = [
-    ...(transaction.category
+    ...(!transaction.statementPayment
       ? [
           {
             label: "Category",
-            value: getTransactionCategoryLabel(transaction.category),
+            value: <CategoryValue categoryId={transaction.category} />,
           },
         ]
       : []),

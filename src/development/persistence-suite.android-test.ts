@@ -1,5 +1,33 @@
 const cases = [
   {
+    name: "starter category catalog test",
+    run: async () =>
+      (
+        await import("../features/categories/category-catalog.android-test")
+      ).testStarterCategoryCatalogReopen(),
+  },
+  {
+    name: "custom category catalog test",
+    run: async () =>
+      (
+        await import("../features/categories/category-catalog.android-test")
+      ).testCustomCategoryCatalogReopen(),
+  },
+  {
+    name: "bank transaction categories test",
+    run: async () =>
+      (
+        await import("../features/bank-transactions/bank-transaction-category.android-test")
+      ).testBankTransactionCategoriesReopen(),
+  },
+  {
+    name: "category catalog upgrade test",
+    run: async () =>
+      (
+        await import("../features/categories/category-upgrade.android-test")
+      ).testCategoryCatalogUpgradeReopen(),
+  },
+  {
     name: "bank recurrence archive test",
     run: async () =>
       (
