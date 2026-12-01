@@ -18,7 +18,10 @@ import {
   type CreditCardStatementPaymentStorage,
 } from "./credit-card-statement-payment";
 import { getCreditCardStatement } from "./credit-card-statement";
-import { getAvailableCreditByCard } from "./credit-card";
+import {
+  getAvailableCreditByCard,
+  getUnusedCreditInCents,
+} from "./credit-card";
 
 const account = {
   id: "funding-account",
@@ -65,42 +68,43 @@ const finalPayment = {
 function readStatement(
   storage: CreditCardStatementPaymentStorage,
   today: string,
+  month = "2028-02",
 ) {
   return getCreditCardStatement(
     card,
     today,
     storage.purchases.toArray,
-    "2028-02",
+    month,
     [],
     getCreditCardStatementPayments(storage.transactions.toArray),
   );
 }
 
+function createPaymentTestStorage(
+  persistence: Parameters<typeof createBankAccountCollection>[0],
+) {
+  const storage = {
+    accounts: createBankAccountCollection(persistence),
+    cards: createCreditCardCollection(persistence),
+    purchases: createCreditCardPurchaseCollection(persistence),
+    transactions: createBankTransactionCollection(persistence),
+  };
+  const collections = Object.values(storage);
+  return {
+    ...storage,
+    preload: async () => {
+      await Promise.all(collections.map((collection) => collection.preload()));
+    },
+    cleanup: async () => {
+      await Promise.all(collections.map((collection) => collection.cleanup()));
+    },
+  };
+}
+
 export function testCreditCardStatementPaymentSaveReopen() {
   return testCollectionReopen(
     "lastro-credit-card-statement-payment-test",
-    (persistence) => {
-      const storage = {
-        accounts: createBankAccountCollection(persistence),
-        cards: createCreditCardCollection(persistence),
-        purchases: createCreditCardPurchaseCollection(persistence),
-        transactions: createBankTransactionCollection(persistence),
-      };
-      const collections = Object.values(storage);
-      return {
-        ...storage,
-        preload: async () => {
-          await Promise.all(
-            collections.map((collection) => collection.preload()),
-          );
-        },
-        cleanup: async () => {
-          await Promise.all(
-            collections.map((collection) => collection.cleanup()),
-          );
-        },
-      };
-    },
+    createPaymentTestStorage,
     async (storage) => {
       await storage.accounts
         .insert(account, { optimistic: false })
@@ -157,22 +161,10 @@ export function testCreditCardStatementPaymentSaveReopen() {
         );
       }
 
-      const settlements = await Promise.allSettled([
+      await Promise.all([
         saveCreditCardStatementPayment(storage, finalPayment, "2028-02-17"),
-        saveCreditCardStatementPayment(
-          storage,
-          { ...finalPayment, id: "duplicate-submission" },
-          "2028-02-16",
-        ),
+        saveCreditCardStatementPayment(storage, finalPayment, "2028-02-16"),
       ]);
-      if (
-        settlements[0].status !== "fulfilled" ||
-        settlements[1].status !== "rejected"
-      ) {
-        throw new Error(
-          "Concurrent new saves must use the latest remaining statement balance.",
-        );
-      }
     },
     async (storage) => {
       await saveCreditCardStatementPayment(storage, finalPayment, "2028-02-16");
@@ -245,6 +237,136 @@ export function testCreditCardStatementPaymentSaveReopen() {
       ) {
         throw new Error(
           "Reopening and retrying the save must recover the three payments in their effective periods, preserve same-day registration order, and restore the card limit.",
+        );
+      }
+    },
+  );
+}
+
+export function testCreditCardStatementExcessReopen() {
+  const today = "2028-02-09";
+  const targetPurchase = { ...purchase, amountInCents: 30_000 };
+  const olderPurchase = {
+    ...purchase,
+    id: "january-groceries",
+    purchaseDate: "2028-01-10",
+    amountInCents: 4_000,
+  };
+  const excessPayment = { ...firstPayment, amountInCents: 35_000 };
+  return testCollectionReopen(
+    "lastro-credit-card-statement-excess-test",
+    createPaymentTestStorage,
+    async (storage) => {
+      await storage.accounts
+        .insert(account, { optimistic: false })
+        .when("settled");
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await saveCreditCardPurchase(storage.purchases, targetPurchase);
+      await saveCreditCardPurchase(storage.purchases, olderPurchase);
+      await insertBankTransaction(storage.transactions, "opening-deposit", {
+        accountId: account.id,
+        movementDate: "2028-01-01",
+        description: "Opening deposit",
+        direction: "credit",
+        category: "transfers",
+        amountInCents: 10_000,
+      });
+      await saveCreditCardStatementPayment(storage, excessPayment, today);
+    },
+    (storage) => {
+      const selected = readStatement(storage, today);
+      const older = readStatement(storage, today, "2028-01");
+      const allocation = selected.paymentAllocations.get(excessPayment.id);
+      const bankDate = new Date(2028, 1, 9, 12);
+      const bankStatement = getBankStatement({
+        accounts: storage.accounts.toArray,
+        transactions: storage.transactions.toArray,
+        recurrences: [],
+        today: bankDate,
+        requestedMonth: "2028-01",
+      });
+      const balance = getBankOverview(
+        storage.accounts.toArray,
+        storage.transactions.toArray,
+        bankDate,
+      ).accountBalances.get(account.id);
+      const payments = getCreditCardStatementPayments(
+        storage.transactions.toArray,
+      );
+      const availableCredit = getAvailableCreditByCard(
+        storage.cards.toArray,
+        [targetPurchase, olderPurchase],
+        payments,
+        today,
+      );
+
+      if (
+        selected.paidInCents !== 30_000n ||
+        selected.remainingBalanceInCents !== 0n ||
+        older.paidInCents !== 4_000n ||
+        older.remainingBalanceInCents !== 0n ||
+        selected.unusedCreditInCents !== 1_000n ||
+        allocation?.appliedByMonth.get("2028-02") !== 30_000n ||
+        allocation.appliedByMonth.get("2028-01") !== 4_000n ||
+        allocation.unusedCreditInCents !== 1_000n ||
+        payments.length !== 1 ||
+        availableCredit.get(card.id) !== 51_000n ||
+        bankStatement.summary?.outflowsInCents !== 35_000n ||
+        bankStatement.summary.movements.filter(
+          ({ direction }) => direction === "debit",
+        ).length !== 1 ||
+        balance !== -25_000n
+      ) {
+        throw new Error(
+          "An excess payment must restore both allocations and the remaining credit after reopening, with one debit for the full payment.",
+        );
+      }
+    },
+  );
+}
+
+export function testCreditCardStatementAdvanceReopen() {
+  const today = "2028-02-08";
+  const fundedCard = { ...card, limitInCents: 100_000 };
+  const advance = {
+    ...firstPayment,
+    movementDate: today,
+    amountInCents: 5_000,
+  };
+  return testCollectionReopen(
+    "lastro-credit-card-statement-advance-test",
+    createPaymentTestStorage,
+    async (storage) => {
+      await storage.accounts
+        .insert(account, { optimistic: false })
+        .when("settled");
+      await storage.cards
+        .insert(fundedCard, { optimistic: false })
+        .when("settled");
+      await saveCreditCardStatementPayment(storage, advance, today);
+    },
+    (storage) => {
+      const statement = readStatement(storage, today);
+      const payments = getCreditCardStatementPayments(
+        storage.transactions.toArray,
+      );
+      const available = getAvailableCreditByCard(
+        [fundedCard],
+        [],
+        payments,
+        today,
+      ).get(card.id);
+      if (
+        statement.status !== "Open" ||
+        statement.paymentStatus !== undefined ||
+        statement.totalInCents !== 0n ||
+        statement.paidInCents !== 0n ||
+        statement.remainingBalanceInCents !== 0n ||
+        available !== 105_000n ||
+        getUnusedCreditInCents(fundedCard, available) !== 5_000n
+      ) {
+        throw new Error(
+          "A R$50 advance on an empty statement must show R$1,050 available on a R$1,000 card, including R$50 of unused credit.",
         );
       }
     },

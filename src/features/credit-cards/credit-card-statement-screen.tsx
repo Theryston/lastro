@@ -59,7 +59,8 @@ export default function CreditCardStatementScreen() {
             }
           />
           <CreditCardStatementBalance statement={state.statement} />
-          {state.statement.remainingBalanceInCents > 0n && (
+          {(state.statement.status === "Open" ||
+            state.statement.remainingBalanceInCents > 0n) && (
             <Button
               label={
                 state.statement.status === "Open"

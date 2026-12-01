@@ -1,4 +1,5 @@
 import type { CreditCardRecurrence } from "../credit-card-recurrences/credit-card-recurrence";
+import { getRemainingBalanceAfterPayment } from "./credit-card-statement-payment";
 import {
   getCreditCardRecurrencePurchaseId,
   type CreditCardPurchase,
@@ -259,6 +260,122 @@ export function testCreditCardStatementBalance() {
   ) {
     throw new Error(
       "A payment must cover its target's same-day purchases before older debts and leave later target purchases outstanding when those debts use the remaining payment.",
+    );
+  }
+}
+
+export function testCreditCardStatementExcessAllocation() {
+  const olderPurchases = [
+    {
+      ...purchase,
+      id: "january",
+      purchaseDate: "2028-01-05",
+      amountInCents: 4_000,
+    },
+    {
+      ...purchase,
+      id: "december",
+      purchaseDate: "2027-12-08",
+      amountInCents: 3_000,
+    },
+  ];
+  const otherCard = { ...card, id: "travel-card" };
+  const purchases = [
+    purchase,
+    ...olderPurchases,
+    { ...olderPurchases[0], cardId: otherCard.id, id: "travel" },
+  ];
+  const today = "2028-02-10";
+  const payments = [{ ...payment, amountInCents: 15_000 }];
+  const read = (month: string, selectedCard = card) =>
+    getCreditCardStatement(selectedCard, today, purchases, month, [], payments);
+  if (
+    read("2028-02").paidInCents !== 10_000n ||
+    read("2027-12").paidInCents !== 3_000n ||
+    read("2028-01").remainingBalanceInCents !== 2_000n ||
+    read("2028-01", otherCard).remainingBalanceInCents !== 4_000n
+  ) {
+    throw new Error(
+      "An excess payment must cover its target first and then the oldest outstanding statements on the same card.",
+    );
+  }
+
+  const backdatedReview = getRemainingBalanceAfterPayment(
+    card,
+    today,
+    purchases,
+    [],
+    {
+      id: payment.id,
+      cardId: card.id,
+      statementMonth: "2028-02",
+      accountId: payment.accountId,
+      movementDate: "2028-02-08",
+      amountInCents: 8_000,
+    },
+  );
+  if (backdatedReview !== 9_000n) {
+    throw new Error(
+      "The payment review must use the actual date, so older debt is covered before credit reaches a later target purchase.",
+    );
+  }
+}
+
+export function testCreditCardStatementHeldCredit() {
+  const firstPayment = {
+    ...payment,
+    movementDate: "2028-02-08",
+    amountInCents: 3_000,
+  };
+  const secondPayment = {
+    ...firstPayment,
+    id: "second-advance",
+    registrationOrder: 2,
+    amountInCents: 2_000,
+  };
+  const payments = [secondPayment, firstPayment];
+  const purchases = [{ ...purchase, amountInCents: 4_000 }];
+  const empty = getFebruaryStatement("2028-02-08", payments, purchases);
+  const covered = getFebruaryStatement("2028-02-09", payments, purchases);
+  const firstAllocation = covered.paymentAllocations?.get(firstPayment.id);
+  const secondAllocation = covered.paymentAllocations?.get(secondPayment.id);
+
+  if (
+    empty.status !== "Open" ||
+    empty.paymentStatus !== undefined ||
+    empty.unusedCreditInCents !== 5_000n ||
+    covered.status !== "Open" ||
+    covered.paymentStatus !== "Paid" ||
+    covered.paidInCents !== 4_000n ||
+    covered.remainingBalanceInCents !== 0n ||
+    covered.unusedCreditInCents !== 1_000n ||
+    firstAllocation?.appliedByMonth.get("2028-02") !== 3_000n ||
+    firstAllocation.unusedCreditInCents !== 0n ||
+    secondAllocation?.appliedByMonth.get("2028-02") !== 1_000n ||
+    secondAllocation.unusedCreditInCents !== 1_000n
+  ) {
+    throw new Error(
+      "An empty statement can hold credit, and later purchases must consume that credit in payment order.",
+    );
+  }
+
+  const laterPurchases = [{ ...purchases[0], purchaseDate: "2028-02-11" }];
+  const originalStatement = getFebruaryStatement(
+    "2028-02-11",
+    payments,
+    laterPurchases,
+  );
+  if (
+    originalStatement.month !== "2028-02" ||
+    originalStatement.status !== "Closed" ||
+    originalStatement.paymentStatus !== undefined ||
+    originalStatement.nextMonth !== "2028-03" ||
+    originalStatement.paymentAllocations
+      .get(firstPayment.id)
+      ?.appliedByMonth.get("2028-03") !== 3_000n
+  ) {
+    throw new Error(
+      "An advance's original statement must remain available after closing, even when its credit covers a purchase in a later cycle.",
     );
   }
 }

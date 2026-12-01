@@ -42,7 +42,6 @@ import {
   StatementPaymentInputError,
   type CreditCardStatementPaymentInput,
 } from "./credit-card-statement-payment";
-import { getCreditCardStatement } from "./credit-card-statement";
 import {
   creditCardStatementMessages,
   useCreditCardStatement,
@@ -73,7 +72,9 @@ function StatementPaymentForm({
   const router = useRouter();
   const { statement, cardName, today, bankTransactions } = state;
   const [id] = useState(randomUUID);
-  const [amountMode, setAmountMode] = useState<"full" | "custom">("full");
+  const [selectedAmountMode, setAmountMode] = useState<"full" | "custom">(
+    "full",
+  );
   const [customAmount, setCustomAmount] = useState("");
   const [editedDate, setEditedDate] = useState<string>();
   const [dateError, setDateError] = useState<string>();
@@ -89,8 +90,16 @@ function StatementPaymentForm({
   const savingRef = useRef(false);
   const todayKey = getLocalDateKey(today);
   const date = editedDate ?? formatLocalDateInput(todayKey);
+  const movementDate = parseLocalDateInput(date);
+  const invalidDate = getStatementPaymentDateError(
+    movementDate,
+    statement.firstDate,
+    todayKey,
+  );
   const statementLabel = `${cardName} · ${formatDateOnlyMonth(statement.closingDate)}`;
   const selectedAccount = getSelectedAccount(accounts, accountId);
+  const hasBalance = statement.remainingBalanceInCents > 0n;
+  const amountMode = hasBalance ? selectedAmountMode : "custom";
   const previewAmount =
     amountMode === "full"
       ? Number(statement.remainingBalanceInCents)
@@ -101,6 +110,7 @@ function StatementPaymentForm({
       ) ?? 0n)
     : undefined;
   const newBalance =
+    !invalidDate &&
     currentBalance !== undefined &&
     previewAmount &&
     Number.isSafeInteger(previewAmount)
@@ -140,35 +150,14 @@ function StatementPaymentForm({
   }
 
   function reviewPayment() {
-    const movementDate = parseLocalDateInput(date);
-    const dateError = getStatementPaymentDateError(
-      movementDate,
-      statement.firstDate,
-      todayKey,
-    );
-    setDateError(dateError);
-    if (!movementDate || dateError) return;
+    setDateError(invalidDate);
+    if (!movementDate || invalidDate) return;
 
     const { card, purchaseRecords, payments } = state;
-    const statementOnPaymentDate =
-      movementDate === todayKey
-        ? statement
-        : getCreditCardStatement(
-            card,
-            movementDate,
-            purchaseRecords,
-            statement.month,
-            [],
-            payments,
-          );
     const amountError =
       !previewAmount || !Number.isSafeInteger(previewAmount)
         ? "Enter a valid amount greater than zero."
-        : statementOnPaymentDate.month !== statement.month ||
-            BigInt(previewAmount) >
-              statementOnPaymentDate.remainingBalanceInCents
-          ? "Enter an amount up to the remaining balance on the payment date."
-          : undefined;
+        : undefined;
     const accountError = selectedAccount
       ? undefined
       : accounts.length === 0
@@ -328,30 +317,32 @@ function StatementPaymentForm({
       </Card>
       <Card>
         <View className="gap-3">
-          <View className="flex-row rounded-field border border-line bg-paper p-1">
-            {(["full", "custom"] as const).map((mode) => {
-              const selected = mode === amountMode;
-              return (
-                <Pressable
-                  key={mode}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  className={`min-h-10 flex-1 items-center justify-center rounded-field px-2 py-1 active:opacity-75 ${selected ? "bg-mint" : ""}`}
-                  onPress={() => {
-                    setAmountMode(mode);
-                    setErrors((previous) => ({
-                      ...previous,
-                      amount: undefined,
-                    }));
-                  }}
-                >
-                  <Text className="text-center font-emphasis text-body text-forest">
-                    {mode === "full" ? "Full balance" : "Custom amount"}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {hasBalance && (
+            <View className="flex-row rounded-field border border-line bg-paper p-1">
+              {(["full", "custom"] as const).map((mode) => {
+                const selected = mode === amountMode;
+                return (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    className={`min-h-10 flex-1 items-center justify-center rounded-field px-2 py-1 active:opacity-75 ${selected ? "bg-mint" : ""}`}
+                    onPress={() => {
+                      setAmountMode(mode);
+                      setErrors((previous) => ({
+                        ...previous,
+                        amount: undefined,
+                      }));
+                    }}
+                  >
+                    <Text className="text-center font-emphasis text-body text-forest">
+                      {mode === "full" ? "Full balance" : "Custom amount"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
           {amountMode === "custom" && (
             <TextField
               label="Payment amount (R$)"

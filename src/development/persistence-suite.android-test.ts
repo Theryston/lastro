@@ -119,6 +119,34 @@ const cases = [
       ).testCreditCardStatementPaymentSaveReopen(),
   },
   {
+    name: "credit card statement excess allocation test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment.android-test")
+      ).testCreditCardStatementExcessAllocation(),
+  },
+  {
+    name: "credit card statement held credit test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment.android-test")
+      ).testCreditCardStatementHeldCredit(),
+  },
+  {
+    name: "credit card statement excess payment and reopen test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementExcessReopen(),
+  },
+  {
+    name: "credit card statement advance and reopen test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementAdvanceReopen(),
+  },
+  {
     name: "credit card statement payment first account test",
     run: async () =>
       (

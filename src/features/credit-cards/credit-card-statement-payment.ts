@@ -173,26 +173,6 @@ export async function saveCreditCardStatementPayment(
         today,
       );
       if (dateError) throw new StatementPaymentInputError(dateError);
-
-      const statementOnPaymentDate =
-        movementDate === today
-          ? statement
-          : getCreditCardStatement(
-              card,
-              movementDate,
-              purchases.toArray,
-              statementMonth,
-              [],
-              payments,
-            );
-      if (
-        statementOnPaymentDate.month !== statementMonth ||
-        BigInt(amountInCents) > statementOnPaymentDate.remainingBalanceInCents
-      ) {
-        throw new StatementPaymentInputError(
-          "Enter an amount up to the remaining balance on the payment date.",
-        );
-      }
     },
   );
 }

@@ -12,6 +12,7 @@ import {
   formatCreditCardAmount,
   getAvailableCreditByCard,
   getCreditCardNames,
+  getUnusedCreditInCents,
   type CreditCard,
 } from "./credit-card";
 import { getCreditCardStatementPayments } from "./credit-card-statement-payment";
@@ -37,10 +38,12 @@ function CreditCardRow({
   card,
   name,
   availableCredit,
+  unusedCredit,
 }: {
   card: CreditCard;
   name: string;
   availableCredit: string;
+  unusedCredit?: string;
 }) {
   const router = useRouter();
 
@@ -63,6 +66,9 @@ function CreditCardRow({
           value={formatCreditCardAmount(card.limitInCents)}
         />
         <CreditCardAmountRow label="Available credit" value={availableCredit} />
+        {unusedCredit && (
+          <CreditCardAmountRow label="Unused credit" value={unusedCredit} />
+        )}
         <Text className="font-body text-caption text-muted">
           {`Closes on day ${card.closingDay} · Due on day ${card.dueDay}`}
         </Text>
@@ -114,6 +120,10 @@ export default function CreditCardList() {
         <View className="gap-2">
           {cards.map((card) => {
             const available = availableByCard?.get(card.id);
+            const unusedCredit =
+              available === undefined
+                ? 0n
+                : getUnusedCreditInCents(card, available);
             return (
               <CreditCardRow
                 key={card.id}
@@ -123,6 +133,11 @@ export default function CreditCardList() {
                   available === undefined
                     ? unavailableCredit
                     : formatCreditCardAmount(available)
+                }
+                unusedCredit={
+                  unusedCredit > 0n
+                    ? formatCreditCardAmount(unusedCredit)
+                    : undefined
                 }
               />
             );

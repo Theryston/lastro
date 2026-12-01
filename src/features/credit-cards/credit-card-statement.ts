@@ -66,7 +66,12 @@ type CreditCardStatementForecast = {
 
 export type CreditCardStatementPayment = StatementPaymentDebit;
 
-function getStatementPaidAmounts(
+type PaymentAllocation = {
+  appliedByMonth: Map<string, bigint>;
+  unusedCreditInCents: bigint;
+};
+
+function allocateStatementPayments(
   purchasesByMonth: ReadonlyMap<string, readonly CreditCardPurchase[]>,
   payments: readonly CreditCardStatementPayment[],
 ) {
@@ -80,6 +85,7 @@ function getStatementPaidAmounts(
       })),
     ).flat(),
     ...payments.map((payment) => ({
+      id: payment.id,
       month: payment.statementPayment.statementMonth,
       date: payment.movementDate,
       amountInCents: payment.amountInCents,
@@ -97,21 +103,65 @@ function getStatementPaidAmounts(
 
   const remainingByMonth = new Map<string, bigint>();
   const paidByMonth = new Map<string, bigint>();
+  const paymentAllocations = new Map<string, PaymentAllocation>();
+  const heldCredit: PaymentAllocation[] = [];
+  let firstUnusedCredit = 0;
+  const months = [...purchasesByMonth.keys()].sort();
+
+  function cover(month: string, allocation: PaymentAllocation) {
+    const remaining = remainingByMonth.get(month) ?? 0n;
+    const available = allocation.unusedCreditInCents;
+    const covered = available > remaining ? remaining : available;
+    if (covered === 0n) return;
+    remainingByMonth.set(month, remaining - covered);
+    paidByMonth.set(month, (paidByMonth.get(month) ?? 0n) + covered);
+    allocation.appliedByMonth.set(
+      month,
+      (allocation.appliedByMonth.get(month) ?? 0n) + covered,
+    );
+    allocation.unusedCreditInCents -= covered;
+  }
+
   for (const event of events) {
-    const amount = BigInt(event.amountInCents);
-    const remaining = remainingByMonth.get(event.month) ?? 0n;
+    const { month } = event;
+    const amountInCents = BigInt(event.amountInCents);
     if (event.kind === "purchase") {
-      remainingByMonth.set(event.month, remaining + amount);
+      remainingByMonth.set(
+        month,
+        (remainingByMonth.get(month) ?? 0n) + amountInCents,
+      );
+      while (
+        firstUnusedCredit < heldCredit.length &&
+        (remainingByMonth.get(month) ?? 0n) > 0n
+      ) {
+        const credit = heldCredit[firstUnusedCredit];
+        cover(month, credit);
+        if (credit.unusedCreditInCents === 0n) firstUnusedCredit++;
+      }
       continue;
     }
-    const covered = amount > remaining ? remaining : amount;
-    remainingByMonth.set(event.month, remaining - covered);
-    paidByMonth.set(
-      event.month,
-      (paidByMonth.get(event.month) ?? 0n) + covered,
-    );
+
+    const allocation = {
+      appliedByMonth: new Map<string, bigint>(),
+      unusedCreditInCents: amountInCents,
+    };
+    cover(month, allocation);
+    for (const otherMonth of months) {
+      if (allocation.unusedCreditInCents === 0n) break;
+      if (otherMonth !== month) cover(otherMonth, allocation);
+    }
+    paymentAllocations.set(event.id, allocation);
+    if (allocation.unusedCreditInCents > 0n) heldCredit.push(allocation);
   }
-  return paidByMonth;
+
+  return {
+    paidByMonth,
+    paymentAllocations,
+    unusedCreditInCents: heldCredit.reduce(
+      (total, credit) => total + credit.unusedCreditInCents,
+      0n,
+    ),
+  };
 }
 
 export type CreditCardStatement = ReturnType<
@@ -123,6 +173,14 @@ export type CreditCardStatement = ReturnType<
   totalInCents: bigint;
   paidInCents: bigint;
   remainingBalanceInCents: bigint;
+  unusedCreditInCents: bigint;
+  paymentAllocations: ReadonlyMap<
+    string,
+    Readonly<{
+      appliedByMonth: ReadonlyMap<string, bigint>;
+      unusedCreditInCents: bigint;
+    }>
+  >;
   paymentStatus: "Partially paid" | "Paid" | undefined;
 } & (
     | { status: "Open"; forecast: CreditCardStatementForecast }
@@ -153,6 +211,18 @@ export function getCreditCardStatement(
     else purchasesByMonth.set(month, [purchase]);
   }
 
+  const effectivePayments = payments.filter(
+    ({ statementPayment, movementDate }) =>
+      statementPayment.cardId === card.id && movementDate <= today,
+  );
+  for (const {
+    statementPayment: { statementMonth },
+  } of effectivePayments) {
+    if (!purchasesByMonth.has(statementMonth)) {
+      purchasesByMonth.set(statementMonth, []);
+    }
+  }
+
   const month =
     requestedMonth && purchasesByMonth.has(requestedMonth)
       ? requestedMonth
@@ -164,13 +234,9 @@ export function getCreditCardStatement(
     (total, purchase) => total + BigInt(purchase.amountInCents),
     0n,
   );
-  const effectivePayments = payments.filter(
-    ({ statementPayment, movementDate }) =>
-      statementPayment.cardId === card.id && movementDate <= today,
-  );
-  const paidInCents =
-    getStatementPaidAmounts(purchasesByMonth, effectivePayments).get(month) ??
-    0n;
+  const { paidByMonth, paymentAllocations, unusedCreditInCents } =
+    allocateStatementPayments(purchasesByMonth, effectivePayments);
+  const paidInCents = paidByMonth.get(month) ?? 0n;
   const remainingBalanceInCents = totalInCents - paidInCents;
   const paymentStatus =
     paidInCents === 0n
@@ -185,6 +251,8 @@ export function getCreditCardStatement(
     totalInCents,
     paidInCents,
     remainingBalanceInCents,
+    paymentAllocations,
+    unusedCreditInCents,
     paymentStatus,
   } as const;
   if (month !== openDates.month) {

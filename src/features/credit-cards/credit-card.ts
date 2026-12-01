@@ -45,6 +45,14 @@ export function getAvailableCreditByCard(
   return availableByCard;
 }
 
+export function getUnusedCreditInCents(
+  card: CreditCard,
+  availableInCents: bigint,
+) {
+  const surplus = availableInCents - BigInt(card.limitInCents);
+  return surplus > 0n ? surplus : 0n;
+}
+
 export function getCreditCardNames(cards: readonly CreditCard[]) {
   const nameCounts = new Map<string, number>();
   for (const { name } of cards) {
