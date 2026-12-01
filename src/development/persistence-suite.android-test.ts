@@ -56,6 +56,27 @@ const cases = [
       ).testActiveRecurrencesBlockCategoryDeletionReopen(),
   },
   {
+    name: "category replacement confirmation test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testCategoryReplacementConfirmationReopen(),
+  },
+  {
+    name: "bank and card category replacement test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testCategoryReplacementReopen(),
+  },
+  {
+    name: "interrupted category replacement test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testInterruptedCategoryReplacementReopen(),
+  },
+  {
     name: "bank recurrence archive test",
     run: async () =>
       (

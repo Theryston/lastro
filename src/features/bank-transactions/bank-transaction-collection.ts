@@ -3,11 +3,11 @@ import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence
 
 import { getAppPersistence } from "../../shared/persistence/local-database";
 import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
-import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import {
   getCategoryCollectionForPersistence,
   requireActiveCategory,
   runCategoryAssignment,
+  runCategoryCommand,
   type CategoryCollection,
 } from "../categories/category-collection";
 import type {
@@ -96,9 +96,7 @@ export function updateBankTransaction(
         .when("settled");
     });
 
-  return changes.category === undefined
-    ? update()
-    : runCollectionCommand(categories, update);
+  return runCategoryCommand(categories, update);
 }
 
 export async function registerBankTransaction(

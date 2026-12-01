@@ -3,6 +3,7 @@ import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence
 import { randomUUID } from "expo-crypto";
 
 import type { openLocalDatabase } from "../../shared/persistence/local-database";
+import type { RecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import {
   defaultCategoryIcon,
@@ -25,6 +26,34 @@ export function createCategoryCollection(persistence: Persistence) {
 }
 
 export type CategoryCollection = ReturnType<typeof createCategoryCollection>;
+
+export function getPendingCategoryDeletion(collection: CategoryCollection) {
+  return collection.toArray.find((category) => category.pendingDeletion);
+}
+
+export function runCategoryCommand<Result>(
+  collection: CategoryCollection,
+  operation: () => Promise<Result>,
+) {
+  return runCollectionCommand(collection, () => {
+    if (getPendingCategoryDeletion(collection)) {
+      throw new Error("Finish the pending category deletion first.");
+    }
+    return operation();
+  });
+}
+
+export function runCategoryRecurrenceCommand<Result>(
+  recurrenceCollection: RecoverableCollection & {
+    utils: { getCategories: () => CategoryCollection };
+  },
+  operation: (categories: CategoryCollection) => Promise<Result>,
+) {
+  const categories = recurrenceCollection.utils.getCategories();
+  return runCategoryCommand(categories, () =>
+    runCollectionCommand(recurrenceCollection, () => operation(categories)),
+  );
+}
 
 const collections = new WeakMap<Persistence, CategoryCollection>();
 
@@ -64,7 +93,7 @@ export function createCategory(
   collection: CategoryCollection,
   { name, icon = defaultCategoryIcon }: CategoryInput,
 ): Promise<SaveCategoryResult> {
-  return runCollectionCommand(collection, async () => {
+  return runCategoryCommand(collection, async () => {
     const trimmedName = name.trim();
     const error = categoryNameError(collection, trimmedName);
     if (error) return { error };
@@ -80,7 +109,7 @@ export function updateCategory(
   id: CategoryId,
   { name, icon }: Pick<Category, "name" | "icon">,
 ): Promise<SaveCategoryResult> {
-  return runCollectionCommand(collection, async () => {
+  return runCategoryCommand(collection, async () => {
     const current = collection.get(id);
     if (!current || current.deletedAt) {
       return { error: "This category is no longer available." };
@@ -117,9 +146,7 @@ export function runCategoryAssignment<Result>(
   categoryId: CategoryId | undefined,
   apply: () => Promise<Result>,
 ) {
-  if (categoryId === undefined) return apply();
-
-  return runCollectionCommand(collection, () => {
+  return runCategoryCommand(collection, () => {
     requireActiveCategory(collection, categoryId);
     return apply();
   });

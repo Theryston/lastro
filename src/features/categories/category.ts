@@ -4,11 +4,24 @@ export type CategoryId = string;
 
 export const defaultCategoryIcon: CategoryIconName = "tag";
 
+export type CategoryDeletionImpact = {
+  bank: string[];
+  card: string[];
+};
+
+export type PendingCategoryDeletion = {
+  impact: CategoryDeletionImpact;
+  replacementId: CategoryId;
+  cutoff: string;
+  requestedAt: string;
+};
+
 export type Category = {
   id: CategoryId;
   name: string;
   icon: CategoryIconName;
   deletedAt?: string;
+  pendingDeletion?: PendingCategoryDeletion;
 };
 
 export function getActiveCategories(categories: readonly Category[]) {

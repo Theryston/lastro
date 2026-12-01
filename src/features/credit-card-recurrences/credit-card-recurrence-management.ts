@@ -2,9 +2,11 @@ import {
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
-import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import type { CategoryId } from "../categories/category";
-import { runCategoryAssignment } from "../categories/category-collection";
+import {
+  requireActiveCategory,
+  runCategoryRecurrenceCommand,
+} from "../categories/category-collection";
 import { getScheduledCreditCardRecurrenceCategory } from "./credit-card-recurrence";
 import type { CreditCardRecurrenceStorage } from "./credit-card-recurrence-collection";
 import { postDueCreditCardRecurrenceCharges } from "./credit-card-recurrence-posting";
@@ -20,19 +22,15 @@ export function changeCreditCardRecurrenceCategory(
   category: CategoryId | undefined,
   today = getLocalDateKey(),
 ) {
-  return runCategoryAssignment(
-    recurrences.utils.getCategories(),
-    category,
-    () =>
-      runCollectionCommand(recurrences, () =>
-        writeCreditCardRecurrenceCategory(
-          { recurrences, purchases },
-          id,
-          category,
-          today,
-        ),
-      ),
-  );
+  return runCategoryRecurrenceCommand(recurrences, (categories) => {
+    requireActiveCategory(categories, category);
+    return writeCreditCardRecurrenceCategory(
+      { recurrences, purchases },
+      id,
+      category,
+      today,
+    );
+  });
 }
 
 // Call inside the recurrence queue after validating the category assignment.
@@ -76,7 +74,7 @@ export function endCreditCardRecurrence(
   id: string,
   today = getLocalDateKey(),
 ) {
-  return runCollectionCommand(recurrences, async () => {
+  return runCategoryRecurrenceCommand(recurrences, async () => {
     const recurrence = recurrences.get(id);
     if (!recurrence) {
       throw new Error("This recurrence could not be found.");

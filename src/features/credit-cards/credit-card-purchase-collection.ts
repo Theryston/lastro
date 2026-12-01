@@ -8,6 +8,7 @@ import {
   getCategoryCollectionForPersistence,
   requireActiveCategory,
   runCategoryAssignment,
+  runCategoryCommand,
   type CategoryCollection,
 } from "../categories/category-collection";
 import type {
@@ -100,7 +101,5 @@ export function updateOneOffCreditCardPurchaseCategory(
         .when("settled");
     });
 
-  return category === undefined
-    ? update()
-    : runCollectionCommand(categories, update);
+  return runCategoryCommand(categories, update);
 }

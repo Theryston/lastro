@@ -171,7 +171,7 @@ async function checkUpgradedRecords(
     }
     if (beforeDeletion) {
       const result = await deleteCategory(
-        { categories: catalog, bankRecurrences, cardRecurrences },
+        { categories: catalog, bankRecurrences, cardRecurrences, purchases },
         "health",
       );
       if (result.status !== "deleted") {

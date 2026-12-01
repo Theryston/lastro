@@ -7,11 +7,11 @@ import {
 } from "../../shared/finance/local-date";
 import { validateRecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import type { CategoryId } from "../categories/category";
 import {
   getCategoryCollectionForPersistence,
-  runCategoryAssignment,
+  requireActiveCategory,
+  runCategoryRecurrenceCommand,
   type CategoryCollection,
 } from "../categories/category-collection";
 import type { BankRecurrence, BankRecurrenceInput } from "./bank-recurrence";
@@ -67,16 +67,12 @@ export async function registerBankRecurrence(
   if (!recurrence.accountId) throw new Error("Enter valid fixed cost details.");
   validateRecurrenceTerms(recurrence, today);
 
-  return runCategoryAssignment(
-    recurrences.utils.getCategories(),
-    recurrence.category,
-    () =>
-      runCollectionCommand(recurrences, async () => {
-        await recurrences
-          .insert({ ...recurrence, id }, { optimistic: false })
-          .when("settled");
-      }),
-  );
+  return runCategoryRecurrenceCommand(recurrences, async (categories) => {
+    requireActiveCategory(categories, recurrence.category);
+    await recurrences
+      .insert({ ...recurrence, id }, { optimistic: false })
+      .when("settled");
+  });
 }
 
 export function changeBankRecurrenceCategory(
@@ -84,14 +80,10 @@ export function changeBankRecurrenceCategory(
   id: string,
   category: CategoryId | undefined,
 ) {
-  return runCategoryAssignment(
-    recurrences.utils.getCategories(),
-    category,
-    () =>
-      runCollectionCommand(recurrences, () =>
-        writeBankRecurrenceCategory(recurrences, id, category),
-      ),
-  );
+  return runCategoryRecurrenceCommand(recurrences, (categories) => {
+    requireActiveCategory(categories, category);
+    return writeBankRecurrenceCategory(recurrences, id, category);
+  });
 }
 
 // Call inside the recurrence queue after validating the category assignment.
@@ -121,7 +113,7 @@ export function endBankRecurrence(
   id: string,
   today = getLocalDateKey(),
 ) {
-  return runCollectionCommand(recurrences, async () => {
+  return runCategoryRecurrenceCommand(recurrences, async () => {
     const recurrence = recurrences.get(id);
     if (!recurrence) {
       throw new Error("This recurrence could not be found.");
