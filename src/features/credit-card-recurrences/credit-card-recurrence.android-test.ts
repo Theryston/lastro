@@ -16,6 +16,7 @@ import {
   registerCreditCardRecurrence,
 } from "./credit-card-recurrence-collection";
 import { reviewCreditCardRecurrence } from "./credit-card-recurrence-entry";
+import { processDueCreditCardRecurrences } from "./credit-card-recurrence-posting";
 
 const card = {
   id: "everyday-card",
@@ -241,6 +242,122 @@ export function testFutureCreditCardRecurrenceSaveReopen() {
         "2031-02-28",
         "2032-02-29",
       ]);
+    },
+  );
+}
+
+export function testCreditCardRecurrenceCatchUpReopen() {
+  const createdOn = "2028-01-24";
+  const reopenedOn = "2028-03-26";
+  const otherCard = { ...card, id: "travel-card", name: "Travel" };
+  const terms = {
+    cardId: card.id,
+    description: "Class subscription",
+    category: "other",
+    frequency: "monthly",
+  } as const;
+
+  return testCollectionReopen(
+    "lastro-card-recurrence-catch-up-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards
+        .insert([card, otherCard], { optimistic: false })
+        .when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        "closing-day",
+        { ...terms, amountInCents: 4_000, firstScheduledDate: "2028-01-25" },
+        createdOn,
+      );
+      await registerCreditCardRecurrence(
+        storage,
+        "day-after-closing",
+        { ...terms, amountInCents: 2_500, firstScheduledDate: "2028-01-26" },
+        createdOn,
+      );
+      await processDueCreditCardRecurrences(storage, createdOn);
+    },
+    async (storage) => {
+      const posted = getPostedCreditCardPurchases(storage.purchases.toArray);
+      if (
+        posted.length !== 0 ||
+        getAvailableCreditByCard(storage.cards.toArray, posted).get(card.id) !==
+          7_000n
+      ) {
+        throw new Error(
+          "An unposted schedule must leave available credit unchanged.",
+        );
+      }
+
+      await Promise.all([
+        processDueCreditCardRecurrences(storage, reopenedOn),
+        processDueCreditCardRecurrences(storage, reopenedOn),
+      ]);
+    },
+    async (storage) => {
+      const posted = getPostedCreditCardPurchases(storage.purchases.toArray);
+      const dates = posted.map(({ purchaseDate }) => purchaseDate).sort();
+      if (
+        dates.join(",") !==
+          "2028-01-25,2028-01-26,2028-02-25,2028-02-26,2028-03-25,2028-03-26" ||
+        posted.some(
+          ({ recurrenceCharge, purchaseDate }) =>
+            recurrenceCharge?.scheduledDate !== purchaseDate,
+        )
+      ) {
+        throw new Error(
+          "Catch-up must post exactly one linked purchase on each original scheduled date.",
+        );
+      }
+
+      const january = getCreditCardStatement(
+        card,
+        reopenedOn,
+        posted,
+        "2028-01",
+      );
+      const february = getCreditCardStatement(
+        card,
+        reopenedOn,
+        posted,
+        "2028-02",
+      );
+      const march = getCreditCardStatement(card, reopenedOn, posted, "2028-03");
+      const april = getCreditCardStatement(card, reopenedOn, posted);
+      if (
+        january.status !== "Closed" ||
+        january.totalInCents !== 4_000n ||
+        february.status !== "Closed" ||
+        february.totalInCents !== 6_500n ||
+        march.status !== "Closed" ||
+        march.totalInCents !== 6_500n ||
+        april.month !== "2028-04" ||
+        april.totalInCents !== 2_500n
+      ) {
+        throw new Error(
+          "Recovered purchases must follow the inclusive statement closing day.",
+        );
+      }
+
+      const available = getAvailableCreditByCard(storage.cards.toArray, posted);
+      if (
+        available.get(card.id) !== -12_500n ||
+        available.get(otherCard.id) !== 7_000n
+      ) {
+        throw new Error(
+          "Caught-up purchases must reduce only their selected card's available credit.",
+        );
+      }
+
+      await processDueCreditCardRecurrences(storage, reopenedOn);
+      if (
+        getPostedCreditCardPurchases(storage.purchases.toArray).length !== 6
+      ) {
+        throw new Error(
+          "Retrying catch-up after a restart must leave one purchase per occurrence.",
+        );
+      }
     },
   );
 }
