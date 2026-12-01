@@ -22,6 +22,7 @@ export type CreditCardRecurrenceInput = {
 export type CreditCardRecurrence = CreditCardRecurrenceInput & {
   id: string;
   endedOn?: string;
+  categoryHistory?: { through: string; category: ExpenseCategory }[];
 };
 
 export type CreditCardRecurrenceCharge = Omit<
@@ -145,6 +146,16 @@ function indexRecurrenceRecords(records: readonly CreditCardPurchaseRecord[]) {
   );
 }
 
+export function getScheduledCreditCardRecurrenceCategory(
+  recurrence: CreditCardRecurrence,
+  scheduledDate: string,
+) {
+  return (
+    recurrence.categoryHistory?.find(({ through }) => scheduledDate <= through)
+      ?.category ?? recurrence.category
+  );
+}
+
 function getCharge(
   recurrence: CreditCardRecurrence,
   scheduledDate: string,
@@ -156,7 +167,9 @@ function getCharge(
     ...link,
     cardId: recurrence.cardId,
     description: recurrence.description,
-    category: record?.category ?? recurrence.category,
+    category:
+      record?.category ??
+      getScheduledCreditCardRecurrenceCategory(recurrence, scheduledDate),
     amountInCents: recurrence.amountInCents,
     frequency: recurrence.frequency,
   };

@@ -35,6 +35,13 @@ const cases = [
       ).testMonthlyFixedCosts(),
   },
   {
+    name: "monthly card and bank fixed costs test",
+    run: async () =>
+      (
+        await import("../features/fixed-costs/monthly-fixed-costs.android-test")
+      ).testMonthlyCardAndBankFixedCosts(),
+  },
+  {
     name: "bank statement recurrence test",
     run: async () =>
       (
@@ -138,6 +145,20 @@ const cases = [
       (
         await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
       ).testCreditCardRecurrenceCatchUpReopen(),
+  },
+  {
+    name: "credit card recurrence category change test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceCategoryChangeReopen(),
+  },
+  {
+    name: "credit card recurrence end test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceEndReopen(),
   },
 ];
 
