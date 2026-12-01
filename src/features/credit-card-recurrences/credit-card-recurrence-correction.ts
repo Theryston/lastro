@@ -2,6 +2,7 @@ import {
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import {
   getCreditCardRecurrencePurchaseId,
   type CreditCardRecurrenceChargeLink,
@@ -13,10 +14,7 @@ import {
   getScheduledCreditCardRecurrenceCategory,
   type CreditCardRecurrenceChargeAction,
 } from "./credit-card-recurrence";
-import {
-  runCreditCardRecurrenceCommand,
-  type CreditCardRecurrenceStorage,
-} from "./credit-card-recurrence-collection";
+import type { CreditCardRecurrenceStorage } from "./credit-card-recurrence-collection";
 
 export function correctCreditCardRecurrenceCharge(
   {
@@ -27,7 +25,7 @@ export function correctCreditCardRecurrenceCharge(
   action: CreditCardRecurrenceChargeAction,
   today = getLocalDateKey(),
 ) {
-  return runCreditCardRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     const recurrence = recurrences.get(recurrenceId);
     if (!recurrence) throw new Error("This recurrence could not be found.");
     if (!isLocalDateKey(today)) throw new Error("Enter a valid date.");

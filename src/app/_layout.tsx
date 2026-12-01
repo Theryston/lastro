@@ -6,11 +6,11 @@ import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
-import { StatusBar, Text, View } from "react-native";
+import { AppState, StatusBar, Text, View } from "react-native";
 
 import { getCreditCardRecurrenceStorage } from "../features/credit-card-recurrences/credit-card-recurrence-collection";
 import { processDueCreditCardRecurrences } from "../features/credit-card-recurrences/credit-card-recurrence-posting";
-import { getLocalDateKey } from "../shared/finance/local-date";
+import { useCreditCardRecurrences } from "../features/credit-card-recurrences/use-credit-card-recurrences";
 import { getAppPersistence } from "../shared/persistence/local-database";
 import colors from "../shared/ui/colors.json";
 import { useLocalToday } from "../shared/ui/use-local-today";
@@ -35,6 +35,10 @@ export default function RootLayout() {
     "loading" | "ready" | "failed"
   >("loading");
   const today = useLocalToday();
+  const schedules = useCreditCardRecurrences();
+  // A new schedule may have a first charge pending on the current day.
+  const scheduleCount =
+    schedules.status === "ready" ? schedules.recurrences.length : undefined;
 
   useEffect(() => {
     void getAppPersistence().then(
@@ -47,15 +51,34 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (databaseStatus !== "ready") return;
-    void getCreditCardRecurrenceStorage()
-      .then((storage) =>
-        processDueCreditCardRecurrences(storage, getLocalDateKey(today)),
-      )
-      .catch((error: unknown) => {
-        console.error("Lastro could not post scheduled card charges.", error);
-      });
-  }, [databaseStatus, today]);
+    if (databaseStatus !== "ready" || scheduleCount === 0) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    async function postScheduledCharges(attempt = 0) {
+      if (cancelled || AppState.currentState === "background") return;
+      try {
+        const storage = await getCreditCardRecurrenceStorage();
+        if (!cancelled) await processDueCreditCardRecurrences(storage);
+      } catch (error: unknown) {
+        if (cancelled) return;
+        if (attempt < 3) {
+          timer = setTimeout(
+            () => void postScheduledCharges(attempt + 1),
+            1_000 * 2 ** attempt,
+          );
+        } else {
+          console.error("Lastro could not post scheduled card charges.", error);
+        }
+      }
+    }
+
+    void postScheduledCharges();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [databaseStatus, scheduleCount, today]);
 
   if (databaseStatus === "failed") {
     return (

@@ -1,13 +1,13 @@
 import { randomUUID } from "expo-crypto";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { BackHandler, Keyboard, Text, View } from "react-native";
+import { Alert, BackHandler, Keyboard, Text, View } from "react-native";
 
+import { getLocalDateKey } from "../../shared/finance/local-date";
 import {
-  getLocalDateKey,
-  isLocalDateOnOrAfter,
-} from "../../shared/finance/local-date";
-import type { TransactionDraft } from "../../shared/finance/transaction-draft";
+  RecurrenceDateError,
+  type RecurrenceDraft,
+} from "../../shared/finance/recurrence-terms";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import type { ExpensePaymentMethod } from "../../shared/ui/expense-payment-method";
@@ -28,7 +28,6 @@ import { getBankRecurrenceHref } from "../bank-recurrences/bank-recurrence-route
 import { getSelectedAccount } from "../bank-transactions/bank-transaction-entry";
 import type { CreditCardRecurrenceInput } from "../credit-card-recurrences/credit-card-recurrence";
 import {
-  CreditCardRecurrenceDateError,
   getCreditCardRecurrenceStorage,
   registerCreditCardRecurrence,
 } from "../credit-card-recurrences/credit-card-recurrence-collection";
@@ -40,10 +39,9 @@ import { useCreditCards } from "../credit-cards/use-credit-cards";
 import { FixedCostForm } from "./fixed-cost-form";
 import { FixedCostSummary, getFixedCostTermFields } from "./fixed-cost-panels";
 
-export type FixedCostDraft = TransactionDraft & {
+export type FixedCostDraft = RecurrenceDraft & {
   accountId: string;
   cardId: string;
-  frequency: string;
 };
 
 type ReviewedRecurrence = {
@@ -172,41 +170,48 @@ export function AddFixedCost({
     saving.current = true;
     setIsSaving(true);
     setSaveError(false);
+    let firstChargeDeferred = false;
 
     try {
       if ("cardId" in recurrence) {
-        await registerCreditCardRecurrence(
+        const result = await registerCreditCardRecurrence(
           await getCreditCardRecurrenceStorage(),
           id,
           recurrence,
           today,
         );
-        router.replace(
-          getCreditCardRecurrenceHref(id, recurrence.firstScheduledDate),
-        );
+        firstChargeDeferred = result.status === "first-charge-deferred";
       } else {
-        if (!isLocalDateOnOrAfter(recurrence.firstScheduledDate, today)) {
-          editFirstChargeDate("The first charge date must be today or later.");
-          return;
-        }
         await registerBankRecurrence(
           await getBankRecurrenceCollection(),
           id,
           recurrence,
           today,
         );
-        router.replace(getBankRecurrenceHref(id));
       }
     } catch (error: unknown) {
-      if (error instanceof CreditCardRecurrenceDateError) {
+      if (error instanceof RecurrenceDateError) {
         editFirstChargeDate(error.message);
       } else {
         console.error("Lastro could not save the fixed cost.", error);
         setSaveError(true);
       }
+      return;
     } finally {
       saving.current = false;
       setIsSaving(false);
+    }
+
+    router.replace(
+      "cardId" in recurrence
+        ? getCreditCardRecurrenceHref(id, recurrence.firstScheduledDate)
+        : getBankRecurrenceHref(id),
+    );
+    if (firstChargeDeferred) {
+      Alert.alert(
+        "Fixed cost saved",
+        "The first charge is pending. Lastro will retry automatically.",
+      );
     }
   }
 

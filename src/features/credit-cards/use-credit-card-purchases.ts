@@ -1,10 +1,19 @@
 import { useCollectionItems } from "../../shared/persistence/use-registered-items";
 import { getPostedCreditCardPurchases } from "./credit-card-purchase";
-import { getCreditCardPurchaseCollection } from "./credit-card-purchase-collection";
+import {
+  getCreditCardPurchaseCollection,
+  preloadCreditCardPurchases,
+} from "./credit-card-purchase-collection";
+
+async function getReadableCreditCardPurchaseCollection() {
+  const purchases = await getCreditCardPurchaseCollection();
+  await preloadCreditCardPurchases(purchases);
+  return purchases;
+}
 
 export function useCreditCardPurchaseRecords() {
   const state = useCollectionItems(
-    getCreditCardPurchaseCollection,
+    getReadableCreditCardPurchaseCollection,
     "Lastro could not load credit card purchases.",
   );
 

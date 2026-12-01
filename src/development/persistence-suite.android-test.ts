@@ -84,6 +84,13 @@ const cases = [
       ).testCreditCardRecurrenceSaveReopen(),
   },
   {
+    name: "credit card recurrence interrupted posting test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceSaveAfterInterruptedPosting(),
+  },
+  {
     name: "future credit card recurrence save test",
     run: async () =>
       (

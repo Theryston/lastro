@@ -36,12 +36,17 @@ const card = {
   registrationOrder: 1,
 };
 
+type TestPersistence = Parameters<
+  typeof createCreditCardRecurrenceCollection
+>[0];
+
 function createTestStorage(
-  persistence: Parameters<typeof createCreditCardRecurrenceCollection>[0],
+  persistence: TestPersistence,
+  purchasePersistence = persistence,
 ) {
   const cards = createCreditCardCollection(persistence);
   const recurrences = createCreditCardRecurrenceCollection(persistence);
-  const purchases = createCreditCardPurchaseCollection(persistence);
+  const purchases = createCreditCardPurchaseCollection(purchasePersistence);
   return {
     cards,
     recurrences,
@@ -61,6 +66,90 @@ function createTestStorage(
       ]);
     },
   };
+}
+
+export function testCreditCardRecurrenceSaveAfterInterruptedPosting() {
+  const today = "2028-02-25";
+  const recurrenceId = "swimming";
+  let interruptNextWrite = true;
+
+  function createStorage(persistence: TestPersistence) {
+    return createTestStorage(persistence, {
+      ...persistence,
+      resolvePersistenceForCollection(options) {
+        const resolved =
+          persistence.resolvePersistenceForCollection?.(options) ?? persistence;
+        return {
+          ...resolved,
+          adapter: new Proxy(resolved.adapter, {
+            get(adapter, property, receiver) {
+              if (property === "applyCommittedTx") {
+                return async (
+                  ...args: Parameters<typeof adapter.applyCommittedTx>
+                ) => {
+                  if (interruptNextWrite) {
+                    interruptNextWrite = false;
+                    throw new Error("The purchase write was interrupted.");
+                  }
+                  return adapter.applyCommittedTx(...args);
+                };
+              }
+
+              const value: unknown = Reflect.get(adapter, property, receiver);
+              return typeof value === "function" ? value.bind(adapter) : value;
+            },
+          }),
+        };
+      },
+    });
+  }
+
+  return testCollectionReopen(
+    "lastro-interrupted-card-recurrence-test",
+    createStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      const result = await registerCreditCardRecurrence(
+        storage,
+        recurrenceId,
+        {
+          cardId: card.id,
+          description: "Swimming",
+          amountInCents: 7_520,
+          category: "physical-activity",
+          frequency: "weekly",
+          firstScheduledDate: today,
+        },
+        today,
+      );
+      if (result.status !== "first-charge-deferred") {
+        throw new Error(
+          "The schedule was saved and its first charge should be deferred.",
+        );
+      }
+
+      await processDueCreditCardRecurrences(storage, today);
+      await processDueCreditCardRecurrences(storage, today);
+    },
+    ({ recurrences, purchases }) => {
+      const [recurrence] = recurrences.toArray;
+      const posted = getPostedCreditCardPurchases(purchases.toArray);
+      const [purchase] = posted;
+      const statement = getCreditCardStatement(card, today, posted);
+      if (
+        recurrences.toArray.length !== 1 ||
+        recurrence?.id !== recurrenceId ||
+        posted.length !== 1 ||
+        purchase?.recurrenceCharge?.recurrenceId !== recurrenceId ||
+        purchase.purchaseDate !== today ||
+        statement.totalInCents !== 7_520n
+      ) {
+        throw new Error(
+          "Catch-up must recover one charge on the original schedule.",
+        );
+      }
+    },
+  );
 }
 
 export function testCreditCardRecurrenceSaveReopen() {

@@ -1,20 +1,20 @@
 import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
-import { isExpenseCategory } from "../../shared/finance/expense-category";
 import {
   getLocalDateKey,
   isLocalDateKey,
-  isLocalDateOnOrAfter,
 } from "../../shared/finance/local-date";
-import { isRecurrenceFrequency } from "../../shared/finance/recurrence-calendar";
+import { validateRecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import { getAppPersistence } from "../../shared/persistence/local-database";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import {
   getCreditCardCollection,
   type CreditCardCollection,
 } from "../credit-cards/credit-card-collection";
 import {
   getCreditCardPurchaseCollection,
+  preloadCreditCardPurchases,
   saveCreditCardPurchase,
   type CreditCardPurchaseCollection,
 } from "../credit-cards/credit-card-purchase-collection";
@@ -71,63 +71,22 @@ export async function getCreditCardRecurrenceStorage() {
   return { recurrences, purchases, cards };
 }
 
-const pendingCommands = new WeakMap<
-  CreditCardRecurrenceCollection,
-  Promise<void>
->();
-
-export function runCreditCardRecurrenceCommand<Result>(
-  recurrences: CreditCardRecurrenceCollection,
-  operation: () => Promise<Result>,
-) {
-  const command = (pendingCommands.get(recurrences) ?? Promise.resolve()).then(
-    async () => {
-      await recurrences.preload();
-      return operation();
-    },
-  );
-  pendingCommands.set(
-    recurrences,
-    command.then(
-      () => {},
-      () => {},
-    ),
-  );
-  return command;
-}
-
-export class CreditCardRecurrenceDateError extends Error {
-  constructor() {
-    super("The first charge date must be today or later.");
-  }
-}
-
 export function registerCreditCardRecurrence(
   { recurrences, purchases, cards }: CreditCardRecurrenceStorage,
   id: string,
   input: CreditCardRecurrenceInput,
   today = getLocalDateKey(),
 ) {
-  return runCreditCardRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     if (!isLocalDateKey(today)) throw new Error("Enter a valid date.");
 
     let recurrence: CreditCardRecurrence | undefined = recurrences.get(id);
     if (!recurrence) {
       await cards.preload();
-      if (
-        !cards.has(input.cardId) ||
-        !input.description.trim() ||
-        !Number.isSafeInteger(input.amountInCents) ||
-        input.amountInCents <= 0 ||
-        !isExpenseCategory(input.category) ||
-        !isRecurrenceFrequency(input.frequency)
-      ) {
+      if (!cards.has(input.cardId)) {
         throw new Error("Enter valid fixed cost details.");
       }
-
-      if (!isLocalDateOnOrAfter(input.firstScheduledDate, today)) {
-        throw new CreditCardRecurrenceDateError();
-      }
+      validateRecurrenceTerms(input, today);
 
       recurrence = { ...input, id, description: input.description.trim() };
       await recurrences
@@ -136,16 +95,23 @@ export function registerCreditCardRecurrence(
     }
 
     const { firstScheduledDate } = recurrence;
-    if (firstScheduledDate > today) return;
-    await purchases.preload();
-    const charge = getCreditCardRecurrenceCharge(
-      recurrence,
-      firstScheduledDate,
-      purchases.toArray,
-    );
-    if (charge?.status === "expected") {
-      await postCreditCardRecurrenceCharge(purchases, charge);
+    if (firstScheduledDate <= today) {
+      try {
+        await preloadCreditCardPurchases(purchases);
+        const charge = getCreditCardRecurrenceCharge(
+          recurrence,
+          firstScheduledDate,
+          purchases.toArray,
+        );
+        if (charge?.status === "expected") {
+          await postCreditCardRecurrenceCharge(purchases, charge);
+        }
+      } catch {
+        return { status: "first-charge-deferred" } as const;
+      }
     }
+
+    return { status: "saved" } as const;
   });
 }
 

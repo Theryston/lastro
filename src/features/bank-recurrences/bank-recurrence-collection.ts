@@ -8,14 +8,11 @@ import {
 import {
   getLocalDateKey,
   isLocalDateKey,
-  isLocalDateOnOrAfter,
 } from "../../shared/finance/local-date";
+import { validateRecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import {
-  isBankRecurrenceFrequency,
-  type BankRecurrence,
-  type BankRecurrenceInput,
-} from "./bank-recurrence";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
+import type { BankRecurrence, BankRecurrenceInput } from "./bank-recurrence";
 
 export function createBankRecurrenceCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
@@ -33,28 +30,6 @@ export function createBankRecurrenceCollection(
 export type BankRecurrenceCollection = ReturnType<
   typeof createBankRecurrenceCollection
 >;
-
-const pendingCommands = new WeakMap<BankRecurrenceCollection, Promise<void>>();
-
-export function runBankRecurrenceCommand<Result>(
-  recurrences: BankRecurrenceCollection,
-  operation: () => Promise<Result>,
-) {
-  const command = (pendingCommands.get(recurrences) ?? Promise.resolve()).then(
-    async () => {
-      await recurrences.preload();
-      return operation();
-    },
-  );
-  pendingCommands.set(
-    recurrences,
-    command.then(
-      () => {},
-      () => {},
-    ),
-  );
-  return command;
-}
 
 let bankRecurrenceCollection: Promise<BankRecurrenceCollection> | undefined;
 
@@ -75,17 +50,8 @@ export async function registerBankRecurrence(
   recurrence: BankRecurrenceInput,
   today = getLocalDateKey(),
 ) {
-  if (
-    !recurrence.accountId ||
-    !recurrence.description.trim() ||
-    !Number.isSafeInteger(recurrence.amountInCents) ||
-    recurrence.amountInCents <= 0 ||
-    !isExpenseCategory(recurrence.category) ||
-    !isBankRecurrenceFrequency(recurrence.frequency) ||
-    !isLocalDateOnOrAfter(recurrence.firstScheduledDate, today)
-  ) {
-    throw new Error("Enter valid fixed cost details.");
-  }
+  if (!recurrence.accountId) throw new Error("Enter valid fixed cost details.");
+  validateRecurrenceTerms(recurrence, today);
 
   await recurrences.preload();
   await recurrences
@@ -98,7 +64,7 @@ export function changeBankRecurrenceCategory(
   id: string,
   category: ExpenseCategory,
 ) {
-  return runBankRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     const recurrence = recurrences.get(id);
     if (!recurrence) {
       throw new Error("This recurrence could not be found.");
@@ -124,7 +90,7 @@ export function endBankRecurrence(
   id: string,
   today = getLocalDateKey(),
 ) {
-  return runBankRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     const recurrence = recurrences.get(id);
     if (!recurrence) {
       throw new Error("This recurrence could not be found.");
