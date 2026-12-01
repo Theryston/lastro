@@ -57,19 +57,14 @@ export function testBankRecurrenceConfirmationReopen() {
       };
     },
     async ({ recurrences, transactions, skips }) => {
-      await registerBankRecurrence(
-        recurrences,
-        charge.recurrenceId,
-        {
-          accountId: checking.id,
-          description: "Swimming",
-          category: "physical-activity",
-          amountInCents: 7_520,
-          frequency: "weekly",
-          firstScheduledDate: charge.scheduledDate,
-        },
-        today,
-      );
+      await registerBankRecurrence(recurrences, charge.recurrenceId, {
+        accountId: checking.id,
+        description: "Swimming",
+        category: "physical-activity",
+        amountInCents: 7_520,
+        frequency: "weekly",
+        firstScheduledDate: charge.scheduledDate,
+      });
 
       try {
         await confirmBankRecurrenceCharge(

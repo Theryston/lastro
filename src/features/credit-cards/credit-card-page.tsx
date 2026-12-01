@@ -6,7 +6,6 @@ import { Page } from "../../shared/ui/page";
 
 export function CreditCardPage({
   children,
-  title,
   navigation,
   backDisabled = false,
   backLink = {
@@ -15,7 +14,6 @@ export function CreditCardPage({
     accessibilityLabel: "Back to credit cards",
   },
 }: PropsWithChildren<{
-  title: string;
   navigation?: ReactNode;
   backDisabled?: boolean;
   backLink?: { href: Href; label: string; accessibilityLabel: string };
@@ -24,7 +22,6 @@ export function CreditCardPage({
 
   return (
     <Page
-      title={title}
       includeBottomInset
       navigation={
         navigation ?? (

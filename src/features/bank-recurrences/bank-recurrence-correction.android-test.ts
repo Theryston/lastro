@@ -70,19 +70,14 @@ export function testBankRecurrenceCorrectionReopen() {
         amountInCents: 20_000,
         movementDate: "2026-11-01",
       });
-      await registerBankRecurrence(
-        recurrences,
-        link.recurrenceId,
-        {
-          accountId: checking.id,
-          description: "Water bill",
-          category: "housing",
-          amountInCents: 7_520,
-          frequency: "monthly",
-          firstScheduledDate: link.scheduledDate,
-        },
-        "2026-10-01",
-      );
+      await registerBankRecurrence(recurrences, link.recurrenceId, {
+        accountId: checking.id,
+        description: "Water bill",
+        category: "housing",
+        amountInCents: 7_520,
+        frequency: "monthly",
+        firstScheduledDate: link.scheduledDate,
+      });
       await confirmBankRecurrenceCharge(
         recurrences,
         transactions,

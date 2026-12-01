@@ -34,7 +34,7 @@ export function BankStatementCharges({
       </Text>
       <Card>
         {charges.length ? (
-          charges.map((charge) => {
+          charges.map((charge, index) => {
             const account = accounts.find(({ id }) => id === charge.accountId);
             const detail = [
               formatDateOnly(charge.scheduledDate),
@@ -49,6 +49,7 @@ export function BankStatementCharges({
                 title={charge.description}
                 detail={detail.join(" · ")}
                 amount={formatBrlAmount(-charge.amountInCents)}
+                showSeparator={index < charges.length - 1}
                 tone="negative"
                 icon={
                   <Text className="font-emphasis text-section text-negative">

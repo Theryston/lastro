@@ -141,12 +141,10 @@ export function testInterruptedCategoryReplacementReopen() {
         storage;
       const cardStorage = { recurrences: cardRecurrences, cards, purchases };
       await cards.insert(card, { optimistic: false }).when("settled");
-      await registerBankRecurrence(
-        bankRecurrences,
-        "bank",
-        { ...terms, accountId: "checking" },
-        registeredOn,
-      );
+      await registerBankRecurrence(bankRecurrences, "bank", {
+        ...terms,
+        accountId: "checking",
+      });
       await registerCreditCardRecurrence(
         cardStorage,
         "card",
@@ -271,7 +269,7 @@ export function testCategoryReplacementConfirmationReopen() {
     createTestCatalog,
     async (storage) => {
       const { categories, bankRecurrences } = storage;
-      await registerBankRecurrence(bankRecurrences, "first", terms, today);
+      await registerBankRecurrence(bankRecurrences, "first", terms);
 
       for (const { id } of getActiveCategories(categories.toArray)) {
         if (id !== categoryId) await deleteCategory(storage, id);
@@ -306,7 +304,7 @@ export function testCategoryReplacementConfirmationReopen() {
       replacementId = created.category.id;
 
       await endBankRecurrence(bankRecurrences, "first", today);
-      await registerBankRecurrence(bankRecurrences, "second", terms, today);
+      await registerBankRecurrence(bankRecurrences, "second", terms);
       const stale = await deleteCategory(storage, categoryId, {
         impact: preview.impact,
         replacementId,
@@ -374,12 +372,10 @@ export function testCategoryReplacementReopen() {
       } = storage;
       const cardStorage = { recurrences: cardRecurrences, cards, purchases };
       await cards.insert(card, { optimistic: false }).when("settled");
-      await registerBankRecurrence(
-        bankRecurrences,
-        "bank",
-        { ...terms, accountId: "checking" },
-        registeredOn,
-      );
+      await registerBankRecurrence(bankRecurrences, "bank", {
+        ...terms,
+        accountId: "checking",
+      });
       await registerCreditCardRecurrence(
         cardStorage,
         "card",
@@ -521,12 +517,10 @@ export function testActiveRecurrencesBlockCategoryDeletionReopen() {
         storage;
       const cardStorage = { recurrences: cardRecurrences, cards, purchases };
       await cards.insert(card, { optimistic: false }).when("settled");
-      await registerBankRecurrence(
-        bankRecurrences,
-        "bank-music",
-        { ...terms, accountId: "checking" },
-        today,
-      );
+      await registerBankRecurrence(bankRecurrences, "bank-music", {
+        ...terms,
+        accountId: "checking",
+      });
       const bankImpact = await deleteCategory(storage, categoryId);
       if (
         bankImpact.status !== "replacement-required" ||

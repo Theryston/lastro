@@ -6,18 +6,15 @@ import { Card } from "./card";
 import { Page } from "./page";
 
 export function TransactionPage({
-  title,
   onBack,
   backDisabled,
   children,
 }: PropsWithChildren<{
-  title: string;
   onBack: () => void;
   backDisabled?: boolean;
 }>) {
   return (
     <Page
-      title={title}
       includeBottomInset
       navigation={
         <BackLink

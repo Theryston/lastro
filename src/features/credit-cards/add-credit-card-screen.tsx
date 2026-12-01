@@ -144,7 +144,6 @@ export function CreditCardRegistrationForm({
 
   return (
     <CreditCardPage
-      title="Add credit card"
       backDisabled={isSaving}
       backLink={backLink}
       navigation={navigation}

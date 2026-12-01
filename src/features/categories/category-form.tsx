@@ -51,11 +51,7 @@ export function CategoryForm({
   }
 
   return (
-    <TransactionPage
-      title={category ? "Edit category" : "New category"}
-      onBack={onBack}
-      backDisabled={isSaving}
-    >
+    <TransactionPage onBack={onBack} backDisabled={isSaving}>
       <View className="gap-1.5">
         <TextField
           label="Category name"

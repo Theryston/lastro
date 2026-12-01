@@ -135,7 +135,7 @@ function EditBankTransactionForm({
   }
 
   return (
-    <BankTransactionPage title="Edit transaction" onBack={goBack}>
+    <BankTransactionPage onBack={goBack}>
       <BankTransactionForm
         direction={transaction.direction}
         accounts={accounts}
@@ -198,7 +198,7 @@ export default function EditBankTransactionScreen() {
   const status = state.status === "ready" ? accounts.status : state.status;
 
   return (
-    <BankTransactionPage title="Edit transaction" onBack={returnToDetail}>
+    <BankTransactionPage onBack={returnToDetail}>
       <Text
         accessibilityLiveRegion="polite"
         className="font-body text-body text-muted"

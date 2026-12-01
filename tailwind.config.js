@@ -16,7 +16,7 @@ module.exports = {
         tab: ["11px", { lineHeight: "13px", letterSpacing: "-0.13px" }],
         caption: ["12px", "15px"],
         body: ["14px", "18px"],
-        section: ["20px", "25px"],
+        section: ["16px", "22px"],
         brand: ["23px", { lineHeight: "28px", letterSpacing: "-1.03px" }],
         title: ["36px", { lineHeight: "44px", letterSpacing: "-1.62px" }],
       },

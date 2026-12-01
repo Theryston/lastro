@@ -59,19 +59,14 @@ export function testBankRecurrenceSkipReopen() {
       };
     },
     async ({ recurrences, transactions, skips }) => {
-      await registerBankRecurrence(
-        recurrences,
-        overdue.recurrenceId,
-        {
-          accountId: account.id,
-          description: "Swimming",
-          category: "physical-activity",
-          amountInCents: 7_520,
-          frequency: "weekly",
-          firstScheduledDate: overdue.scheduledDate,
-        },
-        overdue.scheduledDate,
-      );
+      await registerBankRecurrence(recurrences, overdue.recurrenceId, {
+        accountId: account.id,
+        description: "Swimming",
+        category: "physical-activity",
+        amountInCents: 7_520,
+        frequency: "weekly",
+        firstScheduledDate: overdue.scheduledDate,
+      });
 
       await skipBankRecurrenceCharge(
         recurrences,

@@ -12,7 +12,6 @@ import {
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
 import {
   getSignedAmountInCents,
-  getTransactionTypeLabel,
   type BankTransactionDirection,
   type BankTransactionInput,
 } from "./bank-transaction";
@@ -59,7 +58,7 @@ function BankTransactionConfirmation({
 
   if (!transaction) {
     return (
-      <BankTransactionPage title="Transaction recorded" onBack={onBack}>
+      <BankTransactionPage onBack={onBack}>
         <Text
           accessibilityLiveRegion="polite"
           className="font-body text-body text-muted"
@@ -78,14 +77,7 @@ function BankTransactionConfirmation({
 
   const account = accounts.find(({ id }) => id === transaction.accountId);
   return (
-    <BankTransactionPage
-      title={
-        transaction.direction === "credit"
-          ? "Transfer recorded"
-          : "Expense recorded"
-      }
-      onBack={onBack}
-    >
+    <BankTransactionPage onBack={onBack}>
       <BankTransactionSummary
         label={transaction.description}
         amountInCents={getSignedAmountInCents(transaction)}
@@ -217,11 +209,7 @@ export function AddBankTransaction({
     const hasAccounts =
       accounts.status === "ready" && accounts.accounts.length > 0;
     return (
-      <BankTransactionPage
-        key="form"
-        title={getTransactionTypeLabel(direction)}
-        onBack={goBack}
-      >
+      <BankTransactionPage key="form" onBack={goBack}>
         {!hasAccounts && paymentMethod}
         {hasAccounts ? (
           <BankTransactionForm

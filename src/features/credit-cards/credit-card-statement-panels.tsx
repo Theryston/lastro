@@ -3,55 +3,26 @@ import { Image, Text, View } from "react-native";
 
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
-import {
-  formatDateOnly,
-  formatDateOnlyMonth,
-} from "../../shared/ui/local-date";
-import { StatementMonthButton } from "../../shared/ui/statement-month-button";
+import { formatDateOnly } from "../../shared/ui/local-date";
 import { TransactionFields } from "../../shared/ui/transaction-panels";
 import { formatCreditCardAmount } from "./credit-card";
 import type { CreditCardStatement } from "./credit-card-statement";
-
-export function CreditCardStatementMonthSelector({
-  statement,
-  onSelect,
-}: {
-  statement: CreditCardStatement;
-  onSelect: (month: string) => void;
-}) {
-  const { previousMonth, nextMonth } = statement;
-
-  return (
-    <View className="min-h-12 flex-row items-center justify-between rounded-card border border-line bg-surface px-1">
-      <StatementMonthButton
-        direction="previous"
-        label="Previous statement"
-        onPress={previousMonth ? () => onSelect(previousMonth) : undefined}
-      />
-      <Text
-        accessibilityLiveRegion="polite"
-        className="shrink text-center font-emphasis text-body text-ink"
-      >
-        {formatDateOnlyMonth(statement.closingDate)}
-      </Text>
-      <StatementMonthButton
-        direction="next"
-        label="Next statement"
-        onPress={nextMonth ? () => onSelect(nextMonth) : undefined}
-      />
-    </View>
-  );
-}
 
 export function CreditCardStatementSummary({
   title,
   statement,
   footer,
+  showRemainingBalance = false,
 }: {
   title: string;
   statement: CreditCardStatement;
   footer?: ReactNode;
+  showRemainingBalance?: boolean;
 }) {
+  const amount = showRemainingBalance
+    ? { label: "Remaining balance", cents: statement.remainingBalanceInCents }
+    : { label: "Purchase total", cents: statement.totalInCents };
+
   return (
     <Card tone="summary" footer={footer}>
       <View className="flex-row items-center justify-between gap-2">
@@ -69,10 +40,10 @@ export function CreditCardStatementSummary({
         <CreditCardStatementBadges statement={statement} />
       </View>
       <Text className="mt-2 font-body text-body text-light">
-        Purchase total
+        {amount.label}
       </Text>
       <Text className="mt-2 font-emphasis text-title text-surface">
-        {formatCreditCardAmount(statement.totalInCents)}
+        {formatCreditCardAmount(amount.cents)}
       </Text>
     </Card>
   );
@@ -122,8 +93,8 @@ export function CreditCardStatementBalance({
           value: formatCreditCardAmount(statement.paidInCents),
         },
         {
-          label: "Remaining balance",
-          value: formatCreditCardAmount(statement.remainingBalanceInCents),
+          label: "Purchase total",
+          value: formatCreditCardAmount(statement.totalInCents),
         },
       ]}
     />

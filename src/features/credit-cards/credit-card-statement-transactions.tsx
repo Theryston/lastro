@@ -99,12 +99,13 @@ export function CreditCardStatementTransactions({
             Payment history
           </Text>
           <Card>
-            {paymentHistory.map((payment) => (
+            {paymentHistory.map((payment, index) => (
               <TransactionRow
                 key={payment.id}
                 title={payment.description}
                 detail={formatDateOnly(payment.movementDate)}
                 amount={formatCreditCardAmount(payment.amountInCents)}
+                showSeparator={index < paymentHistory.length - 1}
                 icon={purchaseIcon}
                 onPress={() =>
                   router.push({
@@ -123,7 +124,7 @@ export function CreditCardStatementTransactions({
         emptyMessage="No purchases in this statement yet."
       >
         {purchases.length > 0
-          ? purchases.map((purchase) => {
+          ? purchases.map((purchase, index) => {
               const { recurrenceCharge } = purchase;
               const href = recurrenceCharge
                 ? getCreditCardRecurrenceChargeHref(recurrenceCharge)
@@ -147,6 +148,7 @@ export function CreditCardStatementTransactions({
                     .filter(Boolean)
                     .join(" · ")}
                   amount={formatCreditCardAmount(purchase.amountInCents)}
+                  showSeparator={index < purchases.length - 1}
                   icon={
                     category ? (
                       <CategoryIcon icon={category.icon} />
@@ -169,7 +171,7 @@ export function CreditCardStatementTransactions({
           emptyMessage="No charges expected through closing."
         >
           {statement.forecast.charges.length > 0
-            ? statement.forecast.charges.map((charge) => (
+            ? statement.forecast.charges.map((charge, index, charges) => (
                 <TransactionRow
                   key={`${charge.recurrenceId}/${charge.scheduledDate}`}
                   title={charge.description}
@@ -178,6 +180,7 @@ export function CreditCardStatementTransactions({
                     charge.frequency,
                   )}
                   amount={formatCreditCardAmount(charge.amountInCents)}
+                  showSeparator={index < charges.length - 1}
                   icon={recurrenceIcon}
                   onPress={() =>
                     router.push(getCreditCardRecurrenceChargeHref(charge))

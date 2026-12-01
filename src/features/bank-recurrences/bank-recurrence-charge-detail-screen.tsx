@@ -38,7 +38,7 @@ export default function BankRecurrenceChargeDetailScreen() {
 
   if (state.status !== "ready") {
     return (
-      <TransactionPage title="Charge details" onBack={goBack}>
+      <TransactionPage onBack={goBack}>
         <BankRecurrenceMessage>{state.message}</BankRecurrenceMessage>
       </TransactionPage>
     );
@@ -53,7 +53,7 @@ export default function BankRecurrenceChargeDetailScreen() {
   );
   if (!charge) {
     return (
-      <TransactionPage title="Charge details" onBack={goBack}>
+      <TransactionPage onBack={goBack}>
         <BankRecurrenceMessage>
           This charge could not be found.
         </BankRecurrenceMessage>
@@ -62,7 +62,7 @@ export default function BankRecurrenceChargeDetailScreen() {
   }
 
   return (
-    <TransactionPage title="Charge details" onBack={goBack}>
+    <TransactionPage onBack={goBack}>
       <BankRecurrenceSummary amountInCents={charge.amountInCents} />
       <TransactionFields
         rows={[

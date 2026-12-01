@@ -6,6 +6,7 @@ type TransactionRowProps = {
   detail: string;
   amount: string;
   icon: ReactNode;
+  showSeparator: boolean;
   tone?: "neutral" | "positive" | "negative";
   onPress?: () => void;
 };
@@ -15,6 +16,7 @@ export function TransactionRow({
   detail,
   amount,
   icon,
+  showSeparator,
   tone = "neutral",
   onPress,
 }: TransactionRowProps) {
@@ -32,7 +34,9 @@ export function TransactionRow({
       >
         {icon}
       </View>
-      <View className="flex-1 flex-row items-center gap-2 border-b border-line py-2.5">
+      <View
+        className={`flex-1 flex-row items-center gap-2 py-2.5 ${showSeparator ? "border-b border-line" : ""}`}
+      >
         <View className="flex-1 gap-0.5">
           <Text className="font-emphasis text-body text-ink">{title}</Text>
           <Text className="font-body text-caption text-muted">{detail}</Text>

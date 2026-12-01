@@ -166,11 +166,7 @@ export default function CreditCardStatementPaymentDetailScreen() {
   }
 
   return (
-    <TransactionPage
-      title="Payment details"
-      onBack={goBack}
-      backDisabled={deleting}
-    >
+    <TransactionPage onBack={goBack} backDisabled={deleting}>
       {deleting ? (
         <Text
           accessibilityLiveRegion="polite"

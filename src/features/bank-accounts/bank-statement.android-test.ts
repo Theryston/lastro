@@ -213,12 +213,7 @@ export async function testBankStatementRecurrencesReopen() {
       await accounts.insert(fixture.accounts).when("settled");
       await transactions.insert(fixture.transactions).when("settled");
       for (const recurrence of fixture.recurrences) {
-        await registerBankRecurrence(
-          recurrences,
-          recurrence.id,
-          recurrence,
-          recurrence.firstScheduledDate,
-        );
+        await registerBankRecurrence(recurrences, recurrence.id, recurrence);
       }
     },
     ({ accounts, recurrences, transactions }) => {

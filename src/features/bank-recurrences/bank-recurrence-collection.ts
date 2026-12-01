@@ -62,10 +62,9 @@ export async function registerBankRecurrence(
   recurrences: BankRecurrenceCollection,
   id: string,
   recurrence: BankRecurrenceInput,
-  today = getLocalDateKey(),
 ) {
   if (!recurrence.accountId) throw new Error("Enter valid fixed cost details.");
-  validateRecurrenceTerms(recurrence, today);
+  validateRecurrenceTerms(recurrence);
 
   return runCategoryRecurrenceCommand(recurrences, async (categories) => {
     requireActiveCategory(categories, recurrence.category);

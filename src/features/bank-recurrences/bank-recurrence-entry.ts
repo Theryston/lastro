@@ -1,4 +1,3 @@
-import { getLocalDateKey } from "../../shared/finance/local-date";
 import {
   reviewRecurrenceDraft,
   type RecurrenceDraft,
@@ -18,11 +17,10 @@ export type BankRecurrenceFieldErrors = Partial<
 export function reviewBankRecurrence(
   draft: BankRecurrenceDraft,
   accounts: readonly BankAccount[],
-  today = getLocalDateKey(),
 ):
   | { errors: BankRecurrenceFieldErrors; recurrence?: never }
   | { errors?: never; recurrence: BankRecurrenceInput } {
-  const reviewed = reviewRecurrenceDraft(draft, today);
+  const reviewed = reviewRecurrenceDraft(draft);
   const account = getSelectedAccount(accounts, draft.accountId);
   if (!account) {
     return {

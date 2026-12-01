@@ -47,10 +47,7 @@ export default function CreditCardPurchaseDetailScreen() {
   }
 
   return (
-    <TransactionPage
-      title={purchase?.description ?? "Purchase details"}
-      onBack={goBack}
-    >
+    <TransactionPage onBack={goBack}>
       {purchase && card && savedCards ? (
         <>
           <TransactionSummary
@@ -163,11 +160,7 @@ function EditPurchaseCategory({
   }
 
   return (
-    <TransactionPage
-      title="Edit category"
-      onBack={goBack}
-      backDisabled={isSaving}
-    >
+    <TransactionPage onBack={goBack} backDisabled={isSaving}>
       <Card>
         <View pointerEvents={isSaving ? "none" : "auto"}>
           <CategoryField

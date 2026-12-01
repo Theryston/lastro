@@ -157,7 +157,7 @@ export default function AddTransactionScreen() {
   }
 
   return (
-    <TransactionPage title="Add transaction" onBack={closeEntry}>
+    <TransactionPage onBack={closeEntry}>
       {transactionChoices.map(
         ({ kind, section, title, icon, description }, index) => (
           <View key={kind} className="gap-2">

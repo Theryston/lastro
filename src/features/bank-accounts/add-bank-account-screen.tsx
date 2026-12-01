@@ -111,7 +111,6 @@ export function BankAccountRegistrationForm({
 
   return (
     <BankAccountPage
-      title="Add account"
       backDisabled={isSaving}
       backLink={backLink}
       navigation={navigation}

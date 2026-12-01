@@ -140,10 +140,14 @@ export function AddFixedCost({
     setErrors((previous) => ({ ...previous, [field]: undefined }));
   }
 
-  function review() {
-    const result = isCard
+  function reviewDraft() {
+    return isCard
       ? reviewCreditCardRecurrence(draft, savedCards)
       : reviewBankRecurrence(draft, savedAccounts);
+  }
+
+  function review() {
+    const result = reviewDraft();
     const option = source.options.find(({ value }) => value === source.value);
     if (!result.recurrence || !option) {
       setErrors(result.errors ?? {});
@@ -186,7 +190,6 @@ export function AddFixedCost({
           await getBankRecurrenceCollection(),
           id,
           recurrence,
-          today,
         );
       }
     } catch (error: unknown) {
@@ -217,12 +220,7 @@ export function AddFixedCost({
 
   if (reviewed) {
     return (
-      <TransactionPage
-        key="review"
-        title="Review fixed cost"
-        onBack={goBack}
-        backDisabled={isSaving}
-      >
+      <TransactionPage key="review" onBack={goBack} backDisabled={isSaving}>
         <FixedCostSummary amountInCents={reviewed.recurrence.amountInCents} />
         <TransactionFields
           rows={getFixedCostTermFields(reviewed.recurrence, reviewed.source)}
@@ -240,12 +238,16 @@ export function AddFixedCost({
   }
 
   return (
-    <TransactionPage key="form" title="Fixed cost" onBack={goBack}>
+    <TransactionPage key="form" onBack={goBack}>
       {source.options.length ? (
         <FixedCostForm
           key={method}
           draft={draft}
-          errors={errors}
+          errors={
+            errors.date
+              ? { ...errors, date: reviewDraft().errors?.date }
+              : errors
+          }
           paymentMethod={paymentMethod}
           source={source}
           onChange={changeField}

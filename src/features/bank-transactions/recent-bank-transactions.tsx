@@ -26,12 +26,13 @@ export function RecentBankTransactions() {
   return (
     <Card>
       {transactions.length > 0 ? (
-        transactions.map((transaction) => (
+        transactions.map((transaction, index) => (
           <BankTransactionRow
             key={transaction.id}
             transaction={transaction}
             details={[formatDateOnly(transaction.movementDate)]}
             category={resolveCategory(transaction.category)}
+            showSeparator={index < transactions.length - 1}
             onPress={() =>
               router.push({
                 pathname: "/bank-transactions/[transactionId]",

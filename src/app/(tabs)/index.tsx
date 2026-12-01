@@ -7,7 +7,7 @@ import { Page } from "../../shared/ui/page";
 
 export default function OverviewScreen() {
   return (
-    <Page title="Overview">
+    <Page>
       <BankAccountOverview />
       <View className="gap-2">
         <View className="flex-row items-center justify-between gap-2">

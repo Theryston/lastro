@@ -70,7 +70,9 @@ let appPersistence:
   Promise<ReturnType<typeof createExpoSQLitePersistence>> | undefined;
 
 export function getAppPersistence() {
-  appPersistence ??= openLocalDatabase("lastro.db")
+  appPersistence ??= openLocalDatabase(
+    __DEV__ ? "lastro.db" : "lastro-production.db",
+  )
     .then(({ persistence }) => persistence)
     .catch((error: unknown) => {
       appPersistence = undefined;

@@ -83,12 +83,10 @@ export function testBankRecurrenceArchiveReopen() {
     "lastro-bank-recurrence-archive-test",
     createRecurrenceCollections,
     async ({ recurrences, transactions, skips }) => {
-      await registerBankRecurrence(
-        recurrences,
-        recurrenceId,
-        { ...terms, firstScheduledDate: today },
-        today,
-      );
+      await registerBankRecurrence(recurrences, recurrenceId, {
+        ...terms,
+        firstScheduledDate: today,
+      });
       await skipBankRecurrenceCharge(
         recurrences,
         transactions,
@@ -146,12 +144,7 @@ export function testBankRecurrenceCategoryReopen() {
     "lastro-bank-recurrence-category-test",
     createRecurrenceCollections,
     async ({ recurrences, transactions, skips }) => {
-      await registerBankRecurrence(
-        recurrences,
-        recurrenceId,
-        terms,
-        terms.firstScheduledDate,
-      );
+      await registerBankRecurrence(recurrences, recurrenceId, terms);
       await skipBankRecurrenceCharge(
         recurrences,
         transactions,
@@ -244,7 +237,6 @@ export function testOptionalBankRecurrenceCategoryReopen() {
           frequency: "weekly",
         },
         [account],
-        "2026-10-25",
       );
       if (!reviewed.recurrence || reviewed.recurrence.category !== undefined) {
         throw new Error("A recurrence can be reviewed without a category.");
@@ -253,7 +245,6 @@ export function testOptionalBankRecurrenceCategoryReopen() {
         recurrences,
         recurrenceId,
         reviewed.recurrence,
-        "2026-10-25",
       );
       const debit = await confirmBankRecurrenceCharge(
         recurrences,
@@ -353,12 +344,7 @@ export function testBankRecurrenceEndingReopen() {
     "lastro-bank-recurrence-ending-test",
     createRecurrenceCollections,
     async ({ recurrences, transactions, skips }) => {
-      await registerBankRecurrence(
-        recurrences,
-        recurrenceId,
-        terms,
-        terms.firstScheduledDate,
-      );
+      await registerBankRecurrence(recurrences, recurrenceId, terms);
       for (const charge of [skipped, futureSkipped]) {
         await skipBankRecurrenceCharge(
           recurrences,
@@ -498,18 +484,13 @@ export function testBankRecurrenceEndingReopen() {
         transactions,
         earlyDebit.id,
       );
-      await registerBankRecurrence(
-        recurrences,
-        "replacement",
-        {
-          ...terms,
-          accountId: "replacement-account",
-          amountInCents: 8_000,
-          frequency: "monthly",
-          firstScheduledDate: today,
-        },
-        today,
-      );
+      await registerBankRecurrence(recurrences, "replacement", {
+        ...terms,
+        accountId: "replacement-account",
+        amountInCents: 8_000,
+        frequency: "monthly",
+        firstScheduledDate: today,
+      });
     },
     ({ recurrences, transactions, skips }) => {
       const recurrence = recurrences.get(recurrenceId);

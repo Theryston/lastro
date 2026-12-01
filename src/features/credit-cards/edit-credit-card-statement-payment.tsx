@@ -150,11 +150,7 @@ export function EditCreditCardStatementPayment({
   }
 
   return (
-    <TransactionPage
-      title="Edit payment"
-      onBack={goBack}
-      backDisabled={isSaving}
-    >
+    <TransactionPage onBack={goBack} backDisabled={isSaving}>
       <TransactionFields
         rows={[{ label: "Target statement", value: statementLabel }]}
       />

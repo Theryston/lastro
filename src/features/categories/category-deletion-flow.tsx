@@ -205,26 +205,33 @@ export function CategoryDeletionPages({
 
   if (choosingReplacement) {
     return (
-      <TransactionPage title="Select replacement" onBack={onBack}>
-        {replacementChoices.map((option) => (
-          <CategoryRow
-            key={option.id}
-            category={option}
-            selected={option.id === replacementId}
-            onPress={() => selectReplacement(option.id)}
-          />
-        ))}
+      <TransactionPage onBack={onBack}>
+        {replacementChoices.length > 0 ? (
+          replacementChoices.map((option) => (
+            <CategoryRow
+              key={option.id}
+              category={option}
+              selected={option.id === replacementId}
+              onPress={() => selectReplacement(option.id)}
+            />
+          ))
+        ) : (
+          <Card>
+            <Text
+              accessibilityLiveRegion="polite"
+              className="font-body text-body text-muted"
+            >
+              No replacement categories available.
+            </Text>
+          </Card>
+        )}
       </TransactionPage>
     );
   }
 
   const backDisabled = isWorking || retryRequired;
   return (
-    <TransactionPage
-      title="Delete category"
-      onBack={onBack}
-      backDisabled={backDisabled}
-    >
+    <TransactionPage onBack={onBack} backDisabled={backDisabled}>
       <Card>
         <View className="gap-3">
           <View className="flex-row items-center gap-3">

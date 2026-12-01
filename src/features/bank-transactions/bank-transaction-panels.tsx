@@ -97,11 +97,7 @@ export function BankTransactionReview({
   onConfirm: () => void;
 }) {
   return (
-    <TransactionPage
-      title="Review transaction"
-      onBack={onBack}
-      backDisabled={isSaving}
-    >
+    <TransactionPage onBack={onBack} backDisabled={isSaving}>
       <BankTransactionSummary
         label={getTransactionTypeLabel(transaction.direction)}
         amountInCents={getSignedAmountInCents(transaction)}

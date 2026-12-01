@@ -41,7 +41,7 @@ export default function CreditCardRecurrenceDetailScreen() {
 
   if (state.status !== "ready") {
     return (
-      <TransactionPage title="Recurrence details" onBack={goBack}>
+      <TransactionPage onBack={goBack}>
         <Text
           accessibilityLiveRegion="polite"
           className="font-body text-body text-muted"
@@ -58,7 +58,7 @@ export default function CreditCardRecurrenceDetailScreen() {
   const { endedOn } = recurrence;
 
   return (
-    <TransactionPage title="Recurrence details" onBack={goBack}>
+    <TransactionPage onBack={goBack}>
       <FixedCostSummary amountInCents={recurrence.amountInCents} />
       <TransactionFields
         rows={[
@@ -111,7 +111,7 @@ export default function CreditCardRecurrenceDetailScreen() {
             Charge history
           </Text>
           <Card>
-            {history.map((charge) => {
+            {history.map((charge, index) => {
               const category = resolveCategory(charge.category);
               const status = creditCardRecurrenceStatusLabels[charge.status];
               return (
@@ -120,6 +120,7 @@ export default function CreditCardRecurrenceDetailScreen() {
                   title={formatDateOnly(charge.scheduledDate)}
                   detail={category ? `${status} · ${category.name}` : status}
                   amount={formatBrlAmount(charge.amountInCents)}
+                  showSeparator={index < history.length - 1}
                   icon={
                     category ? (
                       <CategoryIcon icon={category.icon} />

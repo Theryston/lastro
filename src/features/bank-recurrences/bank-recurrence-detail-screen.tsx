@@ -37,7 +37,7 @@ export default function BankRecurrenceDetailScreen() {
 
   if (state.status !== "ready") {
     return (
-      <TransactionPage title="Recurrence details" onBack={goBack}>
+      <TransactionPage onBack={goBack}>
         <BankRecurrenceMessage>{state.message}</BankRecurrenceMessage>
       </TransactionPage>
     );
@@ -69,7 +69,7 @@ export default function BankRecurrenceDetailScreen() {
   }
 
   return (
-    <TransactionPage title="Recurrence details" onBack={goBack}>
+    <TransactionPage onBack={goBack}>
       <BankRecurrenceSummary amountInCents={recurrence.amountInCents} />
       <TransactionFields
         rows={[
@@ -128,12 +128,13 @@ function BankRecurrenceChargeList({
         <BankRecurrenceMessage>{emptyMessage}</BankRecurrenceMessage>
       ) : (
         <Card>
-          {charges.map((charge) => (
+          {charges.map((charge, index) => (
             <TransactionRow
               key={charge.scheduledDate}
               title={formatDateOnly(charge.scheduledDate)}
               detail={bankRecurrenceStatusLabels[charge.status]}
               amount={formatBrlAmount(charge.amountInCents)}
+              showSeparator={index < charges.length - 1}
               icon={
                 <Text className="font-emphasis text-body text-positive">↻</Text>
               }

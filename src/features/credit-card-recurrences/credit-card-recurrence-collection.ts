@@ -5,7 +5,10 @@ import {
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
-import { validateRecurrenceTerms } from "../../shared/finance/recurrence-terms";
+import {
+  RecurrenceDateError,
+  validateRecurrenceTerms,
+} from "../../shared/finance/recurrence-terms";
 import { getAppPersistence } from "../../shared/persistence/local-database";
 import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import {
@@ -30,6 +33,7 @@ import {
   type CreditCardRecurrenceCharge,
   type CreditCardRecurrenceInput,
 } from "./credit-card-recurrence";
+import { getCreditCardFirstChargeDateError } from "./credit-card-recurrence-entry";
 
 type CreditCardRecurrenceUtils = {
   getCategories: () => CategoryCollection;
@@ -100,10 +104,17 @@ export function registerCreditCardRecurrence(
     let recurrence: CreditCardRecurrence | undefined = recurrences.get(id);
     if (!recurrence) {
       await cards.preload();
-      if (!cards.has(input.cardId)) {
+      const card = cards.get(input.cardId);
+      if (!card) {
         throw new Error("Enter valid fixed cost details.");
       }
-      validateRecurrenceTerms(input, today);
+      validateRecurrenceTerms(input);
+      const dateError = getCreditCardFirstChargeDateError(
+        card,
+        input.firstScheduledDate,
+        today,
+      );
+      if (dateError) throw new RecurrenceDateError(dateError);
       requireActiveCategory(categories, input.category);
 
       recurrence = { ...input, id, description: input.description.trim() };

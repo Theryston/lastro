@@ -115,7 +115,7 @@ export default function CreditCardList() {
       : "Loading…";
 
   return (
-    <Page title="My cards">
+    <Page>
       {cards.length > 0 ? (
         <View className="gap-2">
           {cards.map((card) => {

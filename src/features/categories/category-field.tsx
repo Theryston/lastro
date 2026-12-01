@@ -154,13 +154,7 @@ export function CategoryField({
           </>
         )}
         {(pageName === "selector" || pageName === "management") && (
-          <TransactionPage
-            key={pageName}
-            title={
-              pageName === "selector" ? "Select category" : "Manage categories"
-            }
-            onBack={goBack}
-          >
+          <TransactionPage key={pageName} onBack={goBack}>
             {pageName === "selector" ? (
               <Button
                 label="Manage categories"
@@ -178,14 +172,18 @@ export function CategoryField({
               {pageName === "selector" && (
                 <CategoryRow selected={!selected} onPress={() => select()} />
               )}
-              {state.status !== "ready" && (
+              {categories.length === 0 && (
                 <Text
                   accessibilityLiveRegion="polite"
                   className="font-body text-body text-muted"
                 >
-                  {state.status === "loading"
-                    ? "Loading categories…"
-                    : "Could not load categories."}
+                  {
+                    {
+                      loading: "Loading categories…",
+                      failed: "Could not load categories.",
+                      ready: "No categories yet.",
+                    }[state.status]
+                  }
                 </Text>
               )}
               {categories.map((category) => (

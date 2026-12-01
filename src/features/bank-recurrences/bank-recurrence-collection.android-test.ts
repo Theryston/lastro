@@ -19,22 +19,24 @@ export function testBankRecurrenceDatabaseReopen() {
     name: "Checking",
     registrationOrder: 1,
   } as const;
-  const today = "2026-10-31";
+  const today = "2026-12-01";
+  const firstDate = "2026-09-30";
   const reviewed = reviewBankRecurrence(
     {
       accountId: account.id,
       amount: "75,20",
       description: " Swimming ",
       category: "physical-activity",
-      frequency: "weekly",
-      date: formatLocalDateInput(today),
+      frequency: "monthly",
+      date: formatLocalDateInput(firstDate),
     },
     [account],
-    today,
   );
 
   if (!reviewed.recurrence) {
-    throw new Error("A complete fixed cost starting today must be reviewable.");
+    throw new Error(
+      "A bank recurrence starting months ago must be reviewable.",
+    );
   }
   const { recurrence: expected } = reviewed;
 
@@ -57,7 +59,7 @@ export function testBankRecurrenceDatabaseReopen() {
       };
     },
     async ({ recurrences }) => {
-      await registerBankRecurrence(recurrences, "swimming", expected, today);
+      await registerBankRecurrence(recurrences, "swimming", expected);
     },
     ({ recurrences, transactions }) => {
       const recovered = recurrences.get("swimming");
@@ -66,24 +68,24 @@ export function testBankRecurrenceDatabaseReopen() {
         recovered.description !== "Swimming" ||
         recovered.amountInCents !== 7_520 ||
         recovered.category !== "physical-activity" ||
-        recovered.frequency !== "weekly" ||
-        recovered.firstScheduledDate !== today
+        recovered.frequency !== "monthly" ||
+        recovered.firstScheduledDate !== firstDate
       ) {
         throw new Error(
           "The fixed cost's reviewed terms must survive reopening.",
         );
       }
 
-      const [first, second] = getBankRecurrenceCharges(recurrences.toArray, {
-        from: today,
-        through: "2026-11-07",
-        today: "2026-11-01",
+      const charges = getBankRecurrenceCharges(recurrences.toArray, {
+        from: firstDate,
+        through: "2026-12-30",
+        today,
       });
       if (
-        first?.scheduledDate !== today ||
-        first.status !== "pending" ||
-        second?.scheduledDate !== "2026-11-07" ||
-        second.status !== "scheduled"
+        charges
+          .map(({ scheduledDate, status }) => `${scheduledDate}:${status}`)
+          .join(",") !==
+        "2026-09-30:pending,2026-10-30:pending,2026-11-30:pending,2026-12-30:scheduled"
       ) {
         throw new Error(
           "The saved schedule must recover with current statuses.",
@@ -92,8 +94,8 @@ export function testBankRecurrenceDatabaseReopen() {
 
       const ledger = summarizeBankMovements(
         transactions.toArray,
-        today,
-        "2026-11-07",
+        firstDate,
+        "2026-12-30",
       );
       if (
         ledger.movements.length !== 0 ||

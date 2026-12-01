@@ -4,12 +4,12 @@ import { Image, Pressable, Text } from "react-native";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
+import { MonthSelector } from "../../shared/ui/month-selector";
 import { Page } from "../../shared/ui/page";
 import {
   CreditCardStatementBalance,
   CreditCardStatementDates,
   CreditCardStatementForecast,
-  CreditCardStatementMonthSelector,
   CreditCardStatementSummary,
 } from "./credit-card-statement-panels";
 import {
@@ -26,16 +26,20 @@ export default function CreditCardStatementScreen() {
   const state = useCreditCardStatement(cardId, month);
 
   return (
-    <Page title="My statement" date={state.today}>
+    <Page date={state.today}>
       {state.status === "ready" ? (
         <>
-          <CreditCardStatementMonthSelector
-            statement={state.statement}
+          <MonthSelector
+            date={state.statement.closingDate}
+            previousMonth={state.statement.previousMonth}
+            nextMonth={state.statement.nextMonth}
             onSelect={(month) => router.setParams({ month })}
+            unit="statement"
           />
           <CreditCardStatementSummary
             title={state.cardName}
             statement={state.statement}
+            showRemainingBalance
             footer={
               <Pressable
                 accessibilityRole="link"

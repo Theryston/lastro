@@ -174,7 +174,7 @@ export function AddCreditCardPurchase({
     const selectedCard = getSelectedCreditCard(savedCards, draft.cardId);
 
     return (
-      <TransactionPage title="One-off expense" onBack={goBack}>
+      <TransactionPage onBack={goBack}>
         <View className="gap-4">
           <TransactionIdentityFields
             draft={draft}
@@ -268,11 +268,7 @@ export function AddCreditCardPurchase({
     rows.unshift({ label: "Description", value: purchase.description });
 
   return (
-    <TransactionPage
-      title={confirmed ? "Purchase recorded" : "Review purchase"}
-      onBack={goBack}
-      backDisabled={isSaving}
-    >
+    <TransactionPage onBack={goBack} backDisabled={isSaving}>
       <TransactionSummary
         label={confirmed ? purchase.description : "Credit card purchase"}
         amountLabel={formatCreditCardAmount(purchase.amountInCents)}

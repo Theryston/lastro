@@ -1,5 +1,12 @@
 const cases = [
   {
+    name: "credit card first charge date statement boundary test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence-entry.android-test")
+      ).testCreditCardRecurrenceFirstChargeDate(),
+  },
+  {
     name: "bank account onboarding persistence test",
     run: async () =>
       (

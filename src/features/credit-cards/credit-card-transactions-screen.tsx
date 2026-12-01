@@ -3,10 +3,10 @@ import { Text } from "react-native";
 
 import { BackLink } from "../../shared/ui/back-link";
 import { Card } from "../../shared/ui/card";
+import { MonthSelector } from "../../shared/ui/month-selector";
 import { Page } from "../../shared/ui/page";
 import {
   CreditCardStatementDates,
-  CreditCardStatementMonthSelector,
   CreditCardStatementSummary,
 } from "./credit-card-statement-panels";
 import { CreditCardStatementTransactions } from "./credit-card-statement-transactions";
@@ -34,7 +34,6 @@ export default function CreditCardTransactionsScreen() {
 
   return (
     <Page
-      title={state.status === "ready" ? state.cardName : "Card transactions"}
       date={state.today}
       navigation={
         <BackLink label="Back" accessibilityLabel="Go back" onPress={goBack} />
@@ -42,9 +41,12 @@ export default function CreditCardTransactionsScreen() {
     >
       {state.status === "ready" ? (
         <>
-          <CreditCardStatementMonthSelector
-            statement={state.statement}
+          <MonthSelector
+            date={state.statement.closingDate}
+            previousMonth={state.statement.previousMonth}
+            nextMonth={state.statement.nextMonth}
             onSelect={(month) => router.setParams({ month })}
+            unit="statement"
           />
           <CreditCardStatementSummary
             title={

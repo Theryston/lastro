@@ -46,7 +46,7 @@ export default function CreditCardRecurrenceChargeDetailScreen() {
       : undefined;
   if (state.status !== "ready" || !charge) {
     return (
-      <TransactionPage title="Charge details" onBack={goBack}>
+      <TransactionPage onBack={goBack}>
         <Text
           accessibilityLiveRegion="polite"
           className="font-body text-body text-muted"
@@ -65,7 +65,7 @@ export default function CreditCardRecurrenceChargeDetailScreen() {
     state.today,
   );
   return (
-    <TransactionPage title="Charge details" onBack={goBack}>
+    <TransactionPage onBack={goBack}>
       <FixedCostSummary amountInCents={charge.amountInCents} />
       <TransactionFields
         rows={[

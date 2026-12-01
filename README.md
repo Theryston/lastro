@@ -14,12 +14,14 @@ Enable USB debugging on the phone and authorize the connection. Then run:
 ```sh
 nub ci
 adb devices
+CI=1 ./node_modules/.bin/expo prebuild --platform android --no-clean --no-install
 nub run android --device --no-bundler
 nub run start --host localhost --android
 ```
 
-Select the connected phone when prompted. The Android command generates the
-native project and installs the development build (`dev.theryston.lastro`).
+Select the connected phone when prompted. Prebuild applies the Android
+configuration, and the Android command installs **Lastro (Dev)**
+(`dev.theryston.lastro`).
 The start command runs Metro and opens Lastro on the connected phone over USB.
 Use the start command again for JavaScript changes. Rebuild after changing native
 dependencies or configuration.
@@ -31,9 +33,65 @@ The development client resolves Gesture Handler, Reanimated, and Worklets
 through its dependencies. The manifest constrains those packages to the SDK's
 compatible versions.
 
+## Build a production APK
+
+Use the Android toolchain above. For the first release, create a signing key
+outside the repository. Reuse your existing release key if you already have one.
+
+```sh
+lastro_signing_dir="${XDG_DATA_HOME:-$HOME/.local/share}/lastro"
+mkdir -p "$lastro_signing_dir"
+(
+  umask 077
+  keytool -genkeypair -storetype PKCS12 \
+    -keystore "$lastro_signing_dir/lastro-release.p12" -alias lastro \
+    -keyalg RSA -keysize 2048 -validity 10000
+)
+```
+
+Run the following from the repository root for each release. Prebuild regenerates
+the Android project from the Expo configuration. `apksigner` prompts for the
+keystore password. If you use an existing key, set `--ks`, `--ks-type`, and
+`--ks-key-alias` to match it.
+
+```sh
+(
+  set -eu
+  lastro_signing_dir="${XDG_DATA_HOME:-$HOME/.local/share}/lastro"
+  apksigner="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0/apksigner"
+  nub ci
+  CI=1 ./node_modules/.bin/expo prebuild --platform android --no-install
+  (cd android && ./gradlew :app:assembleRelease)
+  mkdir -p dist
+  "$apksigner" sign --ks "$lastro_signing_dir/lastro-release.p12" \
+    --ks-type PKCS12 --ks-key-alias lastro --out dist/lastro-release.apk \
+    android/app/build/outputs/apk/release/app-release.apk
+  "$apksigner" verify --print-certs dist/lastro-release.apk
+)
+```
+
+Share `dist/lastro-release.apk` for direct installation or install it over USB.
+The release app is named **Lastro**.
+
+```sh
+adb install -r dist/lastro-release.apk
+```
+
+Both builds use the same application ID. Android requires removing a build
+signed with a different key, such as the development build, before installing
+the release APK. Uninstalling erases that app's local data. Keep the release
+keystore and password for future updates and increase `expo.android.versionCode`
+in `app.json` for each release. See [Android update requirements](https://developer.android.com/google/play/app-updates)
+and [Android APK signing](https://developer.android.com/tools/apksigner).
+
+Restart any running Metro server after `nub ci` so it picks up the installed
+dependencies.
+
 ## Local persistence
 
-On startup, Lastro opens `lastro.db` and applies pending SQLite migrations.
+Development mode opens `lastro.db`, where existing development data lives.
+Production mode opens `lastro-production.db`. Each database applies pending
+SQLite migrations on startup.
 The initial migration records the database version. Features can get the shared
 adapter with `getAppPersistence()` and pass it to `persistedCollectionOptions`
 with a stable collection ID, a key function, and a schema version. Omit the

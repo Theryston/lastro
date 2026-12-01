@@ -6,12 +6,9 @@ import { formatBrlAmount } from "../../shared/finance/format-brl-amount";
 import { getRecurrenceFrequencyLabel } from "../../shared/finance/recurrence-calendar";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
-import {
-  formatDateOnly,
-  formatDateOnlyMonth,
-} from "../../shared/ui/local-date";
+import { formatDateOnly } from "../../shared/ui/local-date";
+import { MonthSelector } from "../../shared/ui/month-selector";
 import { Page } from "../../shared/ui/page";
-import { StatementMonthButton } from "../../shared/ui/statement-month-button";
 import { TransactionRow } from "../../shared/ui/transaction-row";
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { getBankAccountName } from "../bank-accounts/bank-account";
@@ -75,7 +72,7 @@ export default function MonthlyFixedCostsScreen() {
     ].some(({ status }) => status === "failed");
 
     return (
-      <Page title="Monthly fixed costs" date={today}>
+      <Page date={today}>
         <Card>
           <BankRecurrenceMessage>
             {failed ? "Could not load fixed costs." : "Loading fixed costs…"}
@@ -122,36 +119,14 @@ export default function MonthlyFixedCostsScreen() {
   }
 
   return (
-    <Page title="Monthly fixed costs" date={today}>
+    <Page date={today}>
+      <MonthSelector
+        date={firstDate}
+        previousMonth={previousMonth}
+        nextMonth={nextMonth}
+        onSelect={setRequestedMonth}
+      />
       <Card tone="summary">
-        <View className="flex-row items-center justify-between gap-2">
-          <Text
-            accessibilityLiveRegion="polite"
-            className="shrink font-emphasis text-body text-light"
-          >
-            {formatDateOnlyMonth(firstDate)}
-          </Text>
-          <View className="flex-row">
-            <StatementMonthButton
-              direction="previous"
-              label="Previous month"
-              tone="summary"
-              onPress={
-                previousMonth
-                  ? () => setRequestedMonth(previousMonth)
-                  : undefined
-              }
-            />
-            <StatementMonthButton
-              direction="next"
-              label="Next month"
-              tone="summary"
-              onPress={
-                nextMonth ? () => setRequestedMonth(nextMonth) : undefined
-              }
-            />
-          </View>
-        </View>
         <Text className="font-emphasis text-title text-surface">
           {formatBrlAmount(totalInCents)}
         </Text>
@@ -162,8 +137,9 @@ export default function MonthlyFixedCostsScreen() {
       <MonthlyFixedCostGroup
         title="Credit card"
         totalInCents={creditCard.totalInCents}
+        emptyMessage="No credit card fixed costs this month."
       >
-        {creditCard.charges.map((charge) => {
+        {creditCard.charges.map((charge, index, charges) => {
           const date = formatDateOnly(charge.scheduledDate);
           const status = creditCardRecurrenceStatusLabels[charge.status];
           const frequency = getRecurrenceFrequencyLabel(charge.frequency);
@@ -175,6 +151,7 @@ export default function MonthlyFixedCostsScreen() {
               title={charge.description}
               detail={`${date} · ${status}\n${frequency} · ${cardName}`}
               amount={formatBrlAmount(charge.amountInCents)}
+              showSeparator={index < charges.length - 1}
               icon={fixedCostIcon}
               onPress={() =>
                 router.push(getCreditCardRecurrenceChargeHref(charge))
@@ -186,8 +163,9 @@ export default function MonthlyFixedCostsScreen() {
       <MonthlyFixedCostGroup
         title="Bank account"
         totalInCents={bank.totalInCents}
+        emptyMessage="No bank account fixed costs this month."
       >
-        {bank.charges.map((charge) => {
+        {bank.charges.map((charge, index, charges) => {
           const date = formatDateOnly(charge.scheduledDate);
           const status = bankRecurrenceStatusLabels[charge.status];
           const frequency = getBankRecurrenceFrequencyLabel(charge.frequency);
@@ -199,19 +177,13 @@ export default function MonthlyFixedCostsScreen() {
               title={charge.description}
               detail={`${date} · ${status}\n${frequency} · ${accountName}`}
               amount={formatBrlAmount(charge.amountInCents)}
+              showSeparator={index < charges.length - 1}
               icon={fixedCostIcon}
               onPress={() => router.push(getBankRecurrenceChargeHref(charge))}
             />
           );
         })}
       </MonthlyFixedCostGroup>
-      {chargeCount === 0 && (
-        <Card>
-          <BankRecurrenceMessage>
-            No fixed costs this month.
-          </BankRecurrenceMessage>
-        </Card>
-      )}
       {endedRecurrences.length > 0 && (
         <View className="gap-2">
           <Text
@@ -221,7 +193,7 @@ export default function MonthlyFixedCostsScreen() {
             Ended recurrences
           </Text>
           <Card>
-            {endedRecurrences.map((entry) => {
+            {endedRecurrences.map((entry, index) => {
               const { recurrence } = entry;
               const source =
                 entry.method === "bank"
@@ -238,6 +210,7 @@ export default function MonthlyFixedCostsScreen() {
                   title={recurrence.description}
                   detail={`Ended ${formatDateOnly(recurrence.endedOn)} · ${source}`}
                   amount={formatBrlAmount(recurrence.amountInCents)}
+                  showSeparator={index < endedRecurrences.length - 1}
                   icon={fixedCostIcon}
                   onPress={() => router.push(href)}
                 />
@@ -253,10 +226,12 @@ export default function MonthlyFixedCostsScreen() {
 function MonthlyFixedCostGroup({
   title,
   totalInCents,
+  emptyMessage,
   children,
 }: {
   title: string;
   totalInCents: bigint;
+  emptyMessage: string;
   children: ReactElement[];
 }) {
   return (
@@ -272,7 +247,13 @@ function MonthlyFixedCostGroup({
           {formatBrlAmount(totalInCents)}
         </Text>
       </View>
-      {children.length > 0 && <Card>{children}</Card>}
+      <Card>
+        {children.length > 0 ? (
+          children
+        ) : (
+          <BankRecurrenceMessage>{emptyMessage}</BankRecurrenceMessage>
+        )}
+      </Card>
     </View>
   );
 }

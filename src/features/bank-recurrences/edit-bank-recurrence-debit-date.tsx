@@ -88,7 +88,6 @@ export function EditBankRecurrenceDebitDate({
 
   return (
     <TransactionPage
-      title="Edit actual debit date"
       onBack={() => {
         if (!saving.current) returnToDetail();
       }}

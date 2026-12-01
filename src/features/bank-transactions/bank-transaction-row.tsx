@@ -13,11 +13,13 @@ export function BankTransactionRow({
   transaction,
   details,
   category,
+  showSeparator,
   onPress,
 }: {
   transaction: BankTransaction;
   details: readonly string[];
   category?: Category;
+  showSeparator: boolean;
   onPress: () => void;
 }) {
   const isCredit = transaction.direction === "credit";
@@ -28,6 +30,7 @@ export function BankTransactionRow({
       title={transaction.description}
       detail={[...details, category?.name].filter(Boolean).join(" · ")}
       amount={isCredit ? `+${amount}` : amount}
+      showSeparator={showSeparator}
       tone={isCredit ? "positive" : "negative"}
       icon={
         category ? (

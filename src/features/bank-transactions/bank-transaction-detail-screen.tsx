@@ -196,11 +196,7 @@ export default function BankTransactionDetailScreen() {
   }
 
   return (
-    <BankTransactionPage
-      title="Transaction details"
-      onBack={goBack}
-      backDisabled={isRemoving}
-    >
+    <BankTransactionPage onBack={goBack} backDisabled={isRemoving}>
       {isRemoving ? (
         <Text
           accessibilityLiveRegion="polite"

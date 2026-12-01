@@ -1,4 +1,5 @@
 import { formatLocalDateInput } from "../../shared/finance/local-date";
+import { RecurrenceDateError } from "../../shared/finance/recurrence-terms";
 import { testCollectionReopen } from "../../shared/persistence/test-collection-reopen.android-test";
 import { resolveCategory } from "../categories/category";
 import { createCategory } from "../categories/category-collection";
@@ -156,7 +157,8 @@ export function testCreditCardRecurrenceSaveAfterInterruptedPosting() {
 }
 
 export function testCreditCardRecurrenceSaveReopen() {
-  const today = "2028-02-25";
+  const today = "2028-02-05";
+  const firstDate = "2028-01-26";
   const recurrenceId = "swimming";
   const reviewed = reviewCreditCardRecurrence(
     {
@@ -164,15 +166,15 @@ export function testCreditCardRecurrenceSaveReopen() {
       amount: "75,20",
       description: " Swimming ",
       category: "physical-activity",
-      frequency: "weekly",
-      date: formatLocalDateInput(today),
+      frequency: "monthly",
+      date: formatLocalDateInput(firstDate),
     },
     [card],
     today,
   );
   if (!reviewed.recurrence) {
     throw new Error(
-      "A complete card schedule starting today must be reviewable.",
+      "A card schedule starting on the opening day must be reviewable.",
     );
   }
 
@@ -181,6 +183,21 @@ export function testCreditCardRecurrenceSaveReopen() {
     createTestStorage,
     async (storage) => {
       await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        recurrenceId,
+        { ...reviewed.recurrence, firstScheduledDate: "2028-01-25" },
+        today,
+      ).then(
+        () => {
+          throw new Error(
+            "A first charge in the previous statement was saved.",
+          );
+        },
+        (error: unknown) => {
+          if (!(error instanceof RecurrenceDateError)) throw error;
+        },
+      );
       await registerCreditCardRecurrence(
         storage,
         recurrenceId,
@@ -197,7 +214,7 @@ export function testCreditCardRecurrenceSaveReopen() {
         getPostedCreditCardPurchases(storage.purchases.toArray).length !== 1
       ) {
         throw new Error(
-          "Saving a charge due today must post once, even when retried.",
+          "Saving a charge that is already due must post once, even when retried.",
         );
       }
     },
@@ -208,15 +225,15 @@ export function testCreditCardRecurrenceSaveReopen() {
         recovered.description !== "Swimming" ||
         recovered.amountInCents !== 7_520 ||
         recovered.category !== "physical-activity" ||
-        recovered.frequency !== "weekly" ||
-        recovered.firstScheduledDate !== today
+        recovered.frequency !== "monthly" ||
+        recovered.firstScheduledDate !== firstDate
       ) {
         throw new Error("The reviewed card schedule must survive reopening.");
       }
 
       const charge = getCreditCardRecurrenceCharge(
         recovered,
-        today,
+        firstDate,
         purchases.toArray,
       );
       const history = getCreditCardRecurrenceHistory(
@@ -224,26 +241,21 @@ export function testCreditCardRecurrenceSaveReopen() {
         purchases.toArray,
       );
       const posted = getPostedCreditCardPurchases(purchases.toArray);
-      const statement = getCreditCardStatement(
-        card,
-        "2028-02-26",
-        posted,
-        "2028-02",
-      );
+      const statement = getCreditCardStatement(card, today, posted, "2028-02");
       if (
         charge?.status !== "posted" ||
         history.length !== 1 ||
         history[0]?.status !== "posted" ||
         posted.length !== 1 ||
-        posted[0]?.purchaseDate !== today ||
+        posted[0]?.purchaseDate !== firstDate ||
         posted[0]?.id !== charge.purchaseId ||
         statement.month !== "2028-02" ||
-        statement.status !== "Closed" ||
+        statement.status !== "Open" ||
         statement.totalInCents !== 7_520n ||
         getAvailableCreditByCard([card], posted).get(card.id) !== -520n
       ) {
         throw new Error(
-          "The saved charge must recover once in its closing-day statement and reduce available credit.",
+          "The saved charge must recover once in the open statement and reduce available credit.",
         );
       }
     },

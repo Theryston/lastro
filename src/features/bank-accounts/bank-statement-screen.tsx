@@ -3,11 +3,8 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 
 import { Card } from "../../shared/ui/card";
-import {
-  formatDateOnly,
-  formatDateOnlyMonth,
-} from "../../shared/ui/local-date";
-import { StatementMonthButton } from "../../shared/ui/statement-month-button";
+import { formatDateOnly } from "../../shared/ui/local-date";
+import { MonthSelector } from "../../shared/ui/month-selector";
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { useBankRecurrences } from "../bank-recurrences/use-bank-recurrences";
 import { BankTransactionRow } from "../bank-transactions/bank-transaction-row";
@@ -75,44 +72,15 @@ export function BankStatementScreen({
   }
 
   return (
-    <BankAccountPage
-      title={
-        account && allAccounts
-          ? getBankAccountName(account, allAccounts)
-          : accountId
-            ? "Account statement"
-            : "Bank statement"
-      }
-      date={today}
-    >
+    <BankAccountPage date={today}>
       {statement ? (
         <>
-          <View className="flex-row items-center justify-center self-center rounded-full border border-line bg-surface">
-            <StatementMonthButton
-              direction="previous"
-              label="Previous month"
-              onPress={
-                statement.previousMonth
-                  ? () => setRequestedMonth(statement.previousMonth)
-                  : undefined
-              }
-            />
-            <Text
-              accessibilityLiveRegion="polite"
-              className="min-w-28 text-center font-emphasis text-body text-ink"
-            >
-              {formatDateOnlyMonth(statement.firstDate)}
-            </Text>
-            <StatementMonthButton
-              direction="next"
-              label="Next month"
-              onPress={
-                statement.nextMonth
-                  ? () => setRequestedMonth(statement.nextMonth)
-                  : undefined
-              }
-            />
-          </View>
+          <MonthSelector
+            date={statement.firstDate}
+            previousMonth={statement.previousMonth}
+            nextMonth={statement.nextMonth}
+            onSelect={setRequestedMonth}
+          />
           {summary && (
             <>
               <Card tone="summary">
@@ -145,7 +113,7 @@ export function BankStatementScreen({
                 </Text>
                 <Card>
                   {summary.movements.length ? (
-                    summary.movements.map((transaction) => {
+                    summary.movements.map((transaction, index, movements) => {
                       const movementAccount = allAccounts?.find(
                         ({ id }) => id === transaction.accountId,
                       );
@@ -162,6 +130,7 @@ export function BankStatementScreen({
                           transaction={transaction}
                           details={detail}
                           category={resolveCategory(transaction.category)}
+                          showSeparator={index < movements.length - 1}
                           onPress={() =>
                             router.push({
                               pathname: "/bank-transactions/[transactionId]",
