@@ -24,7 +24,10 @@ export default function CreditCardRecurrenceChargeDetailScreen() {
     scheduledDate: string;
   }>();
   const state = useCreditCardRecurrenceDetail(recurrenceId);
-  const recurrenceHref = getCreditCardRecurrenceHref(recurrenceId);
+  const recurrenceHref = getCreditCardRecurrenceHref(
+    recurrenceId,
+    scheduledDate,
+  );
 
   function goBack() {
     if (router.canGoBack()) router.back();

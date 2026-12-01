@@ -1,5 +1,14 @@
+import {
+  getCreditCardRecurrenceCharges,
+  type CreditCardRecurrence,
+  type CreditCardRecurrenceCharge,
+} from "../credit-card-recurrences/credit-card-recurrence";
 import type { CreditCard } from "./credit-card";
-import type { CreditCardPurchase } from "./credit-card-purchase";
+import {
+  getPostedCreditCardPurchases,
+  type CreditCardPurchase,
+  type CreditCardPurchaseRecord,
+} from "./credit-card-purchase";
 
 function effectiveDate(year: number, month: number, day: number) {
   const date = new Date(0);
@@ -38,28 +47,37 @@ export function getCreditCardStatementForDate(card: CreditCard, date: string) {
   };
 }
 
+type CreditCardStatementForecast = {
+  charges: readonly (CreditCardRecurrenceCharge & { status: "expected" })[];
+  totalInCents: bigint;
+  estimatedClosingTotalInCents: bigint;
+};
+
 export type CreditCardStatement = ReturnType<
   typeof getCreditCardStatementForDate
 > & {
-  status: "Open" | "Closed";
   previousMonth: string | undefined;
   nextMonth: string | undefined;
   purchases: readonly CreditCardPurchase[];
   totalInCents: bigint;
-};
+} & (
+    | { status: "Open"; forecast: CreditCardStatementForecast }
+    | { status: "Closed" }
+  );
 
 export function getCreditCardStatement(
   card: CreditCard,
   today: string,
-  purchases: readonly CreditCardPurchase[],
+  records: readonly CreditCardPurchaseRecord[],
   requestedMonth?: string,
+  recurrences: readonly CreditCardRecurrence[] = [],
 ): CreditCardStatement {
   const openDates = getCreditCardStatementForDate(card, today);
   const purchasesByMonth = new Map<string, CreditCardPurchase[]>([
     [openDates.month, []],
   ]);
 
-  for (const purchase of purchases) {
+  for (const purchase of getPostedCreditCardPurchases(records)) {
     if (purchase.cardId !== card.id) continue;
     const closingDate = getClosingDate(card, purchase.purchaseDate);
     const month = getDateKey(closingDate).slice(0, 7);
@@ -77,14 +95,7 @@ export function getCreditCardStatement(
   const months = [...purchasesByMonth.keys()].sort();
   const monthIndex = months.indexOf(month);
   const statementPurchases = purchasesByMonth.get(month) ?? [];
-  const dates =
-    month === openDates.month
-      ? openDates
-      : getCreditCardStatementForDate(card, `${month}-01`);
-
-  return {
-    ...dates,
-    status: month === openDates.month ? "Open" : "Closed",
+  const totals = {
     previousMonth: months[monthIndex - 1],
     nextMonth: months[monthIndex + 1],
     purchases: statementPurchases,
@@ -93,4 +104,62 @@ export function getCreditCardStatement(
       0n,
     ),
   };
+  if (month !== openDates.month) {
+    return {
+      ...getCreditCardStatementForDate(card, `${month}-01`),
+      ...totals,
+      status: "Closed",
+    };
+  }
+
+  const [year, closingMonth] = month.split("-").map(Number);
+  const previousClosingDate = effectiveDate(
+    year,
+    closingMonth - 2,
+    card.closingDay,
+  );
+  previousClosingDate.setUTCDate(previousClosingDate.getUTCDate() + 1);
+  const firstCycleDate = getDateKey(previousClosingDate);
+  const charges = getCreditCardRecurrenceCharges(
+    recurrences.filter(({ cardId }) => cardId === card.id),
+    {
+      from: firstCycleDate < "0001-01-01" ? "0001-01-01" : firstCycleDate,
+      through: openDates.closingDate,
+      records,
+    },
+  ).filter((charge) => charge.status === "expected");
+  const expectedTotal = charges.reduce(
+    (total, charge) => total + BigInt(charge.amountInCents),
+    0n,
+  );
+
+  return {
+    ...openDates,
+    ...totals,
+    status: "Open",
+    forecast: {
+      charges,
+      totalInCents: expectedTotal,
+      estimatedClosingTotalInCents: totals.totalInCents + expectedTotal,
+    },
+  };
+}
+
+export function getCreditCardRecurrenceStatementShortcut(
+  card: CreditCard,
+  today: string,
+  records: readonly CreditCardPurchaseRecord[],
+  scheduledDate: string,
+) {
+  const dates = getCreditCardStatementForDate(card, scheduledDate);
+  const openMonth = getCreditCardStatementForDate(card, today).month;
+  if (dates.month > openMonth) return { ...dates, status: "future" } as const;
+  if (
+    dates.month === openMonth ||
+    getCreditCardStatement(card, today, records, dates.month).month ===
+      dates.month
+  ) {
+    return { ...dates, status: "available" } as const;
+  }
+  return { ...dates, status: "unavailable" } as const;
 }

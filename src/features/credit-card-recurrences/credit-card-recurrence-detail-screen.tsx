@@ -16,15 +16,20 @@ import {
 } from "../fixed-costs/fixed-cost-panels";
 import {
   creditCardRecurrenceStatusLabels,
+  getCreditCardRecurrenceCharge,
   getCreditCardRecurrenceHistory,
   getNextCreditCardRecurrenceCharge,
 } from "./credit-card-recurrence";
 import { getCreditCardRecurrenceChargeHref } from "./credit-card-recurrence-routes";
+import { CreditCardRecurrenceStatementLink } from "./credit-card-recurrence-statement-link";
 import { useCreditCardRecurrenceDetail } from "./use-credit-card-recurrence-detail";
 
 export default function CreditCardRecurrenceDetailScreen() {
   const router = useRouter();
-  const { recurrenceId } = useLocalSearchParams<{ recurrenceId: string }>();
+  const { recurrenceId, scheduledDate } = useLocalSearchParams<{
+    recurrenceId: string;
+    scheduledDate?: string;
+  }>();
   const state = useCreditCardRecurrenceDetail(recurrenceId);
 
   function goBack() {
@@ -45,13 +50,17 @@ export default function CreditCardRecurrenceDetailScreen() {
     );
   }
 
-  const { recurrence, today, cardName, records } = state;
+  const { recurrence, today, card, cardName, records } = state;
   const nextCharge = getNextCreditCardRecurrenceCharge(
     recurrence,
     today,
     records,
   );
   const history = getCreditCardRecurrenceHistory(recurrence, records);
+  const selectedCharge = scheduledDate
+    ? getCreditCardRecurrenceCharge(recurrence, scheduledDate, records)
+    : undefined;
+  const statementCharge = selectedCharge ?? nextCharge ?? history[0];
   const { endedOn } = recurrence;
 
   return (
@@ -75,6 +84,14 @@ export default function CreditCardRecurrenceDetailScreen() {
             : []),
         ]}
       />
+      {statementCharge && (
+        <CreditCardRecurrenceStatementLink
+          card={card}
+          today={today}
+          records={records}
+          scheduledDate={statementCharge.scheduledDate}
+        />
+      )}
       {nextCharge && (
         <Button
           label="View next charge"

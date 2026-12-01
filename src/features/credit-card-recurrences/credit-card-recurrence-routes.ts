@@ -1,9 +1,12 @@
 import type { CreditCardRecurrenceChargeLink } from "../credit-cards/credit-card-purchase";
 
-export function getCreditCardRecurrenceHref(recurrenceId: string) {
+export function getCreditCardRecurrenceHref(
+  recurrenceId: string,
+  scheduledDate?: string,
+) {
   return {
     pathname: "/credit-card-recurrences/[recurrenceId]" as const,
-    params: { recurrenceId },
+    params: { recurrenceId, scheduledDate },
   };
 }
 

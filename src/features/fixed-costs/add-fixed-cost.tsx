@@ -181,7 +181,9 @@ export function AddFixedCost({
           recurrence,
           today,
         );
-        router.replace(getCreditCardRecurrenceHref(id));
+        router.replace(
+          getCreditCardRecurrenceHref(id, recurrence.firstScheduledDate),
+        );
       } else {
         if (!isLocalDateOnOrAfter(recurrence.firstScheduledDate, today)) {
           editFirstChargeDate("The first charge date must be today or later.");
