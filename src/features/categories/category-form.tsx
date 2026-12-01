@@ -5,7 +5,7 @@ import { Button } from "../../shared/ui/button";
 import { FieldError } from "../../shared/ui/select-field";
 import { TextField } from "../../shared/ui/text-field";
 import { TransactionPage } from "../../shared/ui/transaction-panels";
-import { defaultCategoryIcon } from "./category";
+import { defaultCategoryIcon, type Category } from "./category";
 import {
   CategoryIcon,
   categoryIconNames,
@@ -13,15 +13,24 @@ import {
   type CategoryIconName,
 } from "./category-icon";
 
+const iconsPerRow = 6;
+const iconRows = Array.from(
+  { length: Math.ceil(categoryIconNames.length / iconsPerRow) },
+  (_, index) =>
+    categoryIconNames.slice(index * iconsPerRow, (index + 1) * iconsPerRow),
+);
+
 export function CategoryForm({
+  category,
   onBack,
   onSave,
 }: {
+  category?: Category;
   onBack: () => void;
   onSave: (name: string, icon: CategoryIconName) => Promise<string | undefined>;
 }) {
-  const [name, setName] = useState("");
-  const [icon, setIcon] = useState(defaultCategoryIcon);
+  const [name, setName] = useState(category?.name ?? "");
+  const [icon, setIcon] = useState(category?.icon ?? defaultCategoryIcon);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -41,7 +50,7 @@ export function CategoryForm({
 
   return (
     <TransactionPage
-      title="New category"
+      title={category ? "Edit category" : "New category"}
       onBack={onBack}
       backDisabled={isSaving}
     >
@@ -69,25 +78,26 @@ export function CategoryForm({
         <Text className="font-body text-body text-muted">
           This icon identifies transactions in this category.
         </Text>
-        <View className="flex-row flex-wrap">
-          {categoryIconNames.map((choice) => {
-            const selected = choice === icon;
-            return (
-              <View key={choice} className="w-1/6 p-1">
+        {iconRows.map((choices) => (
+          <View key={choices[0]} className="flex-row gap-2">
+            {choices.map((choice) => {
+              const selected = choice === icon;
+              return (
                 <Pressable
+                  key={choice}
                   accessibilityRole="radio"
                   accessibilityLabel={categoryIcons[choice].label}
                   accessibilityState={{ checked: selected }}
                   disabled={isSaving}
                   onPress={() => setIcon(choice)}
-                  className={`min-h-11 items-center justify-center rounded-field border active:opacity-75 ${selected ? "border-forest bg-lime" : "border-line bg-surface"}`}
+                  className={`min-h-11 flex-1 items-center justify-center rounded-field border active:opacity-75 ${selected ? "border-forest bg-lime" : "border-line bg-surface"}`}
                 >
                   <CategoryIcon icon={choice} />
                 </Pressable>
-              </View>
-            );
-          })}
-        </View>
+              );
+            })}
+          </View>
+        ))}
       </View>
       <Button
         label={isSaving ? "Saving category…" : "Save category"}

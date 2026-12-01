@@ -38,29 +38,65 @@ export function getCategoryCollectionForPersistence(persistence: Persistence) {
 }
 
 type CategoryInput = { name: string; icon?: CategoryIconName };
-type CreateCategoryResult = { category: Category } | { error: string };
+type SaveCategoryResult = { category: Category } | { error: string };
+
+function categoryNameError(
+  collection: CategoryCollection,
+  trimmedName: string,
+  id?: CategoryId,
+) {
+  if (!trimmedName) return "Enter a category name.";
+
+  const normalizedName = trimmedName.toLowerCase();
+  if (
+    collection.toArray.some(
+      (category) =>
+        category.id !== id &&
+        !category.deletedAt &&
+        category.name.trim().toLowerCase() === normalizedName,
+    )
+  ) {
+    return "A category with this name already exists.";
+  }
+}
 
 export function createCategory(
   collection: CategoryCollection,
   { name, icon = defaultCategoryIcon }: CategoryInput,
-): Promise<CreateCategoryResult> {
+): Promise<SaveCategoryResult> {
   return runCollectionCommand(collection, async () => {
     const trimmedName = name.trim();
-    if (!trimmedName) return { error: "Enter a category name." };
-
-    const normalizedName = trimmedName.toLowerCase();
-    if (
-      collection.toArray.some(
-        (category) =>
-          !category.deletedAt && category.name.toLowerCase() === normalizedName,
-      )
-    ) {
-      return { error: "A category with this name already exists." };
-    }
+    const error = categoryNameError(collection, trimmedName);
+    if (error) return { error };
 
     const category = { id: randomUUID(), name: trimmedName, icon };
     await collection.insert(category, { optimistic: false }).when("settled");
     return { category };
+  });
+}
+
+export function updateCategory(
+  collection: CategoryCollection,
+  id: CategoryId,
+  { name, icon }: Pick<Category, "name" | "icon">,
+): Promise<SaveCategoryResult> {
+  return runCollectionCommand(collection, async () => {
+    const current = collection.get(id);
+    if (!current || current.deletedAt) {
+      return { error: "This category is no longer available." };
+    }
+
+    const trimmedName = name.trim();
+    const error = categoryNameError(collection, trimmedName, id);
+    if (error) return { error };
+
+    await collection
+      .update(id, { optimistic: false }, (category) => {
+        category.name = trimmedName;
+        category.icon = icon;
+      })
+      .when("settled");
+    return { category: { ...current, name: trimmedName, icon } };
   });
 }
 

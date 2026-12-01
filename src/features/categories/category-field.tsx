@@ -11,10 +11,15 @@ import {
   type Category,
   type CategoryId,
 } from "./category";
-import { createCategory } from "./category-collection";
+import { createCategory, updateCategory } from "./category-collection";
 import { CategoryForm } from "./category-form";
 import { CategoryIcon, type CategoryIconName } from "./category-icon";
 import { getCategoryCollection, useCategories } from "./category-storage";
+
+type CategoryPage =
+  { name: "selector" | "management" } | { name: "form"; category?: Category };
+
+const chevron = require("../../shared/ui/assets/chevron-right.png");
 
 function CategoryRow({
   category,
@@ -23,12 +28,16 @@ function CategoryRow({
 }: {
   category?: Category;
   selected?: boolean;
-  onPress?: () => void;
+  onPress: () => void;
 }) {
-  const rowStyle =
-    "min-h-14 flex-row items-center gap-3 rounded-card border border-line bg-surface px-3 py-2";
-  const content = (
-    <>
+  const isSelection = selected !== undefined;
+  return (
+    <Pressable
+      accessibilityRole={isSelection ? "radio" : "button"}
+      accessibilityState={isSelection ? { checked: selected } : undefined}
+      onPress={onPress}
+      className="min-h-14 flex-row items-center gap-3 rounded-card border border-line bg-surface px-3 py-2 active:opacity-75"
+    >
       <View className="size-[38px] items-center justify-center rounded-field bg-mint">
         <CategoryIcon icon={category?.icon} />
       </View>
@@ -43,17 +52,9 @@ function CategoryRow({
           ✓
         </Text>
       )}
-    </>
-  );
-  if (!onPress) return <View className={rowStyle}>{content}</View>;
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-      className={`${rowStyle} active:opacity-75`}
-    >
-      {content}
+      {!isSelection && (
+        <Image accessible={false} source={chevron} tintColor={colors.muted} />
+      )}
     </Pressable>
   );
 }
@@ -69,7 +70,8 @@ export function CategoryField({
   error?: string;
   disabled?: boolean;
 }) {
-  const [page, setPage] = useState<"selector" | "management" | "create">();
+  const [page, setPage] = useState<CategoryPage>();
+  const pageName = page?.name;
   const saving = useRef(false);
   const state = useCategories();
   const categories =
@@ -80,8 +82,8 @@ export function CategoryField({
   function goBack() {
     if (saving.current) return;
     Keyboard.dismiss();
-    if (page === "create") setPage("management");
-    else if (page === "management") setPage("selector");
+    if (pageName === "form") setPage({ name: "management" });
+    else if (pageName === "management") setPage({ name: "selector" });
     else setPage(undefined);
   }
 
@@ -90,16 +92,20 @@ export function CategoryField({
     setPage(undefined);
   }
 
-  async function saveCategory(name: string, icon: CategoryIconName) {
+  async function saveCategory(
+    name: string,
+    icon: CategoryIconName,
+    categoryId?: CategoryId,
+  ) {
     if (saving.current) return;
     saving.current = true;
     try {
-      const result = await createCategory(await getCategoryCollection(), {
-        name,
-        icon,
-      });
+      const collection = await getCategoryCollection();
+      const result = categoryId
+        ? await updateCategory(collection, categoryId, { name, icon })
+        : await createCategory(collection, { name, icon });
       if ("error" in result) return result.error;
-      setPage("management");
+      setPage({ name: "management" });
     } finally {
       saving.current = false;
     }
@@ -116,7 +122,7 @@ export function CategoryField({
         disabled={disabled}
         onPress={() => {
           Keyboard.dismiss();
-          setPage("selector");
+          setPage({ name: "selector" });
         }}
         className="min-h-11 flex-row items-center justify-between gap-2 rounded-field border border-line bg-surface px-3 py-2 active:opacity-75"
       >
@@ -130,7 +136,7 @@ export function CategoryField({
         </View>
         <Image
           accessible={false}
-          source={require("../../shared/ui/assets/chevron-right.png")}
+          source={chevron}
           tintColor={colors.muted}
           className="rotate-90"
         />
@@ -141,32 +147,36 @@ export function CategoryField({
         onRequestClose={goBack}
         presentationStyle="fullScreen"
       >
-        {page === "create" && (
-          <CategoryForm onBack={goBack} onSave={saveCategory} />
+        {page?.name === "form" && (
+          <CategoryForm
+            category={page.category}
+            onBack={goBack}
+            onSave={(name, icon) => saveCategory(name, icon, page.category?.id)}
+          />
         )}
-        {(page === "selector" || page === "management") && (
+        {(pageName === "selector" || pageName === "management") && (
           <TransactionPage
-            key={page}
+            key={pageName}
             title={
-              page === "selector" ? "Select category" : "Manage categories"
+              pageName === "selector" ? "Select category" : "Manage categories"
             }
             onBack={goBack}
           >
-            {page === "selector" ? (
+            {pageName === "selector" ? (
               <Button
                 label="Manage categories"
                 variant="secondary"
-                onPress={() => setPage("management")}
+                onPress={() => setPage({ name: "management" })}
               />
             ) : (
               <Button
                 label="Create category"
                 disabled={state.status !== "ready"}
-                onPress={() => setPage("create")}
+                onPress={() => setPage({ name: "form" })}
               />
             )}
             <View className="gap-2">
-              {page === "selector" && (
+              {pageName === "selector" && (
                 <CategoryRow selected={!selected} onPress={() => select()} />
               )}
               {state.status !== "ready" && (
@@ -183,9 +193,13 @@ export function CategoryField({
                 <CategoryRow
                   key={category.id}
                   category={category}
-                  selected={page === "selector" && value === category.id}
+                  selected={
+                    pageName === "selector" ? value === category.id : undefined
+                  }
                   onPress={
-                    page === "selector" ? () => select(category.id) : undefined
+                    pageName === "selector"
+                      ? () => select(category.id)
+                      : () => setPage({ name: "form", category })
                   }
                 />
               ))}
