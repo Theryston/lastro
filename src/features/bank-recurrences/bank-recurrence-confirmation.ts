@@ -2,6 +2,7 @@ import {
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import type { BankRecurrenceChargeLink } from "../bank-transactions/bank-transaction";
 import {
   insertBankTransaction,
@@ -13,10 +14,7 @@ import {
   getBankRecurrenceSkipId,
   isOpenBankRecurrenceCharge,
 } from "./bank-recurrence";
-import {
-  runBankRecurrenceCommand,
-  type BankRecurrenceCollection,
-} from "./bank-recurrence-collection";
+import type { BankRecurrenceCollection } from "./bank-recurrence-collection";
 import type { BankRecurrenceSkipCollection } from "./bank-recurrence-skip-collection";
 
 export function isBankRecurrenceDebitDate(movementDate: string, today: string) {
@@ -38,7 +36,7 @@ export function confirmBankRecurrenceCharge(
   }: BankRecurrenceChargeLink & { movementDate: string },
   today = getLocalDateKey(),
 ) {
-  return runBankRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     await Promise.all([transactions.preload(), skips.preload()]);
 
     const link = { recurrenceId, scheduledDate };
@@ -78,7 +76,7 @@ export function correctBankRecurrenceDebitDate(
   movementDate: string,
   today = getLocalDateKey(),
 ) {
-  return runBankRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     await transactions.preload();
 
     const saved = transactions.get(transactionId);
@@ -103,7 +101,7 @@ export function undoBankRecurrenceConfirmation(
   transactions: BankTransactionCollection,
   transactionId: string,
 ) {
-  return runBankRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     await transactions.preload();
 
     const saved = transactions.get(transactionId);

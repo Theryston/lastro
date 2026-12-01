@@ -1,22 +1,15 @@
 import type { ExpenseCategory } from "../../shared/finance/expense-category";
 import { isLocalDateKey } from "../../shared/finance/local-date";
-import {
-  getRecurrenceDates,
-  type RecurrenceFrequency,
-} from "../../shared/finance/recurrence-calendar";
+import { getRecurrenceDates } from "../../shared/finance/recurrence-calendar";
+import type { RecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import {
   getCreditCardRecurrencePurchaseId,
   type CreditCardPurchaseRecord,
   type CreditCardRecurrenceChargeLink,
 } from "../credit-cards/credit-card-purchase";
 
-export type CreditCardRecurrenceInput = {
+export type CreditCardRecurrenceInput = RecurrenceTerms & {
   cardId: string;
-  description: string;
-  category: ExpenseCategory;
-  amountInCents: number;
-  frequency: RecurrenceFrequency;
-  firstScheduledDate: string;
 };
 
 export type CreditCardRecurrence = CreditCardRecurrenceInput & {
@@ -174,6 +167,28 @@ export function getCreditCardRecurrenceHistory(
   return dates
     .sort((first, second) => second.localeCompare(first))
     .map((date) => getCharge(recurrence, date, recordsById));
+}
+
+export function getCreditCardRecurrenceDetail(
+  recurrence: CreditCardRecurrence,
+  today: string,
+  records: readonly CreditCardPurchaseRecord[],
+  scheduledDate?: string,
+) {
+  const nextCharge = getNextCreditCardRecurrenceCharge(
+    recurrence,
+    today,
+    records,
+  );
+  const history = getCreditCardRecurrenceHistory(recurrence, records);
+  const selectedCharge = scheduledDate
+    ? getCreditCardRecurrenceCharge(recurrence, scheduledDate, records)
+    : undefined;
+  return {
+    nextCharge,
+    history,
+    statementCharge: selectedCharge ?? nextCharge ?? history[0],
+  };
 }
 
 function indexRecurrenceRecords(records: readonly CreditCardPurchaseRecord[]) {

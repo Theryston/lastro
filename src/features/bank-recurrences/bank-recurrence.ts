@@ -1,9 +1,7 @@
 import type { ExpenseCategory } from "../../shared/finance/expense-category";
 import { isLocalDateKey } from "../../shared/finance/local-date";
-import {
-  getRecurrenceDates,
-  type RecurrenceFrequency,
-} from "../../shared/finance/recurrence-calendar";
+import { getRecurrenceDates } from "../../shared/finance/recurrence-calendar";
+import type { RecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import type {
   BankRecurrenceChargeLink,
   BankTransaction,
@@ -23,13 +21,8 @@ export const bankRecurrenceStatusLabels = {
   cancelled: "Cancelled",
 } as const;
 
-export type BankRecurrenceInput = {
+export type BankRecurrenceInput = RecurrenceTerms & {
   accountId: string;
-  description: string;
-  category: ExpenseCategory;
-  amountInCents: number;
-  frequency: RecurrenceFrequency;
-  firstScheduledDate: string;
 };
 
 export type BankRecurrence = BankRecurrenceInput & {

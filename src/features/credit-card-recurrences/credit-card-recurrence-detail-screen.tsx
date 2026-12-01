@@ -16,9 +16,7 @@ import {
 } from "../fixed-costs/fixed-cost-panels";
 import {
   creditCardRecurrenceStatusLabels,
-  getCreditCardRecurrenceCharge,
-  getCreditCardRecurrenceHistory,
-  getNextCreditCardRecurrenceCharge,
+  getCreditCardRecurrenceDetail,
 } from "./credit-card-recurrence";
 import { CreditCardRecurrenceManagement } from "./credit-card-recurrence-management-panel";
 import { getCreditCardRecurrenceChargeHref } from "./credit-card-recurrence-routes";
@@ -52,16 +50,8 @@ export default function CreditCardRecurrenceDetailScreen() {
   }
 
   const { recurrence, today, card, cardName, records } = state;
-  const nextCharge = getNextCreditCardRecurrenceCharge(
-    recurrence,
-    today,
-    records,
-  );
-  const history = getCreditCardRecurrenceHistory(recurrence, records);
-  const selectedCharge = scheduledDate
-    ? getCreditCardRecurrenceCharge(recurrence, scheduledDate, records)
-    : undefined;
-  const statementCharge = selectedCharge ?? nextCharge ?? history[0];
+  const { nextCharge, history, statementCharge } =
+    getCreditCardRecurrenceDetail(recurrence, today, records, scheduledDate);
   const { endedOn } = recurrence;
 
   return (

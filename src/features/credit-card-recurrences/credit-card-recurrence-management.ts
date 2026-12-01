@@ -6,11 +6,9 @@ import {
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import { getScheduledCreditCardRecurrenceCategory } from "./credit-card-recurrence";
-import {
-  runCreditCardRecurrenceCommand,
-  type CreditCardRecurrenceStorage,
-} from "./credit-card-recurrence-collection";
+import type { CreditCardRecurrenceStorage } from "./credit-card-recurrence-collection";
 import { postDueCreditCardRecurrenceCharges } from "./credit-card-recurrence-posting";
 
 type RecurrenceManagementStorage = Pick<
@@ -24,7 +22,7 @@ export function changeCreditCardRecurrenceCategory(
   category: ExpenseCategory,
   today = getLocalDateKey(),
 ) {
-  return runCreditCardRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     const recurrence = recurrences.get(id);
     if (!recurrence) {
       throw new Error("This recurrence could not be found.");
@@ -63,7 +61,7 @@ export function endCreditCardRecurrence(
   id: string,
   today = getLocalDateKey(),
 ) {
-  return runCreditCardRecurrenceCommand(recurrences, async () => {
+  return runCollectionCommand(recurrences, async () => {
     const recurrence = recurrences.get(id);
     if (!recurrence) {
       throw new Error("This recurrence could not be found.");

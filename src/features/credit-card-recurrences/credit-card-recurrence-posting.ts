@@ -1,12 +1,15 @@
 import { getLocalDateKey } from "../../shared/finance/local-date";
-import type { CreditCardPurchaseCollection } from "../credit-cards/credit-card-purchase-collection";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
+import {
+  preloadCreditCardPurchases,
+  type CreditCardPurchaseCollection,
+} from "../credit-cards/credit-card-purchase-collection";
 import {
   getDueCreditCardRecurrenceCharges,
   type CreditCardRecurrence,
 } from "./credit-card-recurrence";
 import {
   postCreditCardRecurrenceCharge,
-  runCreditCardRecurrenceCommand,
   type CreditCardRecurrenceStorage,
 } from "./credit-card-recurrence-collection";
 
@@ -17,7 +20,7 @@ export function processDueCreditCardRecurrences(
   }: Pick<CreditCardRecurrenceStorage, "recurrences" | "purchases">,
   today = getLocalDateKey(),
 ) {
-  return runCreditCardRecurrenceCommand(recurrences, () =>
+  return runCollectionCommand(recurrences, () =>
     postDueCreditCardRecurrenceCharges(purchases, recurrences.toArray, today),
   );
 }
@@ -29,12 +32,24 @@ export async function postDueCreditCardRecurrenceCharges(
   today: string,
 ) {
   if (recurrences.length === 0) return;
-  await purchases.preload();
+  await preloadCreditCardPurchases(purchases);
+  const failures: unknown[] = [];
   for (const charge of getDueCreditCardRecurrenceCharges(
     recurrences,
     today,
     purchases.toArray,
   )) {
-    await postCreditCardRecurrenceCharge(purchases, charge);
+    try {
+      await postCreditCardRecurrenceCharge(purchases, charge);
+    } catch (error: unknown) {
+      failures.push(error);
+      if (purchases.status !== "ready") break;
+    }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      "Could not post all scheduled card charges.",
+    );
   }
 }
