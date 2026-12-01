@@ -53,6 +53,12 @@ type CreditCardStatementForecast = {
   estimatedClosingTotalInCents: bigint;
 };
 
+export type CreditCardStatementPayment = {
+  cardId: string;
+  statementMonth: string;
+  amountInCents: number;
+};
+
 export type CreditCardStatement = ReturnType<
   typeof getCreditCardStatementForDate
 > & {
@@ -62,7 +68,11 @@ export type CreditCardStatement = ReturnType<
   totalInCents: bigint;
 } & (
     | { status: "Open"; forecast: CreditCardStatementForecast }
-    | { status: "Closed" }
+    | {
+        status: "Closed" | "Overdue" | "Paid";
+        paidInCents: bigint;
+        remainingBalanceInCents: bigint;
+      }
   );
 
 export function getCreditCardStatement(
@@ -71,6 +81,7 @@ export function getCreditCardStatement(
   records: readonly CreditCardPurchaseRecord[],
   requestedMonth?: string,
   recurrences: readonly CreditCardRecurrence[] = [],
+  payments: readonly CreditCardStatementPayment[] = [],
 ): CreditCardStatement {
   const openDates = getCreditCardStatementForDate(card, today);
   const purchasesByMonth = new Map<string, CreditCardPurchase[]>([
@@ -105,10 +116,22 @@ export function getCreditCardStatement(
     ),
   };
   if (month !== openDates.month) {
+    const dates = getCreditCardStatementForDate(card, `${month}-01`);
+    const paidInCents = payments
+      .filter(
+        (payment) =>
+          payment.cardId === card.id && payment.statementMonth === month,
+      )
+      .reduce((total, payment) => total + BigInt(payment.amountInCents), 0n);
+    const unpaidInCents = totals.totalInCents - paidInCents;
+    const remainingBalanceInCents = unpaidInCents > 0n ? unpaidInCents : 0n;
+    const unpaidStatus = today > dates.dueDate ? "Overdue" : "Closed";
     return {
-      ...getCreditCardStatementForDate(card, `${month}-01`),
+      ...dates,
       ...totals,
-      status: "Closed",
+      status: remainingBalanceInCents === 0n ? "Paid" : unpaidStatus,
+      paidInCents,
+      remainingBalanceInCents,
     };
   }
 

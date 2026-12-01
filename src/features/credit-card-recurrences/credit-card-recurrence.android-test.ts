@@ -424,9 +424,9 @@ export function testCreditCardRecurrenceCatchUpReopen() {
       const march = getCreditCardStatement(card, reopenedOn, posted, "2028-03");
       const april = getCreditCardStatement(card, reopenedOn, posted);
       if (
-        january.status !== "Closed" ||
+        january.status !== "Overdue" ||
         january.totalInCents !== 4_000n ||
-        february.status !== "Closed" ||
+        february.status !== "Overdue" ||
         february.totalInCents !== 6_500n ||
         march.status !== "Closed" ||
         march.totalInCents !== 6_500n ||
