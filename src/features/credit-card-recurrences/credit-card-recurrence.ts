@@ -83,6 +83,31 @@ export function getCreditCardRecurrenceCharge(
   })[0];
 }
 
+export function* getDueCreditCardRecurrenceCharges(
+  recurrences: readonly CreditCardRecurrence[],
+  today: string,
+  records: readonly CreditCardPurchaseRecord[],
+) {
+  if (!isLocalDateKey(today)) return;
+
+  const recordsById = indexRecurrenceRecords(records);
+  for (const recurrence of recurrences) {
+    for (const date of getRecurrenceDates(
+      recurrence,
+      recurrence.firstScheduledDate,
+    )) {
+      if (
+        date > today ||
+        (recurrence.endedOn !== undefined && date > recurrence.endedOn)
+      ) {
+        break;
+      }
+      const charge = getCharge(recurrence, date, recordsById);
+      if (charge.status === "expected") yield charge;
+    }
+  }
+}
+
 export function getNextCreditCardRecurrenceCharge(
   recurrence: CreditCardRecurrence,
   from: string,
