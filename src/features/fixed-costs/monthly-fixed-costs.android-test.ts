@@ -47,7 +47,7 @@ export function testMonthlyCardAndBankFixedCosts() {
     endedOn: "2028-01-25",
   };
   const link = { recurrenceId: swimming.id, scheduledDate: "2028-01-28" };
-  const purchase: CreditCardPurchase = {
+  const purchase = {
     id: getCreditCardRecurrencePurchaseId(link),
     recurrenceCharge: link,
     purchaseDate: link.scheduledDate,
@@ -55,7 +55,7 @@ export function testMonthlyCardAndBankFixedCosts() {
     description: swimming.description,
     category: swimming.category,
     amountInCents: swimming.amountInCents,
-  };
+  } satisfies CreditCardPurchase;
   const endedClass: CreditCardRecurrence = {
     ...membership,
     id: "climbing",

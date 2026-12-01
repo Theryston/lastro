@@ -1,4 +1,3 @@
-import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { formatLocalDateInput } from "../../shared/finance/local-date";
 import {
   reviewTransactionDraft,
@@ -8,7 +7,6 @@ import type { BankAccount } from "../bank-accounts/bank-account";
 import type {
   BankTransactionDirection,
   BankTransactionInput,
-  BankTransactionKind,
   OrdinaryBankTransactionRecord,
 } from "./bank-transaction";
 
@@ -30,7 +28,7 @@ export function createBankTransactionEditDraft(
   return {
     amount: `${cents.slice(0, -2)},${cents.slice(-2)}`,
     description: transaction.description,
-    category: transaction.category,
+    category: transaction.category ?? "",
     accountId: transaction.accountId,
     date: formatLocalDateInput(transaction.movementDate),
   };
@@ -44,14 +42,6 @@ export function getSelectedAccount(
   return accounts.find((account) => account.id === accountId);
 }
 
-function getTransactionKind(
-  direction: BankTransactionDirection,
-  category: string,
-): BankTransactionKind | undefined {
-  if (direction === "credit") return { direction, category: "transfers" };
-  if (isExpenseCategory(category)) return { direction, category };
-}
-
 export function reviewBankTransaction(
   direction: BankTransactionDirection,
   draft: BankTransactionDraft,
@@ -63,12 +53,10 @@ export function reviewBankTransaction(
     draft,
     bankTransactionEntryLabels[direction].date,
   );
-  const kind = getTransactionKind(direction, draft.category);
   const account = getSelectedAccount(accounts, draft.accountId);
 
-  if (!reviewed.fields || !kind || !account) {
+  if (!reviewed.fields || !account) {
     const errors: BankTransactionFieldErrors = { ...reviewed.errors };
-    if (!kind) errors.category = "Select an expense category.";
     if (!account) {
       errors.accountId =
         direction === "credit"
@@ -81,7 +69,8 @@ export function reviewBankTransaction(
   const { date: movementDate, ...fields } = reviewed.fields;
   return {
     transaction: {
-      ...kind,
+      direction,
+      category: draft.category || undefined,
       ...fields,
       accountId: account.id,
       movementDate,

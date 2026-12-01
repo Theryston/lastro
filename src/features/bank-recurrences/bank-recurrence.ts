@@ -1,4 +1,3 @@
-import type { ExpenseCategory } from "../../shared/finance/expense-category";
 import { isLocalDateKey } from "../../shared/finance/local-date";
 import { getRecurrenceDates } from "../../shared/finance/recurrence-calendar";
 import type { RecurrenceTerms } from "../../shared/finance/recurrence-terms";
@@ -6,6 +5,7 @@ import type {
   BankRecurrenceChargeLink,
   BankTransaction,
 } from "../bank-transactions/bank-transaction";
+import type { CategoryId } from "../categories/category";
 
 export {
   getRecurrenceFrequencyLabel as getBankRecurrenceFrequencyLabel,
@@ -32,7 +32,7 @@ export type BankRecurrence = BankRecurrenceInput & {
 
 export type BankRecurrenceSkip = BankRecurrenceChargeLink & {
   id: string;
-  category: ExpenseCategory;
+  category?: CategoryId;
 };
 
 export type BankRecurrenceCharge = Omit<

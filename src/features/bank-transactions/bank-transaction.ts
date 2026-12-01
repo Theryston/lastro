@@ -1,13 +1,6 @@
-import {
-  getExpenseCategoryLabel,
-  type ExpenseCategory,
-} from "../../shared/finance/expense-category";
+import type { CategoryId } from "../categories/category";
 
 export type BankTransactionDirection = "credit" | "debit";
-
-export type BankTransactionKind =
-  | { direction: "credit"; category: "transfers" }
-  | { direction: "debit"; category: ExpenseCategory };
 
 type BankMovementInput = {
   accountId: string;
@@ -16,7 +9,10 @@ type BankMovementInput = {
   movementDate: string;
 };
 
-export type BankTransactionInput = BankMovementInput & BankTransactionKind;
+export type BankTransactionInput = BankMovementInput & {
+  direction: BankTransactionDirection;
+  category?: CategoryId;
+};
 
 export type BankRecurrenceChargeLink = {
   recurrenceId: string;
@@ -44,7 +40,10 @@ export type OrdinaryBankTransactionRecord = BankTransactionInput & {
   statementPayment?: never;
 } & (
     | { recurrenceCharge?: undefined }
-    | { direction: "debit"; recurrenceCharge: BankRecurrenceChargeLink }
+    | {
+        direction: "debit";
+        recurrenceCharge: BankRecurrenceChargeLink;
+      }
   );
 
 export type BankTransactionRecord =
@@ -60,14 +59,6 @@ export type StatementPaymentDebit = BankTransaction &
 
 export function getTransactionTypeLabel(direction: BankTransactionDirection) {
   return direction === "credit" ? "Received transfer" : "One-off expense";
-}
-
-export function getTransactionCategoryLabel(
-  category: BankTransactionInput["category"],
-) {
-  return category === "transfers"
-    ? "Transfers"
-    : getExpenseCategoryLabel(category);
 }
 
 export function getSignedAmountInCents(

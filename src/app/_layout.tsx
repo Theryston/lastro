@@ -8,10 +8,13 @@ import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState, StatusBar, Text, View } from "react-native";
 
+import { recoverPendingCategoryDeletion } from "../features/categories/category-deletion";
+import { useCategoryDeletionPending } from "../features/categories/category-storage";
 import { getCreditCardRecurrenceStorage } from "../features/credit-card-recurrences/credit-card-recurrence-collection";
 import { processDueCreditCardRecurrences } from "../features/credit-card-recurrences/credit-card-recurrence-posting";
 import { useCreditCardRecurrences } from "../features/credit-card-recurrences/use-credit-card-recurrences";
 import { getAppPersistence } from "../shared/persistence/local-database";
+import { Button } from "../shared/ui/button";
 import colors from "../shared/ui/colors.json";
 import { useLocalToday } from "../shared/ui/use-local-today";
 
@@ -34,24 +37,89 @@ export default function RootLayout() {
   const [databaseStatus, setDatabaseStatus] = useState<
     "loading" | "ready" | "failed"
   >("loading");
+  const [storageAttempt, setStorageAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void recoverPendingCategoryDeletion().then(
+      () => {
+        if (!cancelled) setDatabaseStatus("ready");
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        console.error("Lastro could not open its database.", error);
+        setDatabaseStatus("failed");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [storageAttempt]);
+
+  if (databaseStatus === "failed") {
+    return (
+      <View className="flex-1 items-center justify-center gap-4 bg-paper p-section">
+        <Text
+          accessibilityRole="alert"
+          className="font-body text-body text-ink"
+        >
+          Could not open local storage.
+        </Text>
+        <Button
+          label="Try again"
+          onPress={() => {
+            setDatabaseStatus("loading");
+            setStorageAttempt((attempt) => attempt + 1);
+          }}
+        />
+      </View>
+    );
+  }
+
+  if (databaseStatus === "loading" || (!fontsLoaded && !fontError)) {
+    return <View className="flex-1 bg-paper" />;
+  }
+
+  return (
+    <>
+      <StatusBar barStyle="dark-content" />
+      <ScheduledCardPosting />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.paper },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="add-account" />
+        <Stack.Screen name="add-credit-card" />
+        <Stack.Screen name="add-transaction" />
+        <Stack.Screen name="bank-accounts/[accountId]" />
+        <Stack.Screen name="bank-statement" />
+        <Stack.Screen name="bank-recurrences/[recurrenceId]" />
+        <Stack.Screen name="bank-recurrences/[recurrenceId]/charges/[scheduledDate]" />
+        <Stack.Screen name="bank-transactions/[transactionId]" />
+        <Stack.Screen name="bank-transactions/[transactionId]/edit" />
+        <Stack.Screen name="credit-card-purchases/[purchaseId]" />
+        <Stack.Screen name="statement-payment-details/[paymentId]" />
+        <Stack.Screen name="statement-payments/[cardId]/[month]" />
+        <Stack.Screen name="credit-card-recurrences/[recurrenceId]" />
+        <Stack.Screen name="credit-card-recurrences/[recurrenceId]/charges/[scheduledDate]" />
+      </Stack>
+    </>
+  );
+}
+
+function ScheduledCardPosting() {
   const today = useLocalToday();
   const schedules = useCreditCardRecurrences();
   // A new schedule may have a first charge pending on the current day.
   const scheduleCount =
     schedules.status === "ready" ? schedules.recurrences.length : undefined;
+  const deletionPending = useCategoryDeletionPending();
 
   useEffect(() => {
-    void getAppPersistence().then(
-      () => setDatabaseStatus("ready"),
-      (error: unknown) => {
-        console.error("Lastro could not open its database.", error);
-        setDatabaseStatus("failed");
-      },
-    );
-  }, []);
-
-  useEffect(() => {
-    if (databaseStatus !== "ready" || scheduleCount === 0) return;
+    if (deletionPending || scheduleCount === 0) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -78,50 +146,7 @@ export default function RootLayout() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [databaseStatus, scheduleCount, today]);
+  }, [deletionPending, scheduleCount, today]);
 
-  if (databaseStatus === "failed") {
-    return (
-      <View className="flex-1 items-center justify-center bg-paper p-section">
-        <Text
-          accessibilityRole="alert"
-          className="font-body text-body text-ink"
-        >
-          Could not open local storage.
-        </Text>
-      </View>
-    );
-  }
-
-  if (databaseStatus === "loading" || (!fontsLoaded && !fontError)) {
-    return <View className="flex-1 bg-paper" />;
-  }
-
-  return (
-    <>
-      <StatusBar barStyle="dark-content" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.paper },
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="add-account" />
-        <Stack.Screen name="add-credit-card" />
-        <Stack.Screen name="add-transaction" />
-        <Stack.Screen name="bank-accounts/[accountId]" />
-        <Stack.Screen name="bank-statement" />
-        <Stack.Screen name="bank-recurrences/[recurrenceId]" />
-        <Stack.Screen name="bank-recurrences/[recurrenceId]/charges/[scheduledDate]" />
-        <Stack.Screen name="bank-transactions/[transactionId]" />
-        <Stack.Screen name="bank-transactions/[transactionId]/edit" />
-        <Stack.Screen name="credit-card-purchases/[purchaseId]" />
-        <Stack.Screen name="statement-payment-details/[paymentId]" />
-        <Stack.Screen name="statement-payments/[cardId]/[month]" />
-        <Stack.Screen name="credit-card-recurrences/[recurrenceId]" />
-        <Stack.Screen name="credit-card-recurrences/[recurrenceId]/charges/[scheduledDate]" />
-      </Stack>
-    </>
-  );
+  return null;
 }

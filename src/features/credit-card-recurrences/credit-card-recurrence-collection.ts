@@ -1,4 +1,3 @@
-import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
@@ -8,14 +7,20 @@ import {
 } from "../../shared/finance/local-date";
 import { validateRecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
+import {
+  getCategoryCollectionForPersistence,
+  requireActiveCategory,
+  runCategoryRecurrenceCommand,
+  type CategoryCollection,
+} from "../categories/category-collection";
 import {
   getCreditCardCollection,
   type CreditCardCollection,
 } from "../credit-cards/credit-card-collection";
 import {
   getCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
+  saveRecurringCreditCardPurchase,
   type CreditCardPurchaseCollection,
 } from "../credit-cards/credit-card-purchase-collection";
 import {
@@ -26,15 +31,27 @@ import {
   type CreditCardRecurrenceInput,
 } from "./credit-card-recurrence";
 
+type CreditCardRecurrenceUtils = {
+  getCategories: () => CategoryCollection;
+};
+
 export function createCreditCardRecurrenceCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
 ) {
   return createCollection(
-    persistedCollectionOptions<CreditCardRecurrence, string>({
+    persistedCollectionOptions<
+      CreditCardRecurrence,
+      string,
+      never,
+      CreditCardRecurrenceUtils
+    >({
       id: "credit-card-recurrences",
       getKey: ({ id }) => id,
       persistence,
       schemaVersion: 1,
+      utils: {
+        getCategories: () => getCategoryCollectionForPersistence(persistence),
+      },
     }),
   );
 }
@@ -77,7 +94,7 @@ export function registerCreditCardRecurrence(
   input: CreditCardRecurrenceInput,
   today = getLocalDateKey(),
 ) {
-  return runCollectionCommand(recurrences, async () => {
+  return runCategoryRecurrenceCommand(recurrences, async (categories) => {
     if (!isLocalDateKey(today)) throw new Error("Enter a valid date.");
 
     let recurrence: CreditCardRecurrence | undefined = recurrences.get(id);
@@ -87,6 +104,7 @@ export function registerCreditCardRecurrence(
         throw new Error("Enter valid fixed cost details.");
       }
       validateRecurrenceTerms(input, today);
+      requireActiveCategory(categories, input.category);
 
       recurrence = { ...input, id, description: input.description.trim() };
       await recurrences
@@ -119,7 +137,7 @@ export function postCreditCardRecurrenceCharge(
   purchases: CreditCardPurchaseCollection,
   charge: CreditCardRecurrenceCharge & { status: "expected" },
 ) {
-  return saveCreditCardPurchase(
+  return saveRecurringCreditCardPurchase(
     purchases,
     getCreditCardRecurrencePurchase(charge),
   );

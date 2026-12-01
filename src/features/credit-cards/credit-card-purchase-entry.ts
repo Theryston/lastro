@@ -1,4 +1,3 @@
-import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { getLocalDateKey } from "../../shared/finance/local-date";
 import {
   reviewTransactionDraft,
@@ -41,13 +40,9 @@ export function reviewCreditCardPurchase(
     purchaseDateLabel,
     getLocalDateKey(today),
   );
-  const category = isExpenseCategory(draft.category)
-    ? draft.category
-    : undefined;
   const card = getSelectedCreditCard(cards, draft.cardId);
-  if (!reviewed.fields || !category || !card) {
+  if (!reviewed.fields || !card) {
     const errors: CreditCardPurchaseErrors = { ...reviewed.errors };
-    if (!category) errors.category = "Select an expense category.";
     if (!card) errors.cardId = "Select a credit card.";
     return { errors };
   }
@@ -61,7 +56,7 @@ export function reviewCreditCardPurchase(
     purchase: {
       cardId: card.id,
       ...fields,
-      category,
+      category: draft.category || undefined,
       purchaseDate,
     },
     closingDate,

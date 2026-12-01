@@ -1,14 +1,9 @@
-import {
-  getExpenseCategoryLabel,
-  type ExpenseCategory,
-} from "../../shared/finance/expense-category";
 import { formatBrlAmount } from "../../shared/finance/format-brl-amount";
-import {
-  getRecurrenceFrequencyLabel,
-  type RecurrenceFrequency,
-} from "../../shared/finance/recurrence-calendar";
+import { getRecurrenceFrequencyLabel } from "../../shared/finance/recurrence-calendar";
+import type { RecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import { formatDateOnly } from "../../shared/ui/local-date";
 import { TransactionSummary } from "../../shared/ui/transaction-panels";
+import { CategoryValue } from "../categories/category-value";
 
 export function FixedCostSummary({ amountInCents }: { amountInCents: number }) {
   return (
@@ -20,18 +15,16 @@ export function FixedCostSummary({ amountInCents }: { amountInCents: number }) {
 }
 
 export function getFixedCostTermFields(
-  recurrence: {
-    description: string;
-    category: ExpenseCategory;
-    frequency: RecurrenceFrequency;
-    firstScheduledDate: string;
-  },
+  recurrence: RecurrenceTerms,
   source: { label: string; value: string },
 ) {
   return [
     { label: "Description", value: recurrence.description },
     source,
-    { label: "Category", value: getExpenseCategoryLabel(recurrence.category) },
+    {
+      label: "Category",
+      value: <CategoryValue categoryId={recurrence.category} />,
+    },
     {
       label: "Frequency",
       value: getRecurrenceFrequencyLabel(recurrence.frequency),

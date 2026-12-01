@@ -1,11 +1,13 @@
 import { formatLocalDateInput } from "../../shared/finance/local-date";
 import { testCollectionReopen } from "../../shared/persistence/test-collection-reopen.android-test";
+import { resolveCategory } from "../categories/category";
+import { createCategory } from "../categories/category-collection";
 import { getAvailableCreditByCard } from "../credit-cards/credit-card";
 import { createCreditCardCollection } from "../credit-cards/credit-card-collection";
 import { getPostedCreditCardPurchases } from "../credit-cards/credit-card-purchase";
 import {
   createCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
+  saveOneOffCreditCardPurchase,
 } from "../credit-cards/credit-card-purchase-collection";
 import { getCreditCardStatement } from "../credit-cards/credit-card-statement";
 import { getMonthlyFixedCosts } from "../fixed-costs/monthly-fixed-costs";
@@ -63,6 +65,7 @@ function createTestStorage(
         cards.cleanup(),
         recurrences.cleanup(),
         purchases.cleanup(),
+        recurrences.utils.getCategories().cleanup(),
       ]);
     },
   };
@@ -247,13 +250,58 @@ export function testCreditCardRecurrenceSaveReopen() {
   );
 }
 
+export function testUncategorizedCreditCardRecurrenceSaveReopen() {
+  const today = "2028-02-25";
+  const recurrenceId = "swimming";
+  const reviewed = reviewCreditCardRecurrence(
+    {
+      cardId: card.id,
+      amount: "12,00",
+      description: "Swimming",
+      category: "",
+      frequency: "monthly",
+      date: formatLocalDateInput(today),
+    },
+    [card],
+    today,
+  );
+  if (!reviewed.recurrence) {
+    throw new Error("A card recurrence without a category must be reviewable.");
+  }
+  const input = reviewed.recurrence;
+
+  return testCollectionReopen(
+    "lastro-uncategorized-card-recurrence-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(storage, recurrenceId, input, today);
+    },
+    ({ recurrences, purchases }) => {
+      const recurrence = recurrences.get(recurrenceId);
+      const posted = getPostedCreditCardPurchases(purchases.toArray);
+      if (
+        !recurrence ||
+        recurrence.category !== undefined ||
+        posted.length !== 1 ||
+        posted[0]?.recurrenceCharge?.recurrenceId !== recurrenceId ||
+        posted[0].category !== undefined
+      ) {
+        throw new Error(
+          "An uncategorized series and its first automatic purchase must reopen without a category.",
+        );
+      }
+    },
+  );
+}
+
 export function testFutureCreditCardRecurrenceSaveReopen() {
   const today = "2028-01-01";
   const terms = {
     cardId: card.id,
     amountInCents: 5_000,
     description: "Music lessons",
-    category: "other",
+    category: "subscriptions",
   } as const;
 
   return testCollectionReopen(
@@ -351,7 +399,7 @@ export function testCreditCardRecurrenceCatchUpReopen() {
   const terms = {
     cardId: card.id,
     description: "Class subscription",
-    category: "other",
+    category: "subscriptions",
     frequency: "monthly",
   } as const;
 
@@ -477,7 +525,7 @@ export function testCreditCardRecurrenceCategoryChangeReopen() {
         {
           cardId: card.id,
           description: "Class subscription",
-          category: "other",
+          category: "subscriptions",
           amountInCents: 1_200,
           frequency: "weekly",
           firstScheduledDate: "2028-01-18",
@@ -510,7 +558,8 @@ export function testCreditCardRecurrenceCategoryChangeReopen() {
         history[0]?.scheduledDate !== changedOn ||
         history[1]?.scheduledDate !== "2028-01-18" ||
         history.some(
-          (charge) => charge.status !== "posted" || charge.category !== "other",
+          (charge) =>
+            charge.status !== "posted" || charge.category !== "subscriptions",
         ) ||
         nextCharge?.scheduledDate !== nextDate ||
         nextCharge.category !== "physical-activity"
@@ -533,6 +582,132 @@ export function testCreditCardRecurrenceCategoryChangeReopen() {
       ) {
         throw new Error(
           "Automatic posting must use the new category on the next charge, and the statement must recover it.",
+        );
+      }
+    },
+  );
+}
+
+export function testOptionalCreditCardRecurrenceCategoryChangeReopen() {
+  const recurrenceId = "swimming";
+  const firstDate = "2028-02-18";
+  const changedOn = "2028-02-25";
+  const nextSkippedDate = "2028-03-03";
+  const clearedOn = "2028-03-10";
+  const nextDate = "2028-03-17";
+  let categoryId: string;
+
+  return testCollectionReopen(
+    "lastro-optional-card-recurrence-category-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        recurrenceId,
+        {
+          cardId: card.id,
+          description: "Swimming",
+          amountInCents: 1_200,
+          frequency: "weekly",
+          firstScheduledDate: firstDate,
+        },
+        firstDate,
+      );
+      for (const scheduledDate of [changedOn, nextSkippedDate]) {
+        await correctCreditCardRecurrenceCharge(
+          storage,
+          { recurrenceId, scheduledDate },
+          "skip",
+          firstDate,
+        );
+      }
+
+      const created = await createCategory(
+        storage.recurrences.utils.getCategories(),
+        {
+          name: "Swimming lessons",
+          icon: "dumbbell",
+        },
+      );
+      if (!("category" in created)) throw new Error(created.error);
+      categoryId = created.category.id;
+      await changeCreditCardRecurrenceCategory(
+        storage,
+        recurrenceId,
+        categoryId,
+        changedOn,
+      );
+    },
+    async (storage) => {
+      const { recurrences, purchases } = storage;
+      const recurrence = recurrences.get(recurrenceId);
+      const categories = recurrences.utils.getCategories();
+      await categories.preload();
+      const assigned = resolveCategory(
+        categories.toArray,
+        recurrence?.category,
+      );
+      if (
+        !recurrence ||
+        assigned?.name !== "Swimming lessons" ||
+        assigned.icon !== "dumbbell"
+      ) {
+        throw new Error(
+          "An assigned custom series category must resolve after reopening.",
+        );
+      }
+      const history = getCreditCardRecurrenceHistory(
+        recurrence,
+        purchases.toArray,
+      );
+      if (
+        history.length !== 3 ||
+        history[0]?.status !== "skipped" ||
+        history[1]?.status !== "skipped" ||
+        history[2]?.status !== "posted" ||
+        history.some(({ category }) => category !== undefined)
+      ) {
+        throw new Error(
+          "Recorded category-less purchases and skips must remain uncategorized.",
+        );
+      }
+
+      for (const scheduledDate of [changedOn, nextSkippedDate]) {
+        await correctCreditCardRecurrenceCharge(
+          storage,
+          { recurrenceId, scheduledDate },
+          "restore",
+          clearedOn,
+        );
+      }
+      await changeCreditCardRecurrenceCategory(
+        storage,
+        recurrenceId,
+        undefined,
+        clearedOn,
+      );
+      await processDueCreditCardRecurrences(storage, nextDate);
+    },
+    ({ recurrences, purchases }) => {
+      const recurrence = recurrences.get(recurrenceId);
+      const posted = getPostedCreditCardPurchases(purchases.toArray);
+      const byDate = new Map(
+        posted.map((purchase) => [purchase.purchaseDate, purchase]),
+      );
+      if (
+        !recurrence ||
+        recurrence.category !== undefined ||
+        posted.length !== 5 ||
+        !byDate.has(changedOn) ||
+        byDate.get(changedOn)?.category !== undefined ||
+        byDate.get(nextSkippedDate)?.category !== categoryId ||
+        byDate.get(clearedOn)?.category !== categoryId ||
+        !byDate.has(nextDate) ||
+        byDate.get(nextDate)?.category !== undefined
+      ) {
+        throw new Error(
+          "Restoring due skips and clearing the category must use the assignment effective on each charge date.",
         );
       }
     },
@@ -707,7 +882,7 @@ export function testCreditCardRecurrenceRemovalReopen() {
       await correctCreditCardRecurrenceCharge(storage, charge, "remove", today);
       assertCorrectionTotals(storage, today, [0n, 0n, 7_000n, 0n, 0]);
 
-      await saveCreditCardPurchase(storage.purchases, {
+      await saveOneOffCreditCardPurchase(storage.purchases, {
         ...purchase,
         id: "manual-correction",
         purchaseDate: today,
@@ -751,7 +926,7 @@ export function testFutureCreditCardRecurrenceRestoreReopen() {
         {
           cardId: card.id,
           description: "Swimming",
-          category: "other",
+          category: "subscriptions",
           amountInCents: 1_200,
           frequency: "monthly",
           firstScheduledDate: charge.scheduledDate,
@@ -858,7 +1033,7 @@ export function testDueCreditCardRecurrenceRestoreReopen() {
         {
           cardId: card.id,
           description: "Swimming",
-          category: "other",
+          category: "subscriptions",
           amountInCents: 1_200,
           frequency: "monthly",
           firstScheduledDate: charge.scheduledDate,
@@ -886,7 +1061,7 @@ export function testDueCreditCardRecurrenceRestoreReopen() {
       await changeCreditCardRecurrenceCategory(
         storage,
         charge.recurrenceId,
-        "other",
+        "subscriptions",
         endedOn,
       );
       await endCreditCardRecurrence(storage, charge.recurrenceId, endedOn);

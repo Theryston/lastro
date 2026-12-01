@@ -10,6 +10,8 @@ import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import { formatDateOnly } from "../../shared/ui/local-date";
 import { TransactionRow } from "../../shared/ui/transaction-row";
+import { CategoryIcon } from "../categories/category-icon";
+import { useCategoryResolver } from "../categories/category-storage";
 import type { CreditCardRecurrence } from "../credit-card-recurrences/credit-card-recurrence";
 import { getCreditCardRecurrenceChargeHref } from "../credit-card-recurrences/credit-card-recurrence-routes";
 import { formatCreditCardAmount } from "./credit-card";
@@ -80,6 +82,7 @@ export function CreditCardStatementTransactions({
   recurrences: readonly CreditCardRecurrence[];
 }) {
   const router = useRouter();
+  const resolveCategory = useCategoryResolver();
   const frequencies = new Map(
     recurrences.map(({ id, frequency }) => [id, frequency]),
   );
@@ -131,14 +134,28 @@ export function CreditCardStatementTransactions({
               const frequency = recurrenceCharge
                 ? frequencies.get(recurrenceCharge.recurrenceId)
                 : undefined;
+              const category = resolveCategory(purchase.category);
 
               return (
                 <TransactionRow
                   key={purchase.id}
                   title={purchase.description}
-                  detail={formatChargeDetail(purchase.purchaseDate, frequency)}
+                  detail={[
+                    formatChargeDetail(purchase.purchaseDate, frequency),
+                    category?.name,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   amount={formatCreditCardAmount(purchase.amountInCents)}
-                  icon={recurrenceCharge ? recurrenceIcon : purchaseIcon}
+                  icon={
+                    category ? (
+                      <CategoryIcon icon={category.icon} />
+                    ) : recurrenceCharge ? (
+                      recurrenceIcon
+                    ) : (
+                      purchaseIcon
+                    )
+                  }
                   onPress={() => router.push(href)}
                 />
               );

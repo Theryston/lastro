@@ -1,6 +1,6 @@
 import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import { getLocalDateKey } from "../../shared/finance/local-date";
-import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
+import { runCategoryRecurrenceCommand } from "../categories/category-collection";
 import { type CreditCardPurchaseCollection } from "../credit-cards/credit-card-purchase-collection";
 import {
   getDueCreditCardRecurrenceCharges,
@@ -18,7 +18,7 @@ export function processDueCreditCardRecurrences(
   }: Pick<CreditCardRecurrenceStorage, "recurrences" | "purchases">,
   today = getLocalDateKey(),
 ) {
-  return runCollectionCommand(recurrences, () =>
+  return runCategoryRecurrenceCommand(recurrences, () =>
     postDueCreditCardRecurrenceCharges(purchases, recurrences.toArray, today),
   );
 }

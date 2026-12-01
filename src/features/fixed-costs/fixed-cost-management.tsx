@@ -1,13 +1,10 @@
 import { useRef, useState } from "react";
 import { Alert, View } from "react-native";
 
-import {
-  expenseCategoryOptions,
-  isExpenseCategory,
-  type ExpenseCategory,
-} from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
-import { FieldError, SelectField } from "../../shared/ui/select-field";
+import { FieldError } from "../../shared/ui/select-field";
+import type { CategoryId } from "../categories/category";
+import { CategoryField } from "../categories/category-field";
 
 type ManagementAction = "category" | "end";
 
@@ -17,26 +14,28 @@ export function FixedCostManagement({
   onChangeCategory,
   onEnd,
 }: {
-  currentCategory: ExpenseCategory;
+  currentCategory?: CategoryId;
   endMessage: string;
-  onChangeCategory: (category: ExpenseCategory) => Promise<void>;
+  onChangeCategory: (category: CategoryId | undefined) => Promise<void>;
   onEnd: () => Promise<void>;
 }) {
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [category, setCategory] = useState<ExpenseCategory>();
-  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categoryEdit, setCategoryEdit] = useState<{ category?: CategoryId }>();
   const [error, setError] = useState<string>();
 
   function openCategoryEditor() {
     setError(undefined);
-    setCategory(currentCategory);
-    setCategoryOpen(true);
+    setCategoryEdit({ category: currentCategory });
   }
 
   function closeCategoryEditor() {
-    setCategory(undefined);
-    setCategoryOpen(false);
+    setCategoryEdit(undefined);
+    setError(undefined);
+  }
+
+  function selectCategory(category?: CategoryId) {
+    setCategoryEdit({ category });
     setError(undefined);
   }
 
@@ -47,8 +46,8 @@ export function FixedCostManagement({
     setIsSaving(true);
     setError(undefined);
     try {
-      if (action === "category" && category) {
-        await onChangeCategory(category);
+      if (action === "category" && categoryEdit) {
+        await onChangeCategory(categoryEdit.category);
         closeCategoryEditor();
       } else if (action === "end") {
         await onEnd();
@@ -85,7 +84,7 @@ export function FixedCostManagement({
   return (
     <View className="gap-2">
       <FieldError message={error} />
-      {category === undefined ? (
+      {!categoryEdit ? (
         <>
           <Button
             label="Change category"
@@ -102,24 +101,14 @@ export function FixedCostManagement({
         </>
       ) : (
         <>
-          <SelectField
-            label="Category"
-            placeholder="Select a category"
-            options={expenseCategoryOptions}
-            value={category}
-            open={categoryOpen}
+          <CategoryField
+            value={categoryEdit.category}
             disabled={isSaving}
-            onToggle={() => setCategoryOpen((open) => !open)}
-            onSelect={(value) => {
-              if (!isExpenseCategory(value)) return;
-              setCategory(value);
-              setCategoryOpen(false);
-              setError(undefined);
-            }}
+            onSelect={selectCategory}
           />
           <Button
             label={isSaving ? "Saving category…" : "Save category"}
-            disabled={isSaving || category === currentCategory}
+            disabled={isSaving || categoryEdit.category === currentCategory}
             onPress={() => void save("category")}
           />
           <Button

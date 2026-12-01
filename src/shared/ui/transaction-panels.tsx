@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from "react";
+import type { PropsWithChildren, ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { BackLink } from "./back-link";
@@ -73,7 +73,7 @@ export function TransactionSummary({
 export function TransactionFields({
   rows,
 }: {
-  rows: readonly { label: string; value: string }[];
+  rows: readonly { label: string; value: ReactNode }[];
 }) {
   return (
     <Card>
@@ -83,9 +83,13 @@ export function TransactionFields({
           className={`flex-row items-start justify-between gap-3 py-2 ${index === 0 ? "" : "border-t border-line"}`}
         >
           <Text className="shrink font-body text-body text-muted">{label}</Text>
-          <Text className="max-w-[60%] shrink text-right font-emphasis text-body text-ink">
-            {value}
-          </Text>
+          {typeof value === "string" ? (
+            <Text className="max-w-[60%] shrink text-right font-emphasis text-body text-ink">
+              {value}
+            </Text>
+          ) : (
+            <View className="max-w-[60%] shrink">{value}</View>
+          )}
         </View>
       ))}
     </Card>

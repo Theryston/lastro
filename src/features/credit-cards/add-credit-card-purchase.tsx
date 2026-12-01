@@ -3,10 +3,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { BackHandler, Keyboard, Text, View } from "react-native";
 
-import {
-  expenseCategoryOptions,
-  getExpenseCategoryLabel,
-} from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
 import {
   formatDateOnly,
@@ -22,11 +18,14 @@ import {
   TransactionPage,
   TransactionSummary,
 } from "../../shared/ui/transaction-panels";
+import type { CategoryId } from "../categories/category";
+import { CategoryField } from "../categories/category-field";
+import { CategoryValue } from "../categories/category-value";
 import { formatCreditCardAmount, getCreditCardNames } from "./credit-card";
 import type { CreditCardPurchaseInput } from "./credit-card-purchase";
 import {
   getCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
+  saveOneOffCreditCardPurchase,
 } from "./credit-card-purchase-collection";
 import {
   getSelectedCreditCard,
@@ -35,6 +34,7 @@ import {
   type CreditCardPurchaseDraft,
   type CreditCardPurchaseErrors,
 } from "./credit-card-purchase-entry";
+import { useCreditCardPurchases } from "./use-credit-card-purchases";
 import { useCreditCards } from "./use-credit-cards";
 
 type ReviewedPurchase = {
@@ -47,13 +47,31 @@ type ReviewedPurchase = {
 type Stage =
   { kind: "form" } | (ReviewedPurchase & { kind: "review" | "confirmation" });
 
-type ChoiceField = "category" | "cardId";
-
 const cardMessages = {
   loading: "Loading credit cards…",
   failed: "Could not load credit cards.",
   ready: "No credit cards yet.",
 };
+
+function RecordedPurchaseCategory({
+  purchaseId,
+  initialCategory,
+}: {
+  purchaseId: string;
+  initialCategory?: CategoryId;
+}) {
+  const state = useCreditCardPurchases();
+  const savedPurchase =
+    state.status === "ready"
+      ? state.purchases.find(({ id }) => id === purchaseId)
+      : undefined;
+
+  return (
+    <CategoryValue
+      categoryId={savedPurchase ? savedPurchase.category : initialCategory}
+    />
+  );
+}
 
 export function AddCreditCardPurchase({
   draft,
@@ -74,7 +92,7 @@ export function AddCreditCardPurchase({
   const namesByCard = getCreditCardNames(savedCards);
   const [id] = useState(randomUUID);
   const [stage, setStage] = useState<Stage>({ kind: "form" });
-  const [openField, setOpenField] = useState<ChoiceField>();
+  const [cardOptionsOpen, setCardOptionsOpen] = useState(false);
   const [errors, setErrors] = useState<CreditCardPurchaseErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -109,16 +127,6 @@ export function AddCreditCardPurchase({
     }));
   }
 
-  function toggleOptions(field: ChoiceField) {
-    Keyboard.dismiss();
-    setOpenField((current) => (current === field ? undefined : field));
-  }
-
-  function selectOption(field: ChoiceField, value: string) {
-    changeField(field, value);
-    setOpenField(undefined);
-  }
-
   function reviewPurchase() {
     const result = reviewCreditCardPurchase(draft, savedCards, new Date());
     if ("errors" in result) {
@@ -127,7 +135,7 @@ export function AddCreditCardPurchase({
     }
 
     Keyboard.dismiss();
-    setOpenField(undefined);
+    setCardOptionsOpen(false);
     setSaveError(false);
     setStage({
       kind: "review",
@@ -147,7 +155,10 @@ export function AddCreditCardPurchase({
 
     try {
       const purchases = await getCreditCardPurchaseCollection();
-      await saveCreditCardPurchase(purchases, { id, ...reviewed.purchase });
+      await saveOneOffCreditCardPurchase(purchases, {
+        id,
+        ...reviewed.purchase,
+      });
       saveStatus.current = "saved";
       setStage({ ...reviewed, kind: "confirmation" });
     } catch (error: unknown) {
@@ -170,15 +181,9 @@ export function AddCreditCardPurchase({
             errors={errors}
             onChange={changeField}
           />
-          <SelectField
-            label="Category"
-            placeholder="Select a category"
-            options={expenseCategoryOptions}
-            value={draft.category}
-            open={openField === "category"}
-            onToggle={() => toggleOptions("category")}
-            onSelect={(value) => selectOption("category", value)}
-            error={errors.category}
+          <CategoryField
+            value={draft.category || undefined}
+            onSelect={(value) => changeField("category", value ?? "")}
           />
           {paymentMethod}
           <SelectField
@@ -189,10 +194,16 @@ export function AddCreditCardPurchase({
               label: namesByCard.get(card.id) ?? card.name,
             }))}
             value={selectedCard?.id ?? ""}
-            open={openField === "cardId"}
+            open={cardOptionsOpen}
             disabled={savedCards.length <= 1}
-            onToggle={() => toggleOptions("cardId")}
-            onSelect={(value) => selectOption("cardId", value)}
+            onToggle={() => {
+              Keyboard.dismiss();
+              setCardOptionsOpen((open) => !open);
+            }}
+            onSelect={(value) => {
+              changeField("cardId", value);
+              setCardOptionsOpen(false);
+            }}
             error={errors.cardId}
           />
           {savedCards.length === 0 && (
@@ -209,7 +220,7 @@ export function AddCreditCardPurchase({
                   variant="secondary"
                   onPress={() => {
                     Keyboard.dismiss();
-                    setOpenField(undefined);
+                    setCardOptionsOpen(false);
                     router.push({
                       pathname: "/add-credit-card",
                       params: { returnTo: "purchase" },
@@ -238,7 +249,17 @@ export function AddCreditCardPurchase({
   const { purchase, cardName, closingDate, statementMonth } = stage;
   const confirmed = stage.kind === "confirmation";
   const rows = [
-    { label: "Category", value: getExpenseCategoryLabel(purchase.category) },
+    {
+      label: "Category",
+      value: confirmed ? (
+        <RecordedPurchaseCategory
+          purchaseId={id}
+          initialCategory={purchase.category}
+        />
+      ) : (
+        <CategoryValue categoryId={purchase.category} />
+      ),
+    },
     { label: "Credit card", value: cardName },
     { label: purchaseDateLabel, value: formatDateOnly(purchase.purchaseDate) },
     { label: "Statement", value: formatDateOnlyMonth(closingDate) },

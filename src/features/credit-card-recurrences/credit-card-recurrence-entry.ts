@@ -24,9 +24,13 @@ export function reviewCreditCardRecurrence(
   | { errors?: never; recurrence: CreditCardRecurrenceInput } {
   const reviewed = reviewRecurrenceDraft(draft, today);
   const card = getSelectedCreditCard(cards, draft.cardId);
-  if (!card) {
-    return { errors: { ...reviewed.errors, cardId: "Select a credit card." } };
+  if (!card || !reviewed.terms) {
+    return {
+      errors: {
+        ...reviewed.errors,
+        ...(!card && { cardId: "Select a credit card." }),
+      },
+    };
   }
-  if (!reviewed.terms) return { errors: reviewed.errors };
   return { recurrence: { ...reviewed.terms, cardId: card.id } };
 }

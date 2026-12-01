@@ -3,9 +3,9 @@ import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence
 
 import { getLocalDateKey } from "../../shared/finance/local-date";
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import type { BankRecurrenceChargeLink } from "../bank-transactions/bank-transaction";
 import type { BankTransactionCollection } from "../bank-transactions/bank-transaction-collection";
+import { runCategoryRecurrenceCommand } from "../categories/category-collection";
 import {
   canReopenBankRecurrenceCharge,
   getBankRecurrenceCharge,
@@ -54,7 +54,7 @@ export function skipBankRecurrenceCharge(
   link: BankRecurrenceChargeLink,
   today = getLocalDateKey(),
 ) {
-  return runCollectionCommand(recurrences, async () => {
+  return runCategoryRecurrenceCommand(recurrences, async () => {
     await Promise.all([transactions.preload(), skips.preload()]);
 
     const { recurrenceId, scheduledDate } = link;
@@ -86,7 +86,7 @@ export function reopenBankRecurrenceCharge(
   link: BankRecurrenceChargeLink,
   today = getLocalDateKey(),
 ) {
-  return runCollectionCommand(recurrences, async () => {
+  return runCategoryRecurrenceCommand(recurrences, async () => {
     await Promise.all([transactions.preload(), skips.preload()]);
 
     const { recurrenceId, scheduledDate } = link;

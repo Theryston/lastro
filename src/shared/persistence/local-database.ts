@@ -1,13 +1,19 @@
 import { createExpoSQLitePersistence } from "@tanstack/expo-db-sqlite-persistence";
 import { randomUUID } from "expo-crypto";
-import { openDatabaseAsync } from "expo-sqlite";
+import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
 
-const migrations: readonly { version: number; sql?: string }[] = [
+import { initializeCategoryCatalog } from "../../features/categories/initialize-category-catalog";
+
+const migrations: readonly {
+  version: number;
+  run?: (transaction: SQLiteDatabase, previousVersion: number) => Promise<void>;
+}[] = [
   { version: 1 },
   // Statement payment debits extend bank transaction JSON without changing existing rows.
   { version: 2 },
   // Pending statement payment attempts use a separate persisted collection.
   { version: 3 },
+  { version: 4, run: initializeCategoryCatalog },
 ];
 
 function ensureSecureUuidAvailable() {
@@ -43,9 +49,7 @@ export async function openLocalDatabase(databaseName: string) {
         if (migration.version <= currentVersion) {
           continue;
         }
-        if (migration.sql) {
-          await transaction.execAsync(migration.sql);
-        }
+        await migration.run?.(transaction, currentVersion);
         await transaction.execAsync(
           `PRAGMA user_version = ${migration.version}`,
         );

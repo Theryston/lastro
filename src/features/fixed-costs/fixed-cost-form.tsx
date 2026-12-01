@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Keyboard, Text, View } from "react-native";
 
-import { expenseCategoryOptions } from "../../shared/finance/expense-category";
 import { parseLocalDateInput } from "../../shared/finance/local-date";
 import {
   isRecurrenceFrequency,
@@ -15,8 +14,10 @@ import {
   TransactionDateField,
   TransactionIdentityFields,
 } from "../../shared/ui/transaction-form-fields";
+import { CategoryField } from "../categories/category-field";
+
 type FixedCostFormDraft = TransactionDraft & { frequency: string };
-type ChoiceField = "source" | "category" | "frequency";
+type ChoiceField = "source" | "frequency";
 const repeatIntervals = {
   weekly: "week",
   monthly: "month",
@@ -66,15 +67,10 @@ export function FixedCostForm({
         errors={errors}
         onChange={onChange}
       />
-      <SelectField
-        label="Category"
-        placeholder="Select a category"
-        options={expenseCategoryOptions}
-        value={draft.category}
-        open={openField === "category"}
+      <CategoryField
+        value={draft.category || undefined}
         error={errors.category}
-        onToggle={() => toggleOptions("category")}
-        onSelect={(value) => selectOption("category", value)}
+        onSelect={(value) => onChange("category", value ?? "")}
       />
       {paymentMethod}
       <SelectField

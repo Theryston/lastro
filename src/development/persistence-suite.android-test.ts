@@ -1,5 +1,82 @@
 const cases = [
   {
+    name: "starter category catalog test",
+    run: async () =>
+      (
+        await import("../features/categories/category-catalog.android-test")
+      ).testStarterCategoryCatalogReopen(),
+  },
+  {
+    name: "custom category catalog test",
+    run: async () =>
+      (
+        await import("../features/categories/category-catalog.android-test")
+      ).testCustomCategoryCatalogReopen(),
+  },
+  {
+    name: "bank transaction categories test",
+    run: async () =>
+      (
+        await import("../features/bank-transactions/bank-transaction-category.android-test")
+      ).testBankTransactionCategoriesReopen(),
+  },
+  {
+    name: "category edits on saved bank transactions test",
+    run: async () =>
+      (
+        await import("../features/bank-transactions/bank-transaction-category.android-test")
+      ).testCategoryEditsOnSavedBankTransactionsReopen(),
+  },
+  {
+    name: "category catalog upgrade test",
+    run: async () =>
+      (
+        await import("../features/categories/category-upgrade.android-test")
+      ).testCategoryCatalogUpgradeReopen(),
+  },
+  {
+    name: "unused category deletion test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testUnusedCategoryDeletionReopen(),
+  },
+  {
+    name: "historical category deletion test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testHistoricalCategoryDeletionReopen(),
+  },
+  {
+    name: "active recurrence category deletion guard test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testActiveRecurrencesBlockCategoryDeletionReopen(),
+  },
+  {
+    name: "category replacement confirmation test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testCategoryReplacementConfirmationReopen(),
+  },
+  {
+    name: "bank and card category replacement test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testCategoryReplacementReopen(),
+  },
+  {
+    name: "interrupted category replacement test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testInterruptedCategoryReplacementReopen(),
+  },
+  {
     name: "bank recurrence archive test",
     run: async () =>
       (
@@ -19,6 +96,13 @@ const cases = [
       (
         await import("../features/bank-recurrences/bank-recurrence-management.android-test")
       ).testBankRecurrenceCategoryReopen(),
+  },
+  {
+    name: "optional bank recurrence category test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-management.android-test")
+      ).testOptionalBankRecurrenceCategoryReopen(),
   },
   {
     name: "bank recurrence skip test",
@@ -103,6 +187,13 @@ const cases = [
       (
         await import("../features/credit-cards/credit-card-purchase-collection.android-test")
       ).testCreditCardPurchaseDatabaseReopen(),
+  },
+  {
+    name: "one-off credit card purchase categories test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-purchase-collection.android-test")
+      ).testOneOffCreditCardPurchaseCategoriesReopen(),
   },
   {
     name: "credit card statement payment test",
@@ -236,6 +327,20 @@ const cases = [
       (
         await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
       ).testCreditCardRecurrenceCategoryChangeReopen(),
+  },
+  {
+    name: "uncategorized credit card recurrence save test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testUncategorizedCreditCardRecurrenceSaveReopen(),
+  },
+  {
+    name: "optional credit card recurrence category change test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testOptionalCreditCardRecurrenceCategoryChangeReopen(),
   },
   {
     name: "credit card recurrence end test",

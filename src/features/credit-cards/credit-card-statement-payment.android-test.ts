@@ -19,14 +19,14 @@ const card = {
   registrationOrder: 1,
 };
 
-const purchase: CreditCardPurchase = {
+const purchase = {
   id: "groceries",
   cardId: card.id,
   description: "Groceries",
   category: "groceries",
   purchaseDate: "2028-02-09",
   amountInCents: 10_000,
-};
+} as const satisfies CreditCardPurchase;
 
 const records: readonly CreditCardPurchaseRecord[] = [
   purchase,
