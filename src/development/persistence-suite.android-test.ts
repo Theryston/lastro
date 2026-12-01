@@ -35,6 +35,13 @@ const cases = [
       ).testMonthlyFixedCosts(),
   },
   {
+    name: "monthly card and bank fixed costs test",
+    run: async () =>
+      (
+        await import("../features/fixed-costs/monthly-fixed-costs.android-test")
+      ).testMonthlyCardAndBankFixedCosts(),
+  },
+  {
     name: "bank statement recurrence test",
     run: async () =>
       (
@@ -70,11 +77,39 @@ const cases = [
       ).testCreditCardDatabaseReopen(),
   },
   {
+    name: "credit card recurrence save test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceSaveReopen(),
+  },
+  {
+    name: "credit card recurrence interrupted posting test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceSaveAfterInterruptedPosting(),
+  },
+  {
+    name: "future credit card recurrence save test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testFutureCreditCardRecurrenceSaveReopen(),
+  },
+  {
     name: "credit card purchase persistence test",
     run: async () =>
       (
         await import("../features/credit-cards/credit-card-purchase-collection.android-test")
       ).testCreditCardPurchaseDatabaseReopen(),
+  },
+  {
+    name: "credit card statement forecast test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement.android-test")
+      ).testCreditCardStatementForecastReopen(),
   },
   {
     name: "bank transaction deletion test",
@@ -110,6 +145,55 @@ const cases = [
       (
         await import("../features/bank-recurrences/bank-recurrence-correction.android-test")
       ).testBankRecurrenceCorrectionReopen(),
+  },
+  {
+    name: "credit card recurrence catch-up test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceCatchUpReopen(),
+  },
+  {
+    name: "credit card recurrence category change test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceCategoryChangeReopen(),
+  },
+  {
+    name: "credit card recurrence end test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceEndReopen(),
+  },
+  {
+    name: "credit card recurrence skip test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceSkipReopen(),
+  },
+  {
+    name: "credit card recurrence removal test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceRemovalReopen(),
+  },
+  {
+    name: "future credit card recurrence restore test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testFutureCreditCardRecurrenceRestoreReopen(),
+  },
+  {
+    name: "due credit card recurrence restore test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testDueCreditCardRecurrenceRestoreReopen(),
   },
 ];
 

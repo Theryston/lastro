@@ -1,1 +1,1 @@
-export { default } from "../../features/bank-recurrences/monthly-fixed-costs-screen";
+export { default } from "../../features/fixed-costs/monthly-fixed-costs-screen";

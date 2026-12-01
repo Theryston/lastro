@@ -6,6 +6,7 @@ import colors from "../../shared/ui/colors.json";
 import { Page } from "../../shared/ui/page";
 import {
   CreditCardStatementDates,
+  CreditCardStatementForecast,
   CreditCardStatementMonthSelector,
   CreditCardStatementSummary,
 } from "./credit-card-statement-panels";
@@ -54,13 +55,10 @@ export default function CreditCardStatementScreen() {
                 />
               </Pressable>
             }
-          >
-            {state.statement.purchases.length === 0 && (
-              <Text className="mt-2 font-body text-body text-light">
-                No purchases in this statement yet.
-              </Text>
-            )}
-          </CreditCardStatementSummary>
+          />
+          {state.statement.status === "Open" && (
+            <CreditCardStatementForecast statement={state.statement} />
+          )}
           <CreditCardStatementDates statement={state.statement} />
         </>
       ) : (

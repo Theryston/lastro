@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Keyboard, Text, View } from "react-native";
 
 import { expenseCategoryOptions } from "../../shared/finance/expense-category";
 import { parseLocalDateInput } from "../../shared/finance/local-date";
+import {
+  isRecurrenceFrequency,
+  recurrenceFrequencyOptions,
+} from "../../shared/finance/recurrence-calendar";
+import type { TransactionDraft } from "../../shared/finance/transaction-draft";
 import { Button } from "../../shared/ui/button";
 import { formatDateOnly } from "../../shared/ui/local-date";
 import { SelectField } from "../../shared/ui/select-field";
@@ -10,46 +15,37 @@ import {
   TransactionDateField,
   TransactionIdentityFields,
 } from "../../shared/ui/transaction-form-fields";
-import {
-  getBankAccountName,
-  type BankAccount,
-} from "../bank-accounts/bank-account";
-import { getSelectedAccount } from "../bank-transactions/bank-transaction-entry";
-import {
-  bankRecurrenceFrequencyOptions,
-  isBankRecurrenceFrequency,
-} from "./bank-recurrence";
-import type {
-  BankRecurrenceDraft,
-  BankRecurrenceFieldErrors,
-} from "./bank-recurrence-entry";
-
-type ChoiceField = "accountId" | "category" | "frequency";
+type FixedCostFormDraft = TransactionDraft & { frequency: string };
+type ChoiceField = "source" | "category" | "frequency";
 const repeatIntervals = {
   weekly: "week",
   monthly: "month",
   annual: "year",
 };
 
-export function BankRecurrenceForm({
-  accounts,
+export function FixedCostForm({
   draft,
   errors,
+  paymentMethod,
+  source,
   onChange,
   onReview,
 }: {
-  accounts: readonly BankAccount[];
-  draft: BankRecurrenceDraft;
-  errors: BankRecurrenceFieldErrors;
-  onChange: (field: keyof BankRecurrenceDraft, value: string) => void;
+  draft: FixedCostFormDraft;
+  errors: Partial<Record<keyof FixedCostFormDraft, string>>;
+  paymentMethod: ReactNode;
+  source: {
+    label: string;
+    placeholder: string;
+    options: { value: string; label: string }[];
+    value: string;
+    error?: string;
+    onSelect: (value: string) => void;
+  };
+  onChange: (field: keyof FixedCostFormDraft, value: string) => void;
   onReview: () => void;
 }) {
   const [openField, setOpenField] = useState<ChoiceField>();
-  const selectedAccount = getSelectedAccount(accounts, draft.accountId);
-  const accountOptions = accounts.map((account) => ({
-    value: account.id,
-    label: getBankAccountName(account, accounts),
-  }));
   const firstDate = parseLocalDateInput(draft.date);
 
   function toggleOptions(field: ChoiceField) {
@@ -58,7 +54,8 @@ export function BankRecurrenceForm({
   }
 
   function selectOption(field: ChoiceField, value: string) {
-    onChange(field, value);
+    if (field === "source") source.onSelect(value);
+    else onChange(field, value);
     setOpenField(undefined);
   }
 
@@ -79,21 +76,22 @@ export function BankRecurrenceForm({
         onToggle={() => toggleOptions("category")}
         onSelect={(value) => selectOption("category", value)}
       />
+      {paymentMethod}
       <SelectField
-        label="Source account"
-        placeholder="Select a source account"
-        options={accountOptions}
-        value={selectedAccount?.id ?? ""}
-        open={openField === "accountId"}
-        disabled={accountOptions.length === 1}
-        error={errors.accountId}
-        onToggle={() => toggleOptions("accountId")}
-        onSelect={(value) => selectOption("accountId", value)}
+        label={source.label}
+        placeholder={source.placeholder}
+        options={source.options}
+        value={source.value}
+        open={openField === "source"}
+        disabled={source.options.length === 1}
+        error={source.error}
+        onToggle={() => toggleOptions("source")}
+        onSelect={(value) => selectOption("source", value)}
       />
       <SelectField
         label="Repeat"
         placeholder="Select a frequency"
-        options={bankRecurrenceFrequencyOptions}
+        options={recurrenceFrequencyOptions}
         value={draft.frequency}
         open={openField === "frequency"}
         error={errors.frequency}
@@ -106,14 +104,12 @@ export function BankRecurrenceForm({
         error={errors.date}
         onChange={(value) => onChange("date", value)}
       />
-      {firstDate &&
-        !errors.date &&
-        isBankRecurrenceFrequency(draft.frequency) && (
-          <Text className="font-body text-caption text-muted">
-            Repeats every {repeatIntervals[draft.frequency]} from{" "}
-            {formatDateOnly(firstDate)}.
-          </Text>
-        )}
+      {firstDate && !errors.date && isRecurrenceFrequency(draft.frequency) && (
+        <Text className="font-body text-caption text-muted">
+          Repeats every {repeatIntervals[draft.frequency]} from{" "}
+          {formatDateOnly(firstDate)}.
+        </Text>
+      )}
       <Button label="Review fixed cost" onPress={onReview} />
     </View>
   );

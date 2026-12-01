@@ -22,8 +22,11 @@ export function createCreditCardCollection(
   );
 }
 
-let creditCardCollection:
-  Promise<ReturnType<typeof createCreditCardCollection>> | undefined;
+export type CreditCardCollection = ReturnType<
+  typeof createCreditCardCollection
+>;
+
+let creditCardCollection: Promise<CreditCardCollection> | undefined;
 
 export function getCreditCardCollection() {
   creditCardCollection ??= getAppPersistence()
