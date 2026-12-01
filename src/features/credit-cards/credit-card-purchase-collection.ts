@@ -6,6 +6,7 @@ import { runCollectionCommand } from "../../shared/persistence/run-collection-co
 import type { CategoryId } from "../categories/category";
 import {
   getCategoryCollectionForPersistence,
+  requireActiveCategory,
   runCategoryAssignment,
   type CategoryCollection,
 } from "../categories/category-collection";
@@ -83,16 +84,23 @@ export function updateOneOffCreditCardPurchaseCategory(
   id: string,
   category: CategoryId | undefined,
 ) {
-  return runCategoryAssignment(purchases.utils.getCategories(), category, () =>
+  const categories = purchases.utils.getCategories();
+  const update = () =>
     runCollectionCommand(purchases, async () => {
       await purchases
         .update(id, { optimistic: false }, (purchase) => {
           if (purchase.recurrenceCharge) {
             throw new Error("Use the recurring purchase's category editor.");
           }
-          purchase.category = category;
+          if (category !== purchase.category) {
+            requireActiveCategory(categories, category);
+            purchase.category = category;
+          }
         })
         .when("settled");
-    }),
-  );
+    });
+
+  return category === undefined
+    ? update()
+    : runCollectionCommand(categories, update);
 }

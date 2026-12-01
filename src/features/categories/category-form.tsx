@@ -24,10 +24,12 @@ export function CategoryForm({
   category,
   onBack,
   onSave,
+  onRequestDelete,
 }: {
   category?: Category;
   onBack: () => void;
   onSave: (name: string, icon: CategoryIconName) => Promise<string | undefined>;
+  onRequestDelete?: () => void;
 }) {
   const [name, setName] = useState(category?.name ?? "");
   const [icon, setIcon] = useState(category?.icon ?? defaultCategoryIcon);
@@ -104,6 +106,14 @@ export function CategoryForm({
         disabled={isSaving}
         onPress={() => void save()}
       />
+      {onRequestDelete && (
+        <Button
+          label="Delete category"
+          variant="secondary"
+          disabled={isSaving}
+          onPress={onRequestDelete}
+        />
+      )}
     </TransactionPage>
   );
 }

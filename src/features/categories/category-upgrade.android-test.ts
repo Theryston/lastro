@@ -10,6 +10,7 @@ import { createCreditCardRecurrenceCollection } from "../credit-card-recurrences
 import { createCreditCardPurchaseCollection } from "../credit-cards/credit-card-purchase-collection";
 import { getActiveCategories, resolveCategory } from "./category";
 import { getCategoryCollectionForPersistence } from "./category-collection";
+import { deleteCategory } from "./category-deletion";
 
 type Persistence = Awaited<ReturnType<typeof openLocalDatabase>>["persistence"];
 
@@ -111,9 +112,10 @@ async function writeLegacyRecords(
   }
 }
 
-async function verifyUpgradedRecords(
+async function checkUpgradedRecords(
   databaseName: string,
   otherInHistoryOnly: boolean,
+  stage: "delete-starter" | "verify-deleted-starter",
 ) {
   const database = await openLocalDatabase(databaseName);
   const { transactions, bankRecurrences, skips, purchases, cardRecurrences } =
@@ -130,8 +132,18 @@ async function verifyUpgradedRecords(
   try {
     await Promise.all(collections.map((collection) => collection.preload()));
     const active = getActiveCategories(catalog.toArray);
-    if (active.length !== 11 || !active.some(({ name }) => name === "Other")) {
+    if (!active.some(({ name }) => name === "Other")) {
       throw new Error("The upgraded catalog did not keep Other active.");
+    }
+    const hasHealth = active.some(({ id }) => id === "health");
+    const beforeDeletion = stage === "delete-starter";
+    if (
+      active.length !== (beforeDeletion ? 11 : 10) ||
+      hasHealth !== beforeDeletion
+    ) {
+      throw new Error(
+        "The upgraded catalog did not retain the expected active starters.",
+      );
     }
     const cardRecurrence = cardRecurrences.get("legacy-card-recurrence");
     const actual = [
@@ -157,6 +169,17 @@ async function verifyUpgradedRecords(
         `Legacy assignments did not resolve: ${actual.join(", ")}.`,
       );
     }
+    if (beforeDeletion) {
+      const result = await deleteCategory(
+        { categories: catalog, bankRecurrences, cardRecurrences },
+        "health",
+      );
+      if (result.status !== "deleted") {
+        throw new Error(
+          "Could not delete the starter referenced by a legacy purchase.",
+        );
+      }
+    }
   } finally {
     await Promise.all(collections.map((collection) => collection.cleanup()));
     await database.close();
@@ -168,8 +191,16 @@ export async function testCategoryCatalogUpgradeReopen() {
     const databaseName = `lastro-category-upgrade-${randomUUID()}.db`;
     try {
       await writeLegacyRecords(databaseName, otherInHistoryOnly);
-      await verifyUpgradedRecords(databaseName, otherInHistoryOnly);
-      await verifyUpgradedRecords(databaseName, otherInHistoryOnly);
+      await checkUpgradedRecords(
+        databaseName,
+        otherInHistoryOnly,
+        "delete-starter",
+      );
+      await checkUpgradedRecords(
+        databaseName,
+        otherInHistoryOnly,
+        "verify-deleted-starter",
+      );
     } finally {
       await deleteDatabaseAsync(databaseName);
     }

@@ -28,6 +28,27 @@ const cases = [
       ).testCategoryCatalogUpgradeReopen(),
   },
   {
+    name: "unused category deletion test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testUnusedCategoryDeletionReopen(),
+  },
+  {
+    name: "historical category deletion test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testHistoricalCategoryDeletionReopen(),
+  },
+  {
+    name: "active recurrence category deletion guard test",
+    run: async () =>
+      (
+        await import("../features/categories/category-deletion.android-test")
+      ).testActiveRecurrencesBlockCategoryDeletionReopen(),
+  },
+  {
     name: "bank recurrence archive test",
     run: async () =>
       (

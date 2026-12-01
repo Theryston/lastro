@@ -3,8 +3,10 @@ import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence
 
 import { getAppPersistence } from "../../shared/persistence/local-database";
 import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import {
   getCategoryCollectionForPersistence,
+  requireActiveCategory,
   runCategoryAssignment,
   type CategoryCollection,
 } from "../categories/category-collection";
@@ -64,35 +66,39 @@ export function updateBankTransaction(
   id: string,
   changes: BankTransactionInput,
 ) {
-  return runCategoryAssignment(
-    transactions.utils.getCategories(),
-    changes.category,
-    () =>
-      writeBankMovementInOrder(transactions, async () => {
-        await transactions
-          .update(id, { optimistic: false }, (transaction) => {
-            if (transaction.statementPayment) {
-              throw new Error(
-                "Use the statement payment editor to change this payment.",
-              );
-            }
-            if (transaction.recurrenceCharge) {
-              throw new Error(
-                "Use the recurring debit date editor to change this transaction.",
-              );
-            }
-            if (transaction.direction !== changes.direction) {
-              throw new Error("A saved transaction's type cannot change.");
-            }
-            transaction.accountId = changes.accountId;
-            transaction.amountInCents = changes.amountInCents;
-            transaction.description = changes.description;
+  const categories = transactions.utils.getCategories();
+  const update = () =>
+    writeBankMovementInOrder(transactions, async () => {
+      await transactions
+        .update(id, { optimistic: false }, (transaction) => {
+          if (transaction.statementPayment) {
+            throw new Error(
+              "Use the statement payment editor to change this payment.",
+            );
+          }
+          if (transaction.recurrenceCharge) {
+            throw new Error(
+              "Use the recurring debit date editor to change this transaction.",
+            );
+          }
+          if (transaction.direction !== changes.direction) {
+            throw new Error("A saved transaction's type cannot change.");
+          }
+          if (transaction.category !== changes.category) {
+            requireActiveCategory(categories, changes.category);
             transaction.category = changes.category;
-            transaction.movementDate = changes.movementDate;
-          })
-          .when("settled");
-      }),
-  );
+          }
+          transaction.accountId = changes.accountId;
+          transaction.amountInCents = changes.amountInCents;
+          transaction.description = changes.description;
+          transaction.movementDate = changes.movementDate;
+        })
+        .when("settled");
+    });
+
+  return changes.category === undefined
+    ? update()
+    : runCollectionCommand(categories, update);
 }
 
 export async function registerBankTransaction(

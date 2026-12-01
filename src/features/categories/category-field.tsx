@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image, Keyboard, Modal, Pressable, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
@@ -12,12 +12,17 @@ import {
   type CategoryId,
 } from "./category";
 import { createCategory, updateCategory } from "./category-collection";
+import {
+  deleteCategory,
+  getCategoryDeletionStorage,
+} from "./category-deletion";
 import { CategoryForm } from "./category-form";
 import { CategoryIcon, type CategoryIconName } from "./category-icon";
 import { getCategoryCollection, useCategories } from "./category-storage";
 
 type CategoryPage =
-  { name: "selector" | "management" } | { name: "form"; category?: Category };
+  | { name: "selector" | "management" }
+  | { name: "form"; category?: Category; confirmingDeletion?: boolean };
 
 const chevron = require("../../shared/ui/assets/chevron-right.png");
 
@@ -72,17 +77,39 @@ export function CategoryField({
 }) {
   const [page, setPage] = useState<CategoryPage>();
   const pageName = page?.name;
+  const categoryBeingDeleted =
+    page?.name === "form" && page.confirmingDeletion
+      ? page.category
+      : undefined;
   const saving = useRef(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deletionError, setDeletionError] = useState<string>();
   const state = useCategories();
   const categories =
     state.status === "ready" ? getActiveCategories(state.items) : [];
-  const selected = resolveCategory(categories, value);
+  const selected =
+    state.status === "ready" ? resolveCategory(state.items, value) : undefined;
   const valueLabel = selected?.name ?? "No category";
+  const previousActiveSelection = useRef<CategoryId | undefined>(undefined);
+  const selectedId = selected?.id;
+  const selectedIsDeleted = Boolean(selected?.deletedAt);
+
+  useEffect(() => {
+    if (state.status !== "ready") return;
+
+    const wasActive = previousActiveSelection.current === selectedId;
+    previousActiveSelection.current = selectedIsDeleted
+      ? undefined
+      : selectedId;
+    if (pageName && selectedIsDeleted && wasActive) onSelect(undefined);
+  }, [onSelect, pageName, selectedId, selectedIsDeleted, state.status]);
 
   function goBack() {
     if (saving.current) return;
     Keyboard.dismiss();
-    if (pageName === "form") setPage({ name: "management" });
+    if (page?.name === "form" && page.confirmingDeletion) {
+      setPage({ ...page, confirmingDeletion: false });
+    } else if (pageName === "form") setPage({ name: "management" });
     else if (pageName === "management") setPage({ name: "selector" });
     else setPage(undefined);
   }
@@ -90,6 +117,13 @@ export function CategoryField({
   function select(categoryId?: CategoryId) {
     onSelect(categoryId);
     setPage(undefined);
+  }
+
+  function requestDeletion() {
+    if (page?.name !== "form" || !page.category || saving.current) return;
+    Keyboard.dismiss();
+    setDeletionError(undefined);
+    setPage({ ...page, confirmingDeletion: true });
   }
 
   async function saveCategory(
@@ -108,6 +142,36 @@ export function CategoryField({
       setPage({ name: "management" });
     } finally {
       saving.current = false;
+    }
+  }
+
+  async function confirmDeletion(categoryId: CategoryId) {
+    if (saving.current) return;
+    saving.current = true;
+    setIsDeleting(true);
+    setDeletionError(undefined);
+    try {
+      const storage = await getCategoryDeletionStorage();
+      const result = await deleteCategory(storage, categoryId);
+      switch (result.status) {
+        case "deleted":
+          setPage({ name: "management" });
+          break;
+        case "replacement-required":
+          setDeletionError(
+            "Active recurrences use this category. Change their category before deleting it.",
+          );
+          break;
+        case "unavailable":
+          setDeletionError("This category is no longer available.");
+          break;
+      }
+    } catch (error: unknown) {
+      console.error("Lastro could not delete the category.", error);
+      setDeletionError("Could not delete the category. Try again.");
+    } finally {
+      saving.current = false;
+      setIsDeleting(false);
     }
   }
 
@@ -148,11 +212,42 @@ export function CategoryField({
         presentationStyle="fullScreen"
       >
         {page?.name === "form" && (
-          <CategoryForm
-            category={page.category}
-            onBack={goBack}
-            onSave={(name, icon) => saveCategory(name, icon, page.category?.id)}
-          />
+          <>
+            <View className={page.confirmingDeletion ? "hidden" : "flex-1"}>
+              <CategoryForm
+                category={page.category}
+                onBack={goBack}
+                onSave={(name, icon) =>
+                  saveCategory(name, icon, page.category?.id)
+                }
+                onRequestDelete={page.category && requestDeletion}
+              />
+            </View>
+            {categoryBeingDeleted && (
+              <TransactionPage
+                title="Delete category?"
+                onBack={goBack}
+                backDisabled={isDeleting}
+              >
+                <Text className="font-body text-body text-ink">
+                  {categoryBeingDeleted.name} will be removed from the category
+                  list. Your history will keep its name and icon.
+                </Text>
+                <FieldError message={deletionError} />
+                <Button
+                  label={isDeleting ? "Deleting category…" : "Delete category"}
+                  disabled={isDeleting}
+                  onPress={() => void confirmDeletion(categoryBeingDeleted.id)}
+                />
+                <Button
+                  label="Cancel"
+                  variant="secondary"
+                  disabled={isDeleting}
+                  onPress={goBack}
+                />
+              </TransactionPage>
+            )}
+          </>
         )}
         {(pageName === "selector" || pageName === "management") && (
           <TransactionPage
