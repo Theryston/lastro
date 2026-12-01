@@ -4,6 +4,7 @@ import {
   type CreditCardRecurrenceCharge,
 } from "../credit-card-recurrences/credit-card-recurrence";
 import type { StatementPaymentDebit } from "../bank-transactions/bank-transaction";
+import { compareBankTransactionsByRecency } from "../bank-transactions/bank-transaction-order";
 import type { CreditCard } from "./credit-card";
 import {
   getPostedCreditCardPurchases,
@@ -174,6 +175,7 @@ export type CreditCardStatement = ReturnType<
   paidInCents: bigint;
   remainingBalanceInCents: bigint;
   unusedCreditInCents: bigint;
+  paymentHistory: readonly CreditCardStatementPayment[];
   paymentAllocations: ReadonlyMap<
     string,
     Readonly<{
@@ -236,6 +238,13 @@ export function getCreditCardStatement(
   );
   const { paidByMonth, paymentAllocations, unusedCreditInCents } =
     allocateStatementPayments(purchasesByMonth, effectivePayments);
+  const paymentHistory = effectivePayments
+    .filter(
+      ({ id, statementPayment }) =>
+        statementPayment.statementMonth === month ||
+        paymentAllocations.get(id)?.appliedByMonth.has(month),
+    )
+    .sort(compareBankTransactionsByRecency);
   const paidInCents = paidByMonth.get(month) ?? 0n;
   const remainingBalanceInCents = totalInCents - paidInCents;
   const paymentStatus =
@@ -251,6 +260,7 @@ export function getCreditCardStatement(
     totalInCents,
     paidInCents,
     remainingBalanceInCents,
+    paymentHistory,
     paymentAllocations,
     unusedCreditInCents,
     paymentStatus,

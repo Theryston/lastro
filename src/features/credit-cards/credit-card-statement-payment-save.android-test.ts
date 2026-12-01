@@ -273,7 +273,7 @@ export function testCreditCardStatementExcessReopen() {
       });
       await saveCreditCardStatementPayment(storage, excessPayment, today);
     },
-    (storage) => {
+    async (storage) => {
       const selected = readStatement(storage, today);
       const older = readStatement(storage, today, "2028-01");
       const allocation = selected.paymentAllocations.get(excessPayment.id);
@@ -285,6 +285,27 @@ export function testCreditCardStatementExcessReopen() {
         today: bankDate,
         requestedMonth: "2028-01",
       });
+      const selectedPayment = selected.paymentHistory[0];
+      const olderPayment = older.paymentHistory[0];
+      const bankDebit = bankStatement.summary?.movements.find(
+        ({ direction }) => direction === "debit",
+      );
+      if (
+        selectedPayment?.id !== excessPayment.id ||
+        olderPayment?.id !== selectedPayment.id ||
+        bankDebit?.id !== selectedPayment.id ||
+        bankDebit.description !== "Statement payment" ||
+        selectedPayment.accountId !== account.id ||
+        selectedPayment.accountId !== bankDebit.accountId ||
+        selectedPayment.movementDate !== "2028-01-11" ||
+        selectedPayment.movementDate !== bankDebit.movementDate ||
+        selectedPayment.amountInCents !== 35_000 ||
+        selectedPayment.amountInCents !== bankDebit.amountInCents
+      ) {
+        throw new Error(
+          "After reopening, both covered cycles and the funding account must identify the same recorded payment.",
+        );
+      }
       const balance = getBankOverview(
         storage.accounts.toArray,
         storage.transactions.toArray,
@@ -319,6 +340,24 @@ export function testCreditCardStatementExcessReopen() {
       ) {
         throw new Error(
           "An excess payment must restore both allocations and the remaining credit after reopening, with one debit for the full payment.",
+        );
+      }
+
+      await saveCreditCardPurchase(storage.purchases, {
+        ...olderPurchase,
+        id: "forgotten-january-groceries",
+        amountInCents: 1_000,
+      });
+      const updated = readStatement(storage, today).paymentAllocations.get(
+        bankDebit.id,
+      );
+      if (
+        updated?.appliedByMonth.get("2028-02") !== 30_000n ||
+        updated.appliedByMonth.get("2028-01") !== 5_000n ||
+        updated.unusedCreditInCents !== 0n
+      ) {
+        throw new Error(
+          "The same payment must show current allocations after a backdated purchase.",
         );
       }
     },
@@ -367,6 +406,23 @@ export function testCreditCardStatementAdvanceReopen() {
       ) {
         throw new Error(
           "A R$50 advance on an empty statement must show R$1,050 available on a R$1,000 card, including R$50 of unused credit.",
+        );
+      }
+
+      const closed = readStatement(storage, "2028-02-11");
+      const next = readStatement(storage, "2028-02-11", "2028-03");
+      if (
+        closed.status !== "Closed" ||
+        closed.month !== "2028-02" ||
+        closed.purchases.length !== 0 ||
+        closed.paymentHistory[0]?.id !== advance.id ||
+        closed.paymentAllocations.get(advance.id)?.unusedCreditInCents !==
+          5_000n ||
+        next.previousMonth !== closed.month ||
+        next.paymentHistory.length !== 0
+      ) {
+        throw new Error(
+          "The advance must remain in the closed target's history even though the target has no purchases.",
         );
       }
     },

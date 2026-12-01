@@ -48,7 +48,9 @@ export default function CreditCardStatementScreen() {
                 className="min-h-12 flex-row items-center justify-between gap-2 bg-deep px-screen active:opacity-75"
               >
                 <Text className="shrink font-emphasis text-body text-lime">
-                  View card transactions
+                  {state.statement.paymentHistory.length > 0
+                    ? "View transactions and payments"
+                    : "View card transactions"}
                 </Text>
                 <Image
                   accessible={false}

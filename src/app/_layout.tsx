@@ -117,6 +117,7 @@ export default function RootLayout() {
         <Stack.Screen name="bank-transactions/[transactionId]" />
         <Stack.Screen name="bank-transactions/[transactionId]/edit" />
         <Stack.Screen name="credit-card-purchases/[purchaseId]" />
+        <Stack.Screen name="statement-payment-details/[paymentId]" />
         <Stack.Screen name="statement-payments/[cardId]/[month]" />
         <Stack.Screen name="credit-card-recurrences/[recurrenceId]" />
         <Stack.Screen name="credit-card-recurrences/[recurrenceId]/charges/[scheduledDate]" />
