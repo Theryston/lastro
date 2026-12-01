@@ -4,6 +4,8 @@ import { openDatabaseAsync } from "expo-sqlite";
 
 const migrations: readonly { version: number; sql?: string }[] = [
   { version: 1 },
+  // Statement payment debits extend bank transaction JSON without changing existing rows.
+  { version: 2 },
 ];
 
 function ensureSecureUuidAvailable() {

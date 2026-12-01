@@ -48,10 +48,14 @@ export function BankTransactionFields({
 }) {
   const labels = bankTransactionEntryLabels[transaction.direction];
   const rows = [
-    {
-      label: "Category",
-      value: getTransactionCategoryLabel(transaction.category),
-    },
+    ...(transaction.category
+      ? [
+          {
+            label: "Category",
+            value: getTransactionCategoryLabel(transaction.category),
+          },
+        ]
+      : []),
     { label: labels.account, value: accountName },
     ...(transaction.recurrenceCharge
       ? [
@@ -62,7 +66,11 @@ export function BankTransactionFields({
         ]
       : []),
     {
-      label: transaction.recurrenceCharge ? "Actual debit date" : labels.date,
+      label: transaction.statementPayment
+        ? "Payment date"
+        : transaction.recurrenceCharge
+          ? "Actual debit date"
+          : labels.date,
       value: formatDateOnly(transaction.movementDate),
     },
   ];

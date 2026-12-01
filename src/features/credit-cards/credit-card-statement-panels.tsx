@@ -52,8 +52,6 @@ export function CreditCardStatementSummary({
   statement: CreditCardStatement;
   footer?: ReactNode;
 }) {
-  const statusLabel = statement.status === "Open" ? "Open" : "Closed";
-
   return (
     <Card tone="summary" footer={footer}>
       <View className="flex-row items-center justify-between gap-2">
@@ -68,16 +66,63 @@ export function CreditCardStatementSummary({
             {title}
           </Text>
         </View>
-        <Text
-          className={`rounded-field px-2 py-1 font-emphasis text-caption ${statusLabel === "Open" ? "bg-lime/20 text-lime" : "bg-surface/10 text-light"}`}
-        >
-          {statusLabel}
-        </Text>
+        <CreditCardStatementBadges statement={statement} />
       </View>
+      <Text className="mt-2 font-body text-body text-light">
+        Purchase total
+      </Text>
       <Text className="mt-2 font-emphasis text-title text-surface">
         {formatCreditCardAmount(statement.totalInCents)}
       </Text>
     </Card>
+  );
+}
+
+export function CreditCardStatementBadges({
+  statement,
+}: {
+  statement: CreditCardStatement;
+}) {
+  const cycleTone = {
+    Open: "bg-lime/20 text-lime",
+    Closed: "bg-surface/10 text-light",
+    Overdue: "bg-negative/20 text-light",
+  }[statement.status];
+
+  return (
+    <View className="shrink flex-row flex-wrap justify-end gap-1">
+      <Text
+        className={`rounded-field px-2 py-1 font-emphasis text-caption ${cycleTone}`}
+      >
+        {statement.status}
+      </Text>
+      {statement.paymentStatus && (
+        <Text className="rounded-field bg-lime/20 px-2 py-1 font-emphasis text-caption text-lime">
+          {statement.paymentStatus}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+export function CreditCardStatementBalance({
+  statement,
+}: {
+  statement: CreditCardStatement;
+}) {
+  return (
+    <TransactionFields
+      rows={[
+        {
+          label: "Amount covered",
+          value: formatCreditCardAmount(statement.paidInCents),
+        },
+        {
+          label: "Remaining balance",
+          value: formatCreditCardAmount(statement.remainingBalanceInCents),
+        },
+      ]}
+    />
   );
 }
 

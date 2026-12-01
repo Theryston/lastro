@@ -198,9 +198,11 @@ export default function BankTransactionDetailScreen() {
         <>
           <BankTransactionSummary
             label={
-              linkedCharge
-                ? "Recurring debit"
-                : getTransactionTypeLabel(transaction.direction)
+              transaction.statementPayment
+                ? "Statement payment"
+                : linkedCharge
+                  ? "Recurring debit"
+                  : getTransactionTypeLabel(transaction.direction)
             }
             amountInCents={getSignedAmountInCents(transaction)}
           />
@@ -212,15 +214,19 @@ export default function BankTransactionDetailScreen() {
                 : "Account unavailable"
             }
           />
-          <Button
-            label={linkedCharge ? "Edit actual debit date" : "Edit transaction"}
-            onPress={() =>
-              router.push({
-                pathname: "/bank-transactions/[transactionId]/edit",
-                params: { transactionId: transaction.id },
-              })
-            }
-          />
+          {!transaction.statementPayment && (
+            <Button
+              label={
+                linkedCharge ? "Edit actual debit date" : "Edit transaction"
+              }
+              onPress={() =>
+                router.push({
+                  pathname: "/bank-transactions/[transactionId]/edit",
+                  params: { transactionId: transaction.id },
+                })
+              }
+            />
+          )}
           {linkedCharge && (
             <Button
               label="View charge"
@@ -255,11 +261,13 @@ export default function BankTransactionDetailScreen() {
                 : "Could not delete the transaction. Try again."}
             </Text>
           )}
-          <Button
-            label={linkedCharge ? "Undo confirmation" : "Delete transaction"}
-            variant="secondary"
-            onPress={() => confirmRemoval(transaction)}
-          />
+          {!transaction.statementPayment && (
+            <Button
+              label={linkedCharge ? "Undo confirmation" : "Delete transaction"}
+              variant="secondary"
+              onPress={() => confirmRemoval(transaction)}
+            />
+          )}
         </>
       ) : (
         <Text

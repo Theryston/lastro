@@ -1,7 +1,9 @@
 import { getLocalDateKey } from "../../shared/finance/local-date";
 import { useLocalToday } from "../../shared/ui/use-local-today";
+import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import { useCreditCardRecurrences } from "../credit-card-recurrences/use-credit-card-recurrences";
 import { getCreditCardName } from "./credit-card";
+import { getCreditCardStatementPayments } from "./credit-card-statement-payment";
 import { getCreditCardStatement } from "./credit-card-statement";
 import { useCreditCardPurchaseRecords } from "./use-credit-card-purchases";
 import { useCreditCards } from "./use-credit-cards";
@@ -17,6 +19,7 @@ export function useCreditCardStatement(cardId: string, month?: string) {
   const cards = useCreditCards();
   const purchases = useCreditCardPurchaseRecords();
   const recurrences = useCreditCardRecurrences();
+  const bankTransactions = useBankTransactions();
 
   if (cards.status !== "ready") return { status: cards.status, today };
   const card = cards.cards.find(({ id }) => id === cardId);
@@ -24,18 +27,22 @@ export function useCreditCardStatement(cardId: string, month?: string) {
   if (purchases.status !== "ready") return { status: purchases.status, today };
   if (recurrences.status !== "ready")
     return { status: recurrences.status, today };
+  if (bankTransactions.status !== "ready")
+    return { status: bankTransactions.status, today };
 
   return {
     status: "ready",
     today,
     cardName: getCreditCardName(card, cards.cards),
     recurrences: recurrences.recurrences,
+    bankTransactions: bankTransactions.transactions,
     statement: getCreditCardStatement(
       card,
       getLocalDateKey(today),
       purchases.records,
       month,
       recurrences.recurrences,
+      getCreditCardStatementPayments(bankTransactions.transactions),
     ),
   } as const;
 }

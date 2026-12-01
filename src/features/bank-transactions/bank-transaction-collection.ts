@@ -7,6 +7,8 @@ import type {
   BankTransaction,
   BankTransactionInput,
   BankTransactionRecord,
+  OrdinaryBankTransactionRecord,
+  StatementPaymentDebitInput,
 } from "./bank-transaction";
 
 export function createBankTransactionCollection(
@@ -27,6 +29,7 @@ export type BankTransactionCollection = ReturnType<
 >;
 
 let bankTransactionCollection: Promise<BankTransactionCollection> | undefined;
+const pendingRecovery = new WeakMap<BankTransactionCollection, Promise<void>>();
 
 export function getBankTransactionCollection() {
   bankTransactionCollection ??= getAppPersistence()
@@ -39,13 +42,32 @@ export function getBankTransactionCollection() {
   return bankTransactionCollection;
 }
 
+export function preloadBankTransactions(
+  transactions: BankTransactionCollection,
+) {
+  const recovery = pendingRecovery.get(transactions);
+  if (recovery) return recovery;
+  if (transactions.status !== "crashed") return transactions.preload();
+
+  const restart = transactions
+    .cleanup()
+    .then(() => transactions.preload())
+    .finally(() => pendingRecovery.delete(transactions));
+  pendingRecovery.set(transactions, restart);
+  return restart;
+}
+
 function validateTransactionKind({
   direction,
   category,
-}: BankTransactionInput) {
+  statementPayment,
+}: BankTransactionRecord) {
   const isValid =
     (direction === "credit" && category === "transfers") ||
-    (direction === "debit" && isExpenseCategory(category));
+    (direction === "debit" &&
+      (statementPayment
+        ? category === undefined
+        : isExpenseCategory(category)));
   if (!isValid)
     throw new Error("This category is invalid for the transaction type.");
 }
@@ -59,6 +81,11 @@ export async function updateBankTransaction(
   await transactions.preload();
   await transactions
     .update(id, { optimistic: false }, (transaction) => {
+      if (transaction.statementPayment) {
+        throw new Error(
+          "Use the statement payment editor to change this payment.",
+        );
+      }
       if (transaction.recurrenceCharge) {
         throw new Error(
           "Use the recurring debit date editor to change this transaction.",
@@ -92,31 +119,35 @@ const pendingRegistrations = new WeakMap<
   Promise<void>
 >();
 
-export function insertBankTransaction<Record extends BankTransactionRecord>(
+function registerBankMovement<Record extends BankTransactionRecord>(
   transactions: BankTransactionCollection,
   id: string,
   transaction: Record,
 ) {
-  // Recurring and one-off writes share the same registration order.
+  const lastRegistrationOrder = transactions.toArray.reduce(
+    (latest, movement) => Math.max(latest, movement.registrationOrder),
+    0,
+  );
+  const registered = {
+    ...transaction,
+    id,
+    registrationOrder: lastRegistrationOrder + 1,
+  };
+  return transactions
+    .insert(registered, { optimistic: false })
+    .when("settled")
+    .then(() => registered);
+}
+
+function registerBankTransactionInOrder<Result>(
+  transactions: BankTransactionCollection,
+  write: () => Promise<Result>,
+) {
   const registration = (
     pendingRegistrations.get(transactions) ?? Promise.resolve()
   ).then(async () => {
-    validateTransactionKind(transaction);
-    await transactions.preload();
-
-    const lastRegistrationOrder = transactions.toArray.reduce(
-      (latest, movement) => Math.max(latest, movement.registrationOrder),
-      0,
-    );
-    const registered = {
-      ...transaction,
-      id,
-      registrationOrder: lastRegistrationOrder + 1,
-    };
-    await transactions
-      .insert(registered, { optimistic: false })
-      .when("settled");
-    return registered;
+    await preloadBankTransactions(transactions);
+    return write();
   });
 
   pendingRegistrations.set(
@@ -127,4 +158,40 @@ export function insertBankTransaction<Record extends BankTransactionRecord>(
     ),
   );
   return registration;
+}
+
+export function insertBankTransaction<
+  Record extends OrdinaryBankTransactionRecord,
+>(transactions: BankTransactionCollection, id: string, transaction: Record) {
+  validateTransactionKind(transaction);
+  return registerBankTransactionInOrder(transactions, () =>
+    registerBankMovement(transactions, id, transaction),
+  );
+}
+
+export function insertStatementPaymentDebit(
+  transactions: BankTransactionCollection,
+  id: string,
+  debit: StatementPaymentDebitInput,
+  validate: () => void,
+) {
+  return registerBankTransactionInOrder(transactions, async () => {
+    const existing = transactions.get(id);
+    if (existing) {
+      const { cardId, statementMonth } = debit.statementPayment;
+      if (
+        existing.statementPayment?.cardId !== cardId ||
+        existing.statementPayment.statementMonth !== statementMonth ||
+        existing.accountId !== debit.accountId ||
+        existing.movementDate !== debit.movementDate ||
+        existing.amountInCents !== debit.amountInCents
+      ) {
+        throw new Error("This payment ID is already in use.");
+      }
+      return;
+    }
+
+    validate();
+    await registerBankMovement(transactions, id, debit);
+  });
 }

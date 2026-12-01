@@ -1,10 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image, Pressable, Text } from "react-native";
 
+import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import { Page } from "../../shared/ui/page";
 import {
+  CreditCardStatementBalance,
   CreditCardStatementDates,
   CreditCardStatementForecast,
   CreditCardStatementMonthSelector,
@@ -56,6 +58,22 @@ export default function CreditCardStatementScreen() {
               </Pressable>
             }
           />
+          <CreditCardStatementBalance statement={state.statement} />
+          {state.statement.remainingBalanceInCents > 0n && (
+            <Button
+              label={
+                state.statement.status === "Open"
+                  ? "Pay early"
+                  : "Pay statement"
+              }
+              onPress={() =>
+                router.push({
+                  pathname: "/statement-payments/[cardId]/[month]",
+                  params: { cardId, month: state.statement.month },
+                })
+              }
+            />
+          )}
           {state.statement.status === "Open" && (
             <CreditCardStatementForecast statement={state.statement} />
           )}

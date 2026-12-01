@@ -112,6 +112,13 @@ const cases = [
       ).testCreditCardStatementBalance(),
   },
   {
+    name: "credit card statement payment save and reopen test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementPaymentSaveReopen(),
+  },
+  {
     name: "credit card statement forecast test",
     run: async () =>
       (

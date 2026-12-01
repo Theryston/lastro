@@ -150,7 +150,8 @@ export function BankStatementScreen({
                       );
                       const detail = [
                         formatDateOnly(transaction.movementDate),
-                        getTransactionCategoryLabel(transaction.category),
+                        transaction.category &&
+                          getTransactionCategoryLabel(transaction.category),
                         !accountId && movementAccount && allAccounts
                           ? getBankAccountName(movementAccount, allAccounts)
                           : undefined,

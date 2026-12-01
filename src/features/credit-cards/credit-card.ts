@@ -1,4 +1,5 @@
 import type { CreditCardPurchase } from "./credit-card-purchase";
+import type { CreditCardStatementPayment } from "./credit-card-statement";
 
 export type CreditCard = {
   id: string;
@@ -12,17 +13,31 @@ export type CreditCard = {
 export function getAvailableCreditByCard(
   cards: readonly CreditCard[],
   purchases: readonly CreditCardPurchase[],
+  payments: readonly CreditCardStatementPayment[] = [],
+  through?: string,
 ) {
   const availableByCard = new Map(
     cards.map((card) => [card.id, BigInt(card.limitInCents)]),
   );
 
   for (const purchase of purchases) {
+    if (through && purchase.purchaseDate > through) continue;
     const available = availableByCard.get(purchase.cardId);
     if (available !== undefined) {
       availableByCard.set(
         purchase.cardId,
         available - BigInt(purchase.amountInCents),
+      );
+    }
+  }
+
+  for (const { statementPayment, amountInCents, movementDate } of payments) {
+    if (through && movementDate > through) continue;
+    const available = availableByCard.get(statementPayment.cardId);
+    if (available !== undefined) {
+      availableByCard.set(
+        statementPayment.cardId,
+        available + BigInt(amountInCents),
       );
     }
   }

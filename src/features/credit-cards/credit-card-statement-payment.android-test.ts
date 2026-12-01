@@ -40,14 +40,28 @@ const records: readonly CreditCardPurchaseRecord[] = [
 ];
 
 const payment: CreditCardStatementPayment = {
-  cardId: card.id,
-  statementMonth: "2028-02",
+  id: "partial-payment",
+  accountId: "bank-account",
+  direction: "debit",
+  description: "Statement payment",
+  statementPayment: { cardId: card.id, statementMonth: "2028-02" },
+  movementDate: "2028-02-10",
+  registrationOrder: 1,
   amountInCents: 4_000,
 };
 
 const unrelatedPayments = [
-  { ...payment, cardId: "travel-card" },
-  { ...payment, statementMonth: "2028-03" },
+  {
+    ...payment,
+    id: "other-card-payment",
+    statementPayment: { cardId: "travel-card", statementMonth: "2028-02" },
+  },
+  {
+    ...payment,
+    id: "future-payment",
+    movementDate: "2028-03-01",
+    statementPayment: { cardId: card.id, statementMonth: "2028-03" },
+  },
 ];
 
 function getFebruaryStatement(
@@ -100,11 +114,20 @@ export function testCreditCardStatementBalance() {
     }
   }
 
-  const fullPayments = [payment, { ...payment, amountInCents: 6_000 }];
+  const fullPayments = [
+    payment,
+    {
+      ...payment,
+      id: "final-payment",
+      registrationOrder: 2,
+      amountInCents: 6_000,
+    },
+  ];
   for (const today of ["2028-02-15", "2028-02-16"]) {
     const settled = getFebruaryStatement(today, fullPayments);
     if (
-      settled.status !== "Paid" ||
+      settled.status !== "Closed" ||
+      settled.paymentStatus !== "Paid" ||
       settled.totalInCents !== 10_000n ||
       settled.paidInCents !== 10_000n ||
       settled.remainingBalanceInCents !== 0n
@@ -116,8 +139,14 @@ export function testCreditCardStatementBalance() {
   }
 
   const current = getFebruaryStatement("2028-02-10", fullPayments);
-  if (current.status !== "Open" || current.totalInCents !== 10_000n) {
-    throw new Error("The current statement must stay Open through closing.");
+  if (
+    current.status !== "Open" ||
+    current.paymentStatus !== "Paid" ||
+    current.totalInCents !== 10_000n
+  ) {
+    throw new Error(
+      "The current statement must stay Open through closing even after it is paid.",
+    );
   }
 
   const correction: CreditCardPurchase = {

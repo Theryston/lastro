@@ -3,6 +3,7 @@ import {
   type CreditCardRecurrence,
   type CreditCardRecurrenceCharge,
 } from "../credit-card-recurrences/credit-card-recurrence";
+import type { StatementPaymentDebit } from "../bank-transactions/bank-transaction";
 import type { CreditCard } from "./credit-card";
 import {
   getPostedCreditCardPurchases,
@@ -53,11 +54,7 @@ type CreditCardStatementForecast = {
   estimatedClosingTotalInCents: bigint;
 };
 
-export type CreditCardStatementPayment = {
-  cardId: string;
-  statementMonth: string;
-  amountInCents: number;
-};
+export type CreditCardStatementPayment = StatementPaymentDebit;
 
 export type CreditCardStatement = ReturnType<
   typeof getCreditCardStatementForDate
@@ -66,13 +63,12 @@ export type CreditCardStatement = ReturnType<
   nextMonth: string | undefined;
   purchases: readonly CreditCardPurchase[];
   totalInCents: bigint;
+  paidInCents: bigint;
+  remainingBalanceInCents: bigint;
+  paymentStatus: "Partially paid" | "Paid" | undefined;
 } & (
     | { status: "Open"; forecast: CreditCardStatementForecast }
-    | {
-        status: "Closed" | "Overdue" | "Paid";
-        paidInCents: bigint;
-        remainingBalanceInCents: bigint;
-      }
+    | { status: "Closed" | "Overdue" }
   );
 
 export function getCreditCardStatement(
@@ -89,7 +85,7 @@ export function getCreditCardStatement(
   ]);
 
   for (const purchase of getPostedCreditCardPurchases(records)) {
-    if (purchase.cardId !== card.id) continue;
+    if (purchase.cardId !== card.id || purchase.purchaseDate > today) continue;
     const closingDate = getClosingDate(card, purchase.purchaseDate);
     const month = getDateKey(closingDate).slice(0, 7);
     if (month > openDates.month) continue;
@@ -106,32 +102,48 @@ export function getCreditCardStatement(
   const months = [...purchasesByMonth.keys()].sort();
   const monthIndex = months.indexOf(month);
   const statementPurchases = purchasesByMonth.get(month) ?? [];
+  const totalInCents = statementPurchases.reduce(
+    (total, purchase) => total + BigInt(purchase.amountInCents),
+    0n,
+  );
+  const recordedPaymentInCents = payments.reduce(
+    (total, { statementPayment, movementDate, amountInCents }) =>
+      statementPayment.cardId === card.id &&
+      statementPayment.statementMonth === month &&
+      movementDate <= today
+        ? total + BigInt(amountInCents)
+        : total,
+    0n,
+  );
+  const paidInCents =
+    recordedPaymentInCents > totalInCents
+      ? totalInCents
+      : recordedPaymentInCents;
+  const remainingBalanceInCents = totalInCents - paidInCents;
+  const paymentStatus =
+    paidInCents === 0n
+      ? undefined
+      : remainingBalanceInCents === 0n
+        ? "Paid"
+        : "Partially paid";
   const totals = {
     previousMonth: months[monthIndex - 1],
     nextMonth: months[monthIndex + 1],
     purchases: statementPurchases,
-    totalInCents: statementPurchases.reduce(
-      (total, purchase) => total + BigInt(purchase.amountInCents),
-      0n,
-    ),
-  };
+    totalInCents,
+    paidInCents,
+    remainingBalanceInCents,
+    paymentStatus,
+  } as const;
   if (month !== openDates.month) {
     const dates = getCreditCardStatementForDate(card, `${month}-01`);
-    const paidInCents = payments
-      .filter(
-        (payment) =>
-          payment.cardId === card.id && payment.statementMonth === month,
-      )
-      .reduce((total, payment) => total + BigInt(payment.amountInCents), 0n);
-    const unpaidInCents = totals.totalInCents - paidInCents;
-    const remainingBalanceInCents = unpaidInCents > 0n ? unpaidInCents : 0n;
-    const unpaidStatus = today > dates.dueDate ? "Overdue" : "Closed";
     return {
       ...dates,
       ...totals,
-      status: remainingBalanceInCents === 0n ? "Paid" : unpaidStatus,
-      paidInCents,
-      remainingBalanceInCents,
+      status:
+        remainingBalanceInCents > 0n && today > dates.dueDate
+          ? "Overdue"
+          : "Closed",
     };
   }
 
