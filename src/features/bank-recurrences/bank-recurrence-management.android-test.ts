@@ -1,6 +1,11 @@
 import { testCollectionReopen } from "../../shared/persistence/test-collection-reopen.android-test";
 import { getBankStatement } from "../bank-accounts/bank-statement";
 import { createBankTransactionCollection } from "../bank-transactions/bank-transaction-collection";
+import { resolveCategory } from "../categories/category";
+import {
+  createCategory,
+  getCategoryCollectionForPersistence,
+} from "../categories/category-collection";
 import {
   getBankRecurrenceCharge,
   getBankRecurrenceHistory,
@@ -16,6 +21,7 @@ import {
   confirmBankRecurrenceCharge,
   undoBankRecurrenceConfirmation,
 } from "./bank-recurrence-confirmation";
+import { reviewBankRecurrence } from "./bank-recurrence-entry";
 import {
   createBankRecurrenceSkipCollection,
   reopenBankRecurrenceCharge,
@@ -45,15 +51,18 @@ function createRecurrenceCollections(persistence: Persistence) {
   const recurrences = createBankRecurrenceCollection(persistence);
   const transactions = createBankTransactionCollection(persistence);
   const skips = createBankRecurrenceSkipCollection(persistence);
+  const categories = getCategoryCollectionForPersistence(persistence);
   return {
     recurrences,
     transactions,
     skips,
+    categories,
     async preload() {
       await Promise.all([
         recurrences.preload(),
         transactions.preload(),
         skips.preload(),
+        categories.preload(),
       ]);
     },
     async cleanup() {
@@ -61,6 +70,7 @@ function createRecurrenceCollections(persistence: Persistence) {
         recurrences.cleanup(),
         transactions.cleanup(),
         skips.cleanup(),
+        categories.cleanup(),
       ]);
     },
   };
@@ -209,6 +219,122 @@ export function testBankRecurrenceCategoryReopen() {
       if (charge?.status !== "pending" || charge.category !== "subscriptions") {
         throw new Error(
           "A reopened charge must use the updated recurrence category after relaunch.",
+        );
+      }
+    },
+  );
+}
+
+export function testOptionalBankRecurrenceCategoryReopen() {
+  const confirmed = { recurrenceId, scheduledDate: "2026-10-25" };
+  const skipped = { recurrenceId, scheduledDate: "2026-11-01" };
+  const reopenable = { recurrenceId, scheduledDate: "2026-11-08" };
+
+  return testCollectionReopen(
+    "lastro-bank-recurrence-optional-category-test",
+    createRecurrenceCollections,
+    async ({ recurrences, transactions, skips, categories }) => {
+      const reviewed = reviewBankRecurrence(
+        {
+          accountId: account.id,
+          amount: "75",
+          category: "",
+          date: "25/10/2026",
+          description: "Pool membership",
+          frequency: "weekly",
+        },
+        [account],
+        "2026-10-25",
+      );
+      if (!reviewed.recurrence || reviewed.recurrence.category !== undefined) {
+        throw new Error("A recurrence can be reviewed without a category.");
+      }
+      await registerBankRecurrence(
+        recurrences,
+        recurrenceId,
+        reviewed.recurrence,
+        "2026-10-25",
+      );
+      const debit = await confirmBankRecurrenceCharge(
+        recurrences,
+        transactions,
+        skips,
+        { ...confirmed, movementDate: today },
+        today,
+      );
+      if (debit.category !== undefined) {
+        throw new Error("Confirmation must keep the charge's empty category.");
+      }
+      await skipBankRecurrenceCharge(
+        recurrences,
+        transactions,
+        skips,
+        skipped,
+        today,
+      );
+
+      const result = await createCategory(categories, {
+        name: "Swimming",
+        icon: "dumbbell",
+      });
+      if (!("category" in result)) throw new Error(result.error);
+      await changeBankRecurrenceCategory(
+        recurrences,
+        recurrenceId,
+        result.category.id,
+      );
+      await skipBankRecurrenceCharge(
+        recurrences,
+        transactions,
+        skips,
+        reopenable,
+        today,
+      );
+    },
+    async ({ recurrences, transactions, skips, categories }) => {
+      const recurrence = recurrences.get(recurrenceId);
+      if (!recurrence) throw new Error("The recurrence must survive relaunch.");
+      const charges = getBankRecurrenceHistory(
+        recurrence,
+        today,
+        transactions.toArray,
+        "2026-11-15",
+        skips.toArray,
+      );
+      const history = charges.map(({ status, category }) => {
+        const details = resolveCategory(categories.toArray, category);
+        return `${status}:${details?.name ?? category ?? "No category"}:${details?.icon ?? ""}`;
+      });
+      if (
+        history.join(",") !==
+        "confirmed:No category:,skipped:No category:,skipped:Swimming:dumbbell,scheduled:Swimming:dumbbell"
+      ) {
+        throw new Error(
+          `Open and recorded charges must recover their effective categories. Received ${history.join(", ")}.`,
+        );
+      }
+      await changeBankRecurrenceCategory(recurrences, recurrenceId, undefined);
+      await reopenBankRecurrenceCharge(
+        recurrences,
+        transactions,
+        skips,
+        reopenable,
+        today,
+      );
+    },
+    ({ recurrences, transactions, skips }) => {
+      const recurrence = recurrences.get(recurrenceId);
+      if (!recurrence) throw new Error("The recurrence must survive relaunch.");
+      const charge = getBankRecurrenceCharge(
+        recurrence,
+        reopenable.scheduledDate,
+        today,
+        transactions.toArray,
+        skips.toArray,
+      );
+      if (charge?.status !== "pending" || charge.category !== undefined) {
+        throw new Error(
+          "A reopened charge must recover the series' cleared category.",
         );
       }
     },

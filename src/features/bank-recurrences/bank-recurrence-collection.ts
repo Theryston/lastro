@@ -2,27 +2,41 @@ import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
 import {
-  isExpenseCategory,
-  type ExpenseCategory,
-} from "../../shared/finance/expense-category";
-import {
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
 import { validateRecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import { getAppPersistence } from "../../shared/persistence/local-database";
 import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
+import type { CategoryId } from "../categories/category";
+import {
+  getCategoryCollectionForPersistence,
+  runCategoryAssignment,
+  type CategoryCollection,
+} from "../categories/category-collection";
 import type { BankRecurrence, BankRecurrenceInput } from "./bank-recurrence";
+
+type BankRecurrenceUtils = {
+  getCategories: () => CategoryCollection;
+};
 
 export function createBankRecurrenceCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
 ) {
   return createCollection(
-    persistedCollectionOptions<BankRecurrence, string>({
+    persistedCollectionOptions<
+      BankRecurrence,
+      string,
+      never,
+      BankRecurrenceUtils
+    >({
       id: "bank-recurrences",
       getKey: ({ id }) => id,
       persistence,
       schemaVersion: 1,
+      utils: {
+        getCategories: () => getCategoryCollectionForPersistence(persistence),
+      },
     }),
   );
 }
@@ -53,36 +67,53 @@ export async function registerBankRecurrence(
   if (!recurrence.accountId) throw new Error("Enter valid fixed cost details.");
   validateRecurrenceTerms(recurrence, today);
 
-  await recurrences.preload();
-  await recurrences
-    .insert({ ...recurrence, id }, { optimistic: false })
-    .when("settled");
+  return runCategoryAssignment(
+    recurrences.utils.getCategories(),
+    recurrence.category,
+    () =>
+      runCollectionCommand(recurrences, async () => {
+        await recurrences
+          .insert({ ...recurrence, id }, { optimistic: false })
+          .when("settled");
+      }),
+  );
 }
 
 export function changeBankRecurrenceCategory(
   recurrences: BankRecurrenceCollection,
   id: string,
-  category: ExpenseCategory,
+  category: CategoryId | undefined,
 ) {
-  return runCollectionCommand(recurrences, async () => {
-    const recurrence = recurrences.get(id);
-    if (!recurrence) {
-      throw new Error("This recurrence could not be found.");
-    }
-    if (recurrence.endedOn) {
-      throw new Error("This recurrence has ended.");
-    }
-    if (!isExpenseCategory(category)) {
-      throw new Error("Select a valid category.");
-    }
-    if (category === recurrence.category) return;
+  return runCategoryAssignment(
+    recurrences.utils.getCategories(),
+    category,
+    () =>
+      runCollectionCommand(recurrences, () =>
+        writeBankRecurrenceCategory(recurrences, id, category),
+      ),
+  );
+}
 
-    await recurrences
-      .update(id, { optimistic: false }, (draft) => {
-        draft.category = category;
-      })
-      .when("settled");
-  });
+// Call inside the recurrence queue after validating the category assignment.
+export async function writeBankRecurrenceCategory(
+  recurrences: BankRecurrenceCollection,
+  id: string,
+  category: CategoryId | undefined,
+) {
+  const recurrence = recurrences.get(id);
+  if (!recurrence) {
+    throw new Error("This recurrence could not be found.");
+  }
+  if (recurrence.endedOn) {
+    throw new Error("This recurrence has ended.");
+  }
+  if (category === recurrence.category) return;
+
+  await recurrences
+    .update(id, { optimistic: false }, (draft) => {
+      draft.category = category;
+    })
+    .when("settled");
 }
 
 export function endBankRecurrence(

@@ -9,6 +9,7 @@ import {
 } from "../credit-cards/credit-card-purchase";
 
 export type CreditCardRecurrenceInput = RecurrenceTerms & {
+  category: ExpenseCategory;
   cardId: string;
 };
 

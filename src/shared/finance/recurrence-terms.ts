@@ -1,4 +1,4 @@
-import { isExpenseCategory, type ExpenseCategory } from "./expense-category";
+import type { CategoryId } from "../../features/categories/category";
 import { isLocalDateOnOrAfter } from "./local-date";
 import {
   isRecurrenceFrequency,
@@ -11,7 +11,7 @@ import {
 
 export type RecurrenceTerms = {
   description: string;
-  category: ExpenseCategory;
+  category?: CategoryId;
   amountInCents: number;
   frequency: RecurrenceFrequency;
   firstScheduledDate: string;
@@ -30,7 +30,6 @@ export function validateRecurrenceTerms(terms: RecurrenceTerms, today: string) {
     !terms.description.trim() ||
     !Number.isSafeInteger(terms.amountInCents) ||
     terms.amountInCents <= 0 ||
-    !isExpenseCategory(terms.category) ||
     !isRecurrenceFrequency(terms.frequency)
   ) {
     throw new Error("Enter valid fixed cost details.");
@@ -51,15 +50,18 @@ export function reviewRecurrenceDraft(draft: RecurrenceDraft, today: string) {
   const errors: Partial<Record<keyof RecurrenceDraft, string>> = {
     ...reviewed.errors,
   };
-  const validCategory = isExpenseCategory(category);
   const validFrequency = isRecurrenceFrequency(frequency);
 
-  if (!validCategory) errors.category = "Select an expense category.";
   if (!validFrequency) errors.frequency = "Select a frequency.";
-  if (!reviewed.fields || !validCategory || !validFrequency) return { errors };
+  if (!reviewed.fields || !validFrequency) return { errors };
 
   const { date, ...fields } = reviewed.fields;
   return {
-    terms: { ...fields, category, frequency, firstScheduledDate: date },
+    terms: {
+      ...fields,
+      category: category || undefined,
+      frequency,
+      firstScheduledDate: date,
+    },
   };
 }

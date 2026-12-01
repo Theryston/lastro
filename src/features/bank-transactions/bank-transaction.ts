@@ -1,4 +1,3 @@
-import type { ExpenseCategory } from "../../shared/finance/expense-category";
 import type { CategoryId } from "../categories/category";
 
 export type BankTransactionDirection = "credit" | "debit";
@@ -44,7 +43,6 @@ export type OrdinaryBankTransactionRecord = BankTransactionInput & {
     | {
         direction: "debit";
         recurrenceCharge: BankRecurrenceChargeLink;
-        category: ExpenseCategory;
       }
   );
 

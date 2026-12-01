@@ -1,41 +1,47 @@
 import { useRef, useState } from "react";
 import { Alert, View } from "react-native";
 
-import {
-  expenseCategoryOptions,
-  isExpenseCategory,
-  type ExpenseCategory,
-} from "../../shared/finance/expense-category";
+import { expenseCategoryOptions } from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
 import { FieldError, SelectField } from "../../shared/ui/select-field";
+import type { CategoryId } from "../categories/category";
+import { CategoryField } from "../categories/category-field";
 
 type ManagementAction = "category" | "end";
 
 export function FixedCostManagement({
   currentCategory,
   endMessage,
+  legacyCategory,
   onChangeCategory,
   onEnd,
 }: {
-  currentCategory: ExpenseCategory;
+  currentCategory?: CategoryId;
   endMessage: string;
-  onChangeCategory: (category: ExpenseCategory) => Promise<void>;
+  legacyCategory?: boolean;
+  onChangeCategory: (category: CategoryId | undefined) => Promise<void>;
   onEnd: () => Promise<void>;
 }) {
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [category, setCategory] = useState<ExpenseCategory>();
+  const [categoryEdit, setCategoryEdit] = useState<{ category?: CategoryId }>();
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [error, setError] = useState<string>();
 
   function openCategoryEditor() {
     setError(undefined);
-    setCategory(currentCategory);
-    setCategoryOpen(true);
+    setCategoryEdit({ category: currentCategory });
+    setCategoryOpen(!!legacyCategory);
   }
 
   function closeCategoryEditor() {
-    setCategory(undefined);
+    setCategoryEdit(undefined);
+    setCategoryOpen(false);
+    setError(undefined);
+  }
+
+  function selectCategory(category?: CategoryId) {
+    setCategoryEdit({ category });
     setCategoryOpen(false);
     setError(undefined);
   }
@@ -47,8 +53,8 @@ export function FixedCostManagement({
     setIsSaving(true);
     setError(undefined);
     try {
-      if (action === "category" && category) {
-        await onChangeCategory(category);
+      if (action === "category" && categoryEdit) {
+        await onChangeCategory(categoryEdit.category);
         closeCategoryEditor();
       } else if (action === "end") {
         await onEnd();
@@ -85,7 +91,7 @@ export function FixedCostManagement({
   return (
     <View className="gap-2">
       <FieldError message={error} />
-      {category === undefined ? (
+      {!categoryEdit ? (
         <>
           <Button
             label="Change category"
@@ -102,24 +108,27 @@ export function FixedCostManagement({
         </>
       ) : (
         <>
-          <SelectField
-            label="Category"
-            placeholder="Select a category"
-            options={expenseCategoryOptions}
-            value={category}
-            open={categoryOpen}
-            disabled={isSaving}
-            onToggle={() => setCategoryOpen((open) => !open)}
-            onSelect={(value) => {
-              if (!isExpenseCategory(value)) return;
-              setCategory(value);
-              setCategoryOpen(false);
-              setError(undefined);
-            }}
-          />
+          {legacyCategory ? (
+            <SelectField
+              label="Category"
+              placeholder="Select a category"
+              options={expenseCategoryOptions}
+              value={categoryEdit.category ?? ""}
+              open={categoryOpen}
+              disabled={isSaving}
+              onToggle={() => setCategoryOpen((open) => !open)}
+              onSelect={selectCategory}
+            />
+          ) : (
+            <CategoryField
+              value={categoryEdit.category}
+              disabled={isSaving}
+              onSelect={selectCategory}
+            />
+          )}
           <Button
             label={isSaving ? "Saving category…" : "Save category"}
-            disabled={isSaving || category === currentCategory}
+            disabled={isSaving || categoryEdit.category === currentCategory}
             onPress={() => void save("category")}
           />
           <Button

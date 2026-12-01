@@ -9,12 +9,15 @@ import {
 } from "../../shared/finance/recurrence-calendar";
 import type { TransactionDraft } from "../../shared/finance/transaction-draft";
 import { Button } from "../../shared/ui/button";
+import type { ExpensePaymentMethod } from "../../shared/ui/expense-payment-method";
 import { formatDateOnly } from "../../shared/ui/local-date";
 import { SelectField } from "../../shared/ui/select-field";
 import {
   TransactionDateField,
   TransactionIdentityFields,
 } from "../../shared/ui/transaction-form-fields";
+import { CategoryField } from "../categories/category-field";
+
 type FixedCostFormDraft = TransactionDraft & { frequency: string };
 type ChoiceField = "source" | "category" | "frequency";
 const repeatIntervals = {
@@ -26,6 +29,7 @@ const repeatIntervals = {
 export function FixedCostForm({
   draft,
   errors,
+  method,
   paymentMethod,
   source,
   onChange,
@@ -33,6 +37,7 @@ export function FixedCostForm({
 }: {
   draft: FixedCostFormDraft;
   errors: Partial<Record<keyof FixedCostFormDraft, string>>;
+  method: ExpensePaymentMethod;
   paymentMethod: ReactNode;
   source: {
     label: string;
@@ -66,16 +71,24 @@ export function FixedCostForm({
         errors={errors}
         onChange={onChange}
       />
-      <SelectField
-        label="Category"
-        placeholder="Select a category"
-        options={expenseCategoryOptions}
-        value={draft.category}
-        open={openField === "category"}
-        error={errors.category}
-        onToggle={() => toggleOptions("category")}
-        onSelect={(value) => selectOption("category", value)}
-      />
+      {method === "bank-account" ? (
+        <CategoryField
+          value={draft.category || undefined}
+          error={errors.category}
+          onSelect={(value) => onChange("category", value ?? "")}
+        />
+      ) : (
+        <SelectField
+          label="Category"
+          placeholder="Select a category"
+          options={expenseCategoryOptions}
+          value={draft.category}
+          open={openField === "category"}
+          error={errors.category}
+          onToggle={() => toggleOptions("category")}
+          onSelect={(value) => selectOption("category", value)}
+        />
+      )}
       {paymentMethod}
       <SelectField
         label={source.label}
