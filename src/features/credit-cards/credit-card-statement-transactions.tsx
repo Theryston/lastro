@@ -10,9 +10,8 @@ import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import { formatDateOnly } from "../../shared/ui/local-date";
 import { TransactionRow } from "../../shared/ui/transaction-row";
-import { resolveCategory } from "../categories/category";
 import { CategoryIcon } from "../categories/category-icon";
-import { useCategories } from "../categories/category-storage";
+import { useCategoryResolver } from "../categories/category-storage";
 import type { CreditCardRecurrence } from "../credit-card-recurrences/credit-card-recurrence";
 import { getCreditCardRecurrenceChargeHref } from "../credit-card-recurrences/credit-card-recurrence-routes";
 import { formatCreditCardAmount } from "./credit-card";
@@ -83,7 +82,7 @@ export function CreditCardStatementTransactions({
   recurrences: readonly CreditCardRecurrence[];
 }) {
   const router = useRouter();
-  const categories = useCategories();
+  const resolveCategory = useCategoryResolver();
   const frequencies = new Map(
     recurrences.map(({ id, frequency }) => [id, frequency]),
   );
@@ -135,10 +134,7 @@ export function CreditCardStatementTransactions({
               const frequency = recurrenceCharge
                 ? frequencies.get(recurrenceCharge.recurrenceId)
                 : undefined;
-              const category =
-                categories.status === "ready"
-                  ? resolveCategory(categories.items, purchase.category)
-                  : undefined;
+              const category = resolveCategory(purchase.category);
 
               return (
                 <TransactionRow

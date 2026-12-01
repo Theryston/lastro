@@ -23,9 +23,12 @@ type RecurringCreditCardPurchaseDetails = CreditCardPurchaseDetails & {
   recurrenceCharge: CreditCardRecurrenceChargeLink;
 };
 
+export type RecurringCreditCardPurchase = RecurringCreditCardPurchaseDetails & {
+  recurrenceOutcome?: never;
+};
+
 export type CreditCardPurchase =
-  | OneOffCreditCardPurchase
-  | (RecurringCreditCardPurchaseDetails & { recurrenceOutcome?: never });
+  OneOffCreditCardPurchase | RecurringCreditCardPurchase;
 
 export type CreditCardPurchaseRecord =
   | CreditCardPurchase

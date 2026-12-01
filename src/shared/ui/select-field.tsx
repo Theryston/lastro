@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
 import colors from "./colors.json";
@@ -11,6 +12,61 @@ export function FieldError({ message }: { message?: string }) {
     >
       {message}
     </Text>
+  );
+}
+
+export function SelectTrigger({
+  label,
+  placeholder,
+  selectedLabel,
+  selectedIcon,
+  open,
+  disabled = false,
+  presentation = "inline",
+  onPress,
+}: {
+  label: string;
+  placeholder: string;
+  selectedLabel?: string;
+  selectedIcon?: ReactNode;
+  open: boolean;
+  disabled?: boolean;
+  presentation?: "inline" | "dialog";
+  onPress: () => void;
+}) {
+  const displayLabel = selectedLabel ?? placeholder;
+  const opensDialog = presentation === "dialog";
+
+  return (
+    <>
+      <Text className="font-strong text-caption text-ink">{label}</Text>
+      <Pressable
+        accessibilityRole="combobox"
+        accessibilityLabel={label}
+        accessibilityValue={{ text: displayLabel }}
+        accessibilityState={{ expanded: open, disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        className={`min-h-11 flex-row items-center justify-between gap-2 rounded-field border border-line bg-surface px-3 py-2 ${opensDialog ? "active:opacity-75" : ""}`}
+      >
+        <View className="shrink flex-row items-center gap-2">
+          {selectedIcon}
+          <Text
+            className={`shrink font-body text-body ${selectedLabel === undefined ? "text-muted" : "text-ink"}`}
+          >
+            {displayLabel}
+          </Text>
+        </View>
+        {(!disabled || opensDialog) && (
+          <Image
+            accessible={false}
+            source={require("./assets/chevron-right.png")}
+            tintColor={colors.muted}
+            className={open && !opensDialog ? "-rotate-90" : "rotate-90"}
+          />
+        )}
+      </Pressable>
+    </>
   );
 }
 
@@ -36,34 +92,17 @@ export function SelectField({
   error?: string;
 }) {
   const selectedOption = options.find((option) => option.value === value);
-  const displayLabel = selectedOption?.label ?? placeholder;
 
   return (
     <View className="gap-1.5">
-      <Text className="font-strong text-caption text-ink">{label}</Text>
-      <Pressable
-        accessibilityRole="combobox"
-        accessibilityLabel={label}
-        accessibilityValue={{ text: displayLabel }}
-        accessibilityState={{ expanded: open, disabled }}
+      <SelectTrigger
+        label={label}
+        placeholder={placeholder}
+        selectedLabel={selectedOption?.label}
+        open={open}
         disabled={disabled}
         onPress={onToggle}
-        className="min-h-11 flex-row items-center justify-between gap-2 rounded-field border border-line bg-surface px-3 py-2"
-      >
-        <Text
-          className={`shrink font-body text-body ${selectedOption ? "text-ink" : "text-muted"}`}
-        >
-          {displayLabel}
-        </Text>
-        {!disabled && (
-          <Image
-            accessible={false}
-            source={require("./assets/chevron-right.png")}
-            tintColor={colors.muted}
-            className={open ? "-rotate-90" : "rotate-90"}
-          />
-        )}
-      </Pressable>
+      />
       {open && !disabled && (
         <View className="rounded-field border border-line bg-surface p-1">
           {options.map((option) => (

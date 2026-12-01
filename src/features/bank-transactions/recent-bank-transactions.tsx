@@ -3,8 +3,7 @@ import { Text } from "react-native";
 
 import { Card } from "../../shared/ui/card";
 import { formatDateOnly } from "../../shared/ui/local-date";
-import { resolveCategory } from "../categories/category";
-import { useCategories } from "../categories/category-storage";
+import { useCategoryResolver } from "../categories/category-storage";
 import { getRecentBankTransactions } from "./bank-transaction-order";
 import { BankTransactionRow } from "./bank-transaction-row";
 import { useBankTransactions } from "./use-bank-transactions";
@@ -18,7 +17,7 @@ const transactionMessages = {
 export function RecentBankTransactions() {
   const router = useRouter();
   const state = useBankTransactions();
-  const categories = useCategories();
+  const resolveCategory = useCategoryResolver();
   const transactions =
     state.status === "ready"
       ? getRecentBankTransactions(state.transactions)
@@ -32,11 +31,7 @@ export function RecentBankTransactions() {
             key={transaction.id}
             transaction={transaction}
             details={[formatDateOnly(transaction.movementDate)]}
-            category={
-              categories.status === "ready"
-                ? resolveCategory(categories.items, transaction.category)
-                : undefined
-            }
+            category={resolveCategory(transaction.category)}
             onPress={() =>
               router.push({
                 pathname: "/bank-transactions/[transactionId]",

@@ -8,11 +8,8 @@ import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState, StatusBar, Text, View } from "react-native";
 
-import {
-  getCategoryDeletionStorage,
-  resumeCategoryDeletion,
-} from "../features/categories/category-deletion";
-import { useCategories } from "../features/categories/category-storage";
+import { recoverPendingCategoryDeletion } from "../features/categories/category-deletion";
+import { useCategoryDeletionPending } from "../features/categories/category-storage";
 import { getCreditCardRecurrenceStorage } from "../features/credit-card-recurrences/credit-card-recurrence-collection";
 import { processDueCreditCardRecurrences } from "../features/credit-card-recurrences/credit-card-recurrence-posting";
 import { useCreditCardRecurrences } from "../features/credit-card-recurrences/use-credit-card-recurrences";
@@ -44,18 +41,16 @@ export default function RootLayout() {
 
   useEffect(() => {
     let cancelled = false;
-    void getCategoryDeletionStorage()
-      .then(resumeCategoryDeletion)
-      .then(
-        () => {
-          if (!cancelled) setDatabaseStatus("ready");
-        },
-        (error: unknown) => {
-          if (cancelled) return;
-          console.error("Lastro could not open its database.", error);
-          setDatabaseStatus("failed");
-        },
-      );
+    void recoverPendingCategoryDeletion().then(
+      () => {
+        if (!cancelled) setDatabaseStatus("ready");
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        console.error("Lastro could not open its database.", error);
+        setDatabaseStatus("failed");
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -121,10 +116,7 @@ function ScheduledCardPosting() {
   // A new schedule may have a first charge pending on the current day.
   const scheduleCount =
     schedules.status === "ready" ? schedules.recurrences.length : undefined;
-  const categories = useCategories();
-  const deletionPending =
-    categories.status === "ready" &&
-    categories.items.some((category) => category.pendingDeletion);
+  const deletionPending = useCategoryDeletionPending();
 
   useEffect(() => {
     if (deletionPending || scheduleCount === 0) return;

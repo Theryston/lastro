@@ -6,7 +6,6 @@ import {
 } from "../categories/category-collection";
 import {
   createCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
   saveOneOffCreditCardPurchase,
   updateOneOffCreditCardPurchaseCategory,
 } from "./credit-card-purchase-collection";
@@ -35,8 +34,8 @@ export function testCreditCardPurchaseDatabaseReopen() {
           "The credit card purchase collection must start empty.",
         );
       }
-      await saveCreditCardPurchase(purchases, purchase);
-      await saveCreditCardPurchase(purchases, purchase);
+      await saveOneOffCreditCardPurchase(purchases, purchase);
+      await saveOneOffCreditCardPurchase(purchases, purchase);
     },
     (purchases) => {
       const recovered = purchases.get(purchase.id);

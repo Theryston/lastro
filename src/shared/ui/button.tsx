@@ -6,7 +6,11 @@ type ButtonProps = Omit<
   "children" | "className" | "accessibilityLabel" | "accessibilityRole"
 > &
   (
-    | { label: string; variant?: "primary" | "secondary"; icon?: never }
+    | {
+        label: string;
+        variant?: "primary" | "secondary" | "destructive" | "destructiveText";
+        icon?: never;
+      }
     | { label: string; variant: "compact" | "icon"; icon: ReactNode }
   );
 
@@ -19,8 +23,19 @@ export function Button({
   const appearance = {
     primary: "min-h-11 rounded-field bg-lime px-4 py-3",
     secondary: "min-h-11 rounded-field border border-line bg-surface px-4 py-3",
+    destructive: "min-h-11 rounded-field bg-negative px-4 py-3",
+    destructiveText: "min-h-11 px-4 py-3",
     compact: "min-h-9 flex-row gap-1 rounded-field px-2",
     icon: "size-12 rounded-card bg-lime",
+  }[variant];
+
+  const labelAppearance = {
+    primary: "font-strong text-forest",
+    secondary: "font-strong text-forest",
+    destructive: "font-strong text-surface",
+    destructiveText: "font-strong text-negative",
+    compact: "font-emphasis text-positive",
+    icon: "",
   }[variant];
 
   return (
@@ -32,13 +47,7 @@ export function Button({
     >
       {icon}
       {variant !== "icon" && (
-        <Text
-          className={
-            variant === "compact"
-              ? "text-center font-emphasis text-body text-positive"
-              : "text-center font-strong text-body text-forest"
-          }
-        >
+        <Text className={`text-center text-body ${labelAppearance}`}>
           {label}
         </Text>
       )}

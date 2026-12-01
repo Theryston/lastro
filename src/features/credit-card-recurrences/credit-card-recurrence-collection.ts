@@ -20,7 +20,7 @@ import {
 } from "../credit-cards/credit-card-collection";
 import {
   getCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
+  saveRecurringCreditCardPurchase,
   type CreditCardPurchaseCollection,
 } from "../credit-cards/credit-card-purchase-collection";
 import {
@@ -137,7 +137,7 @@ export function postCreditCardRecurrenceCharge(
   purchases: CreditCardPurchaseCollection,
   charge: CreditCardRecurrenceCharge & { status: "expected" },
 ) {
-  return saveCreditCardPurchase(
+  return saveRecurringCreditCardPurchase(
     purchases,
     getCreditCardRecurrencePurchase(charge),
   );

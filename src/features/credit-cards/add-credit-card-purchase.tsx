@@ -18,6 +18,7 @@ import {
   TransactionPage,
   TransactionSummary,
 } from "../../shared/ui/transaction-panels";
+import type { CategoryId } from "../categories/category";
 import { CategoryField } from "../categories/category-field";
 import { CategoryValue } from "../categories/category-value";
 import { formatCreditCardAmount, getCreditCardNames } from "./credit-card";
@@ -33,6 +34,7 @@ import {
   type CreditCardPurchaseDraft,
   type CreditCardPurchaseErrors,
 } from "./credit-card-purchase-entry";
+import { useCreditCardPurchases } from "./use-credit-card-purchases";
 import { useCreditCards } from "./use-credit-cards";
 
 type ReviewedPurchase = {
@@ -50,6 +52,26 @@ const cardMessages = {
   failed: "Could not load credit cards.",
   ready: "No credit cards yet.",
 };
+
+function RecordedPurchaseCategory({
+  purchaseId,
+  initialCategory,
+}: {
+  purchaseId: string;
+  initialCategory?: CategoryId;
+}) {
+  const state = useCreditCardPurchases();
+  const savedPurchase =
+    state.status === "ready"
+      ? state.purchases.find(({ id }) => id === purchaseId)
+      : undefined;
+
+  return (
+    <CategoryValue
+      categoryId={savedPurchase ? savedPurchase.category : initialCategory}
+    />
+  );
+}
 
 export function AddCreditCardPurchase({
   draft,
@@ -229,7 +251,14 @@ export function AddCreditCardPurchase({
   const rows = [
     {
       label: "Category",
-      value: <CategoryValue categoryId={purchase.category} />,
+      value: confirmed ? (
+        <RecordedPurchaseCategory
+          purchaseId={id}
+          initialCategory={purchase.category}
+        />
+      ) : (
+        <CategoryValue categoryId={purchase.category} />
+      ),
     },
     { label: "Credit card", value: cardName },
     { label: purchaseDateLabel, value: formatDateOnly(purchase.purchaseDate) },

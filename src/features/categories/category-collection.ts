@@ -7,6 +7,7 @@ import type { RecoverableCollection } from "../../shared/persistence/preload-rec
 import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import {
   defaultCategoryIcon,
+  findPendingCategoryDeletion,
   type Category,
   type CategoryId,
 } from "./category";
@@ -28,7 +29,7 @@ export function createCategoryCollection(persistence: Persistence) {
 export type CategoryCollection = ReturnType<typeof createCategoryCollection>;
 
 export function getPendingCategoryDeletion(collection: CategoryCollection) {
-  return collection.toArray.find((category) => category.pendingDeletion);
+  return findPendingCategoryDeletion(collection.toArray);
 }
 
 export function runCategoryCommand<Result>(

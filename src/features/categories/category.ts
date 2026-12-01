@@ -24,6 +24,10 @@ export type Category = {
   pendingDeletion?: PendingCategoryDeletion;
 };
 
+export function findPendingCategoryDeletion(categories: readonly Category[]) {
+  return categories.find((category) => category.pendingDeletion);
+}
+
 export function getActiveCategories(categories: readonly Category[]) {
   return categories
     .filter((category) => !category.deletedAt)

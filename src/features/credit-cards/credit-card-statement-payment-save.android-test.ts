@@ -10,7 +10,7 @@ import { createCreditCardCollection } from "./credit-card-collection";
 import { getPostedCreditCardPurchases } from "./credit-card-purchase";
 import {
   createCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
+  saveOneOffCreditCardPurchase,
 } from "./credit-card-purchase-collection";
 import {
   acknowledgeCreditCardStatementPayment,
@@ -123,7 +123,7 @@ export function testCreditCardStatementPaymentSaveReopen() {
         .insert(account, { optimistic: false })
         .when("settled");
       await storage.cards.insert(card, { optimistic: false }).when("settled");
-      await saveCreditCardPurchase(storage.purchases, purchase);
+      await saveOneOffCreditCardPurchase(storage.purchases, purchase);
       await insertBankTransaction(storage.transactions, "initial-credit", {
         accountId: account.id,
         movementDate: "2028-01-01",
@@ -274,8 +274,8 @@ export function testCreditCardStatementExcessReopen() {
         .insert(account, { optimistic: false })
         .when("settled");
       await storage.cards.insert(card, { optimistic: false }).when("settled");
-      await saveCreditCardPurchase(storage.purchases, targetPurchase);
-      await saveCreditCardPurchase(storage.purchases, olderPurchase);
+      await saveOneOffCreditCardPurchase(storage.purchases, targetPurchase);
+      await saveOneOffCreditCardPurchase(storage.purchases, olderPurchase);
       await insertBankTransaction(storage.transactions, "opening-deposit", {
         accountId: account.id,
         movementDate: "2028-01-01",
@@ -356,7 +356,7 @@ export function testCreditCardStatementExcessReopen() {
         );
       }
 
-      await saveCreditCardPurchase(storage.purchases, {
+      await saveOneOffCreditCardPurchase(storage.purchases, {
         ...olderPurchase,
         id: "forgotten-january-groceries",
         amountInCents: 1_000,
@@ -495,11 +495,11 @@ export function testCreditCardStatementPaymentCorrectionsReopen() {
         .insert(account, { optimistic: false })
         .when("settled");
       await storage.cards.insert(card, { optimistic: false }).when("settled");
-      await saveCreditCardPurchase(storage.purchases, {
+      await saveOneOffCreditCardPurchase(storage.purchases, {
         ...purchase,
         amountInCents: 30_000,
       });
-      await saveCreditCardPurchase(storage.purchases, {
+      await saveOneOffCreditCardPurchase(storage.purchases, {
         ...purchase,
         id: "older-groceries",
         purchaseDate: "2028-01-10",
@@ -628,7 +628,7 @@ export function testCreditCardStatementPaymentEditDateAndAccountReopen() {
         .insert([account, savings], { optimistic: false })
         .when("settled");
       await storage.cards.insert(card, { optimistic: false }).when("settled");
-      await saveCreditCardPurchase(storage.purchases, purchase);
+      await saveOneOffCreditCardPurchase(storage.purchases, purchase);
       await saveCreditCardStatementPayment(storage, firstPayment, today);
       await saveCreditCardStatementPayment(storage, second, today);
 

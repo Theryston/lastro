@@ -10,9 +10,8 @@ import {
   TransactionPage,
 } from "../../shared/ui/transaction-panels";
 import { TransactionRow } from "../../shared/ui/transaction-row";
-import { resolveCategory } from "../categories/category";
 import { CategoryIcon } from "../categories/category-icon";
-import { useCategories } from "../categories/category-storage";
+import { useCategoryResolver } from "../categories/category-storage";
 import {
   FixedCostSummary,
   getFixedCostTermFields,
@@ -33,7 +32,7 @@ export default function CreditCardRecurrenceDetailScreen() {
     scheduledDate?: string;
   }>();
   const state = useCreditCardRecurrenceDetail(recurrenceId);
-  const categories = useCategories();
+  const resolveCategory = useCategoryResolver();
 
   function goBack() {
     if (router.canGoBack()) router.back();
@@ -113,10 +112,7 @@ export default function CreditCardRecurrenceDetailScreen() {
           </Text>
           <Card>
             {history.map((charge) => {
-              const category =
-                categories.status === "ready"
-                  ? resolveCategory(categories.items, charge.category)
-                  : undefined;
+              const category = resolveCategory(charge.category);
               const status = creditCardRecurrenceStatusLabels[charge.status];
               return (
                 <TransactionRow

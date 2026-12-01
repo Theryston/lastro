@@ -9,7 +9,7 @@ import { getSelectedAccount } from "../bank-transactions/bank-transaction-entry"
 import { createCreditCardCollection } from "./credit-card-collection";
 import {
   createCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
+  saveOneOffCreditCardPurchase,
 } from "./credit-card-purchase-collection";
 import {
   getCreditCardStatementPayments,
@@ -60,7 +60,7 @@ export function testCreditCardStatementPaymentFirstAccountReopen() {
     },
     async (storage) => {
       await storage.cards.insert(card, { optimistic: false }).when("settled");
-      await saveCreditCardPurchase(storage.purchases, {
+      await saveOneOffCreditCardPurchase(storage.purchases, {
         id: "groceries",
         cardId: card.id,
         description: "Groceries",

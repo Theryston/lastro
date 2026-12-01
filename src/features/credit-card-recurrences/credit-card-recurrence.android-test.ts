@@ -7,7 +7,7 @@ import { createCreditCardCollection } from "../credit-cards/credit-card-collecti
 import { getPostedCreditCardPurchases } from "../credit-cards/credit-card-purchase";
 import {
   createCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
+  saveOneOffCreditCardPurchase,
 } from "../credit-cards/credit-card-purchase-collection";
 import { getCreditCardStatement } from "../credit-cards/credit-card-statement";
 import { getMonthlyFixedCosts } from "../fixed-costs/monthly-fixed-costs";
@@ -882,7 +882,7 @@ export function testCreditCardRecurrenceRemovalReopen() {
       await correctCreditCardRecurrenceCharge(storage, charge, "remove", today);
       assertCorrectionTotals(storage, today, [0n, 0n, 7_000n, 0n, 0]);
 
-      await saveCreditCardPurchase(storage.purchases, {
+      await saveOneOffCreditCardPurchase(storage.purchases, {
         ...purchase,
         id: "manual-correction",
         purchaseDate: today,

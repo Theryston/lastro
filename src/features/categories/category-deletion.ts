@@ -153,6 +153,10 @@ export function resumeCategoryDeletion(storage: CategoryDeletionStorage) {
   });
 }
 
+export async function recoverPendingCategoryDeletion() {
+  await resumeCategoryDeletion(await getCategoryDeletionStorage());
+}
+
 function hasSameImpact(
   current: CategoryDeletionImpact,
   expected: CategoryDeletionImpact,

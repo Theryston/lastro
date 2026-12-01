@@ -15,6 +15,7 @@ import type {
   CreditCardPurchase,
   CreditCardPurchaseRecord,
   OneOffCreditCardPurchase,
+  RecurringCreditCardPurchase,
 } from "./credit-card-purchase";
 
 type CreditCardPurchaseUtils = {
@@ -58,7 +59,7 @@ export function getCreditCardPurchaseCollection() {
   return purchaseCollection;
 }
 
-export function saveCreditCardPurchase(
+function insertCreditCardPurchase(
   purchases: CreditCardPurchaseCollection,
   purchase: CreditCardPurchase,
 ) {
@@ -76,8 +77,15 @@ export function saveOneOffCreditCardPurchase(
   return runCategoryAssignment(
     purchases.utils.getCategories(),
     purchase.category,
-    () => saveCreditCardPurchase(purchases, purchase),
+    () => insertCreditCardPurchase(purchases, purchase),
   );
+}
+
+export function saveRecurringCreditCardPurchase(
+  purchases: CreditCardPurchaseCollection,
+  purchase: RecurringCreditCardPurchase,
+) {
+  return insertCreditCardPurchase(purchases, purchase);
 }
 
 export function updateOneOffCreditCardPurchaseCategory(

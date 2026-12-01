@@ -109,7 +109,7 @@ export function CategoryForm({
       {onRequestDelete && (
         <Button
           label="Delete category"
-          variant="secondary"
+          variant="destructiveText"
           disabled={isSaving}
           onPress={onRequestDelete}
         />

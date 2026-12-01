@@ -8,7 +8,7 @@ import { processDueCreditCardRecurrences } from "../credit-card-recurrences/cred
 import { createCreditCardCollection } from "./credit-card-collection";
 import {
   createCreditCardPurchaseCollection,
-  saveCreditCardPurchase,
+  saveOneOffCreditCardPurchase,
 } from "./credit-card-purchase-collection";
 import {
   getCreditCardRecurrenceStatementShortcut,
@@ -88,13 +88,12 @@ export function testCreditCardStatementClosingReopen() {
         amountInCents,
         purchaseDate,
       ] of purchases) {
-        await saveCreditCardPurchase(storage.purchases, {
+        await saveOneOffCreditCardPurchase(storage.purchases, {
           id: description,
           cardId,
           description,
           amountInCents,
           purchaseDate,
-          category: "other",
         });
       }
     },
@@ -271,7 +270,7 @@ export function testCreditCardStatementForecastReopen() {
         throw new Error("Each card must show its own expected charges.");
       }
 
-      await saveCreditCardPurchase(storage.purchases, {
+      await saveOneOffCreditCardPurchase(storage.purchases, {
         id: "groceries",
         cardId: everydayCard.id,
         description: "Groceries",

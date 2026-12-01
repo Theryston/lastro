@@ -11,8 +11,7 @@ import { StatementMonthButton } from "../../shared/ui/statement-month-button";
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { useBankRecurrences } from "../bank-recurrences/use-bank-recurrences";
 import { BankTransactionRow } from "../bank-transactions/bank-transaction-row";
-import { resolveCategory } from "../categories/category";
-import { useCategories } from "../categories/category-storage";
+import { useCategoryResolver } from "../categories/category-storage";
 import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import {
   bankAccountTypeLabels,
@@ -39,7 +38,7 @@ export function BankStatementScreen({
   initialMonth?: string;
 }) {
   const router = useRouter();
-  const categories = useCategories();
+  const resolveCategory = useCategoryResolver();
   const today = useLocalToday();
   const accounts = useBankAccounts();
   const history = useBankTransactions();
@@ -162,14 +161,7 @@ export function BankStatementScreen({
                           key={transaction.id}
                           transaction={transaction}
                           details={detail}
-                          category={
-                            categories.status === "ready"
-                              ? resolveCategory(
-                                  categories.items,
-                                  transaction.category,
-                                )
-                              : undefined
-                          }
+                          category={resolveCategory(transaction.category)}
                           onPress={() =>
                             router.push({
                               pathname: "/bank-transactions/[transactionId]",
