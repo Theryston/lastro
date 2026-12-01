@@ -120,6 +120,14 @@ function StatementPaymentForm({
     }, [goBack]),
   );
 
+  function addFundingAccount() {
+    Keyboard.dismiss();
+    router.push({
+      pathname: "/add-account",
+      params: { returnTo: "statement-payment", cardId, month: statement.month },
+    });
+  }
+
   function reviewPayment() {
     const amountError =
       !previewAmount || !Number.isSafeInteger(previewAmount)
@@ -317,24 +325,40 @@ function StatementPaymentForm({
             />
           )}
           <FieldError message={errors.amount} />
-          <SelectField
-            label="Funding account"
-            placeholder="Choose a bank account"
-            options={accounts.map((account) => ({
-              value: account.id,
-              label: getBankAccountName(account, accounts),
-            }))}
-            value={selectedAccount?.id ?? ""}
-            open={accountOpen}
-            disabled={accounts.length <= 1}
-            onToggle={() => setAccountOpen(!accountOpen)}
-            onSelect={(value) => {
-              setAccountId(value);
-              setAccountOpen(false);
-              setErrors((previous) => ({ ...previous, account: undefined }));
-            }}
-            error={errors.account}
-          />
+          {accounts.length === 0 ? (
+            <View className="gap-1.5">
+              <Text className="font-strong text-caption text-ink">
+                Funding account
+              </Text>
+              <Text className="font-body text-body text-muted">
+                Add a bank account before recording a payment.
+              </Text>
+              <Button
+                label="Add account"
+                variant="secondary"
+                onPress={addFundingAccount}
+              />
+            </View>
+          ) : (
+            <SelectField
+              label="Funding account"
+              placeholder="Choose a bank account"
+              options={accounts.map((account) => ({
+                value: account.id,
+                label: getBankAccountName(account, accounts),
+              }))}
+              value={selectedAccount?.id ?? ""}
+              open={accountOpen}
+              disabled={accounts.length === 1}
+              onToggle={() => setAccountOpen(!accountOpen)}
+              onSelect={(value) => {
+                setAccountId(value);
+                setAccountOpen(false);
+                setErrors((previous) => ({ ...previous, account: undefined }));
+              }}
+              error={errors.account}
+            />
+          )}
           <View className="gap-1.5">
             <Text className="font-strong text-caption text-ink">
               Payment date
@@ -357,7 +381,11 @@ function StatementPaymentForm({
           )}
         </View>
       </Card>
-      <Button label="Review payment" onPress={reviewPayment} />
+      <Button
+        label="Review payment"
+        disabled={accounts.length === 0}
+        onPress={reviewPayment}
+      />
     </Page>
   );
 }
