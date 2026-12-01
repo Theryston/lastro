@@ -8,8 +8,12 @@ import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { StatusBar, Text, View } from "react-native";
 
+import { getCreditCardRecurrenceStorage } from "../features/credit-card-recurrences/credit-card-recurrence-collection";
+import { processDueCreditCardRecurrences } from "../features/credit-card-recurrences/credit-card-recurrence-posting";
+import { getLocalDateKey } from "../shared/finance/local-date";
 import { getAppPersistence } from "../shared/persistence/local-database";
 import colors from "../shared/ui/colors.json";
+import { useLocalToday } from "../shared/ui/use-local-today";
 
 if (__DEV__ && process.env.EXPO_PUBLIC_RUN_PERSISTENCE_TEST === "1") {
   void getAppPersistence()
@@ -30,6 +34,7 @@ export default function RootLayout() {
   const [databaseStatus, setDatabaseStatus] = useState<
     "loading" | "ready" | "failed"
   >("loading");
+  const today = useLocalToday();
 
   useEffect(() => {
     void getAppPersistence().then(
@@ -40,6 +45,17 @@ export default function RootLayout() {
       },
     );
   }, []);
+
+  useEffect(() => {
+    if (databaseStatus !== "ready") return;
+    void getCreditCardRecurrenceStorage()
+      .then((storage) =>
+        processDueCreditCardRecurrences(storage, getLocalDateKey(today)),
+      )
+      .catch((error: unknown) => {
+        console.error("Lastro could not post scheduled card charges.", error);
+      });
+  }, [databaseStatus, today]);
 
   if (databaseStatus === "failed") {
     return (

@@ -125,6 +125,13 @@ const cases = [
         await import("../features/bank-recurrences/bank-recurrence-correction.android-test")
       ).testBankRecurrenceCorrectionReopen(),
   },
+  {
+    name: "credit card recurrence catch-up test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceCatchUpReopen(),
+  },
 ];
 
 export async function runPersistenceSuite() {
