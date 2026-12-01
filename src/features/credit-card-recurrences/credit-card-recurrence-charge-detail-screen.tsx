@@ -13,7 +13,9 @@ import { FixedCostSummary } from "../fixed-costs/fixed-cost-panels";
 import {
   creditCardRecurrenceStatusLabels,
   getCreditCardRecurrenceCharge,
+  getCreditCardRecurrenceChargeAction,
 } from "./credit-card-recurrence";
+import { CreditCardRecurrenceChargeActionButton } from "./credit-card-recurrence-charge-action";
 import { getCreditCardRecurrenceHref } from "./credit-card-recurrence-routes";
 import { useCreditCardRecurrenceDetail } from "./use-credit-card-recurrence-detail";
 
@@ -57,6 +59,11 @@ export default function CreditCardRecurrenceChargeDetailScreen() {
     );
   }
 
+  const action = getCreditCardRecurrenceChargeAction(
+    state.recurrence,
+    charge,
+    state.today,
+  );
   return (
     <TransactionPage title="Charge details" onBack={goBack}>
       <FixedCostSummary amountInCents={charge.amountInCents} />
@@ -82,6 +89,13 @@ export default function CreditCardRecurrenceChargeDetailScreen() {
           },
         ]}
       />
+      {action && (
+        <CreditCardRecurrenceChargeActionButton
+          key={`${recurrenceId}:${scheduledDate}:${action}`}
+          action={action}
+          charge={charge}
+        />
+      )}
       <Button
         label="View recurrence"
         variant="secondary"

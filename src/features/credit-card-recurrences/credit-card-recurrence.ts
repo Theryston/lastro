@@ -44,6 +44,44 @@ export const creditCardRecurrenceStatusLabels = {
   cancelled: "Cancelled",
 } as const;
 
+export type CreditCardRecurrenceChargeAction = "skip" | "remove" | "restore";
+
+export function getCreditCardRecurrenceChargeAction(
+  recurrence: CreditCardRecurrence,
+  charge: CreditCardRecurrenceCharge,
+  today: string,
+): CreditCardRecurrenceChargeAction | undefined {
+  if (charge.status === "posted") return "remove";
+  if (recurrence.endedOn && charge.scheduledDate > recurrence.endedOn) return;
+  if (charge.status === "skipped" || charge.status === "removed")
+    return "restore";
+  if (charge.status === "expected" && charge.scheduledDate > today)
+    return "skip";
+}
+
+export function getCreditCardRecurrencePurchase(
+  charge: CreditCardRecurrenceCharge,
+) {
+  const {
+    recurrenceId,
+    scheduledDate,
+    cardId,
+    description,
+    category,
+    amountInCents,
+  } = charge;
+  const recurrenceCharge = { recurrenceId, scheduledDate };
+  return {
+    id: getCreditCardRecurrencePurchaseId(recurrenceCharge),
+    recurrenceCharge,
+    purchaseDate: scheduledDate,
+    cardId,
+    description,
+    category,
+    amountInCents,
+  };
+}
+
 type ChargeRange = {
   from: string;
   through: string;

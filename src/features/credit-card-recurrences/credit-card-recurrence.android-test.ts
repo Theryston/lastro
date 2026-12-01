@@ -3,8 +3,12 @@ import { testCollectionReopen } from "../../shared/persistence/test-collection-r
 import { getAvailableCreditByCard } from "../credit-cards/credit-card";
 import { createCreditCardCollection } from "../credit-cards/credit-card-collection";
 import { getPostedCreditCardPurchases } from "../credit-cards/credit-card-purchase";
-import { createCreditCardPurchaseCollection } from "../credit-cards/credit-card-purchase-collection";
+import {
+  createCreditCardPurchaseCollection,
+  saveCreditCardPurchase,
+} from "../credit-cards/credit-card-purchase-collection";
 import { getCreditCardStatement } from "../credit-cards/credit-card-statement";
+import { getMonthlyFixedCosts } from "../fixed-costs/monthly-fixed-costs";
 import {
   getCreditCardRecurrenceCharge,
   getCreditCardRecurrenceCharges,
@@ -15,6 +19,7 @@ import {
   createCreditCardRecurrenceCollection,
   registerCreditCardRecurrence,
 } from "./credit-card-recurrence-collection";
+import { correctCreditCardRecurrenceCharge } from "./credit-card-recurrence-correction";
 import { reviewCreditCardRecurrence } from "./credit-card-recurrence-entry";
 import {
   changeCreditCardRecurrenceCategory,
@@ -535,6 +540,382 @@ function assertExpectedDates(
   ) {
     throw new Error(
       `Unexpected dates for the ${recurrence.frequency} schedule.`,
+    );
+  }
+}
+
+export function testCreditCardRecurrenceSkipReopen() {
+  const today = "2028-01-18";
+  const charge = { recurrenceId: "swimming", scheduledDate: "2028-01-20" };
+
+  return testCollectionReopen(
+    "lastro-card-recurrence-skip-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        charge.recurrenceId,
+        {
+          cardId: card.id,
+          description: "Swimming",
+          category: "physical-activity",
+          amountInCents: 1_200,
+          frequency: "monthly",
+          firstScheduledDate: charge.scheduledDate,
+        },
+        today,
+      );
+      assertCorrectionTotals(storage, today, [0n, 1_200n, 7_000n, 1_200n, 1]);
+      await correctCreditCardRecurrenceCharge(storage, charge, "skip", today);
+      assertCorrectionTotals(storage, today, [0n, 0n, 7_000n, 0n, 0]);
+    },
+    async (storage) => {
+      await processDueCreditCardRecurrences(storage, charge.scheduledDate);
+      const recurrence = storage.recurrences.get(charge.recurrenceId);
+      if (
+        !recurrence ||
+        getCreditCardRecurrenceHistory(recurrence, storage.purchases.toArray)[0]
+          ?.status !== "skipped"
+      ) {
+        throw new Error(
+          "Automatic posting after restart must preserve a skip.",
+        );
+      }
+      assertCorrectionTotals(storage, charge.scheduledDate, [
+        0n,
+        0n,
+        7_000n,
+        0n,
+        0,
+      ]);
+    },
+  );
+}
+
+export function testCreditCardRecurrenceRemovalReopen() {
+  const today = "2028-01-20";
+  const charge = { recurrenceId: "swimming", scheduledDate: today };
+  const purchase = {
+    cardId: card.id,
+    description: "Swimming",
+    category: "physical-activity",
+    amountInCents: 1_200,
+  } as const;
+
+  return testCollectionReopen(
+    "lastro-card-recurrence-removal-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        charge.recurrenceId,
+        { ...purchase, frequency: "monthly", firstScheduledDate: today },
+        today,
+      );
+      assertCorrectionTotals(storage, today, [1_200n, 0n, 5_800n, 1_200n, 1]);
+      await correctCreditCardRecurrenceCharge(storage, charge, "remove", today);
+      assertCorrectionTotals(storage, today, [0n, 0n, 7_000n, 0n, 0]);
+
+      await saveCreditCardPurchase(storage.purchases, {
+        ...purchase,
+        id: "manual-correction",
+        purchaseDate: today,
+      });
+    },
+    async (storage) => {
+      await processDueCreditCardRecurrences(storage, today);
+      const records = storage.purchases.toArray;
+      const recurrence = storage.recurrences.get(charge.recurrenceId);
+      const posted = getPostedCreditCardPurchases(records);
+      if (
+        !recurrence ||
+        getCreditCardRecurrenceHistory(recurrence, records)[0]?.status !==
+          "removed" ||
+        posted.length !== 1 ||
+        posted[0]?.id !== "manual-correction" ||
+        posted[0]?.recurrenceCharge
+      ) {
+        throw new Error(
+          "Reprocessing must preserve the removal and a similar one-off purchase.",
+        );
+      }
+      assertCorrectionTotals(storage, today, [1_200n, 0n, 5_800n, 0n, 0]);
+    },
+  );
+}
+
+export function testFutureCreditCardRecurrenceRestoreReopen() {
+  const startedOn = "2028-01-18";
+  const restoredOn = "2028-01-19";
+  const charge = { recurrenceId: "swimming", scheduledDate: "2028-01-20" };
+
+  return testCollectionReopen(
+    "lastro-future-card-recurrence-restore-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        charge.recurrenceId,
+        {
+          cardId: card.id,
+          description: "Swimming",
+          category: "other",
+          amountInCents: 1_200,
+          frequency: "monthly",
+          firstScheduledDate: charge.scheduledDate,
+        },
+        startedOn,
+      );
+      await correctCreditCardRecurrenceCharge(
+        storage,
+        charge,
+        "skip",
+        startedOn,
+      );
+      await changeCreditCardRecurrenceCategory(
+        storage,
+        charge.recurrenceId,
+        "physical-activity",
+        startedOn,
+      );
+      await correctCreditCardRecurrenceCharge(
+        storage,
+        charge,
+        "restore",
+        restoredOn,
+      );
+    },
+    async (storage) => {
+      assertCorrectionTotals(storage, restoredOn, [
+        0n,
+        1_200n,
+        7_000n,
+        1_200n,
+        1,
+      ]);
+      const { recurrences, purchases } = storage;
+      const statement = getCreditCardStatement(
+        card,
+        restoredOn,
+        purchases.toArray,
+        undefined,
+        recurrences.toArray,
+      );
+      if (
+        statement.status !== "Open" ||
+        statement.forecast.charges[0]?.scheduledDate !== charge.scheduledDate ||
+        statement.forecast.charges[0]?.category !== "physical-activity"
+      ) {
+        throw new Error(
+          "The restored future charge must use the category scheduled for its date.",
+        );
+      }
+      await processDueCreditCardRecurrences(storage, charge.scheduledDate);
+      assertCorrectionTotals(storage, charge.scheduledDate, [
+        1_200n,
+        0n,
+        5_800n,
+        1_200n,
+        1,
+      ]);
+    },
+  );
+}
+
+export function testDueCreditCardRecurrenceRestoreReopen() {
+  const startedOn = "2028-01-18";
+  const endedOn = "2028-01-21";
+  const charge = { recurrenceId: "swimming", scheduledDate: "2028-01-20" };
+  const laterCharge = { ...charge, scheduledDate: "2028-02-20" };
+  const afterClosing = "2028-01-26";
+
+  function getRestoredPurchase(storage: ReturnType<typeof createTestStorage>) {
+    const statement = getCreditCardStatement(
+      card,
+      afterClosing,
+      storage.purchases.toArray,
+      "2028-01",
+      storage.recurrences.toArray,
+    );
+    const [purchase] = statement.purchases;
+    if (
+      statement.status !== "Closed" ||
+      statement.totalInCents !== 1_200n ||
+      statement.purchases.length !== 1 ||
+      !purchase ||
+      purchase.purchaseDate !== charge.scheduledDate ||
+      purchase.recurrenceCharge?.recurrenceId !== charge.recurrenceId ||
+      purchase.category !== "physical-activity"
+    ) {
+      throw new Error(
+        "A due restore must post once in the original statement using the category effective on its date.",
+      );
+    }
+    return purchase;
+  }
+
+  let originalPurchaseId: string;
+  return testCollectionReopen(
+    "lastro-due-card-recurrence-restore-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        charge.recurrenceId,
+        {
+          cardId: card.id,
+          description: "Swimming",
+          category: "other",
+          amountInCents: 1_200,
+          frequency: "monthly",
+          firstScheduledDate: charge.scheduledDate,
+        },
+        startedOn,
+      );
+      await correctCreditCardRecurrenceCharge(
+        storage,
+        charge,
+        "skip",
+        startedOn,
+      );
+      await correctCreditCardRecurrenceCharge(
+        storage,
+        laterCharge,
+        "skip",
+        startedOn,
+      );
+      await changeCreditCardRecurrenceCategory(
+        storage,
+        charge.recurrenceId,
+        "physical-activity",
+        "2028-01-19",
+      );
+      await changeCreditCardRecurrenceCategory(
+        storage,
+        charge.recurrenceId,
+        "other",
+        endedOn,
+      );
+      await endCreditCardRecurrence(storage, charge.recurrenceId, endedOn);
+    },
+    async (storage) => {
+      await correctCreditCardRecurrenceCharge(
+        storage,
+        laterCharge,
+        "restore",
+        afterClosing,
+      ).then(
+        () => {
+          throw new Error(
+            "Restore must reject a charge scheduled after the series ended.",
+          );
+        },
+        () => {},
+      );
+      const recurrence = storage.recurrences.get(charge.recurrenceId);
+      if (
+        !recurrence ||
+        getCreditCardRecurrenceHistory(
+          recurrence,
+          storage.purchases.toArray,
+        ).filter(({ status }) => status === "skipped").length !== 2
+      ) {
+        throw new Error(
+          "Both skipped charges must remain in the ended series history.",
+        );
+      }
+
+      await correctCreditCardRecurrenceCharge(
+        storage,
+        charge,
+        "restore",
+        afterClosing,
+      );
+      originalPurchaseId = getRestoredPurchase(storage).id;
+      await correctCreditCardRecurrenceCharge(
+        storage,
+        charge,
+        "remove",
+        afterClosing,
+      );
+    },
+    async (storage) => {
+      await Promise.all([
+        processDueCreditCardRecurrences(storage, afterClosing),
+        correctCreditCardRecurrenceCharge(
+          storage,
+          charge,
+          "restore",
+          afterClosing,
+        ),
+        correctCreditCardRecurrenceCharge(
+          storage,
+          charge,
+          "restore",
+          afterClosing,
+        ),
+      ]);
+    },
+    (storage) => {
+      if (getRestoredPurchase(storage).id !== originalPurchaseId) {
+        throw new Error(
+          "A removed purchase must recover its original identity when restored.",
+        );
+      }
+      assertCorrectionTotals(storage, afterClosing, [
+        0n,
+        0n,
+        5_800n,
+        1_200n,
+        1,
+      ]);
+    },
+  );
+}
+
+function assertCorrectionTotals(
+  { recurrences, purchases }: ReturnType<typeof createTestStorage>,
+  today: string,
+  [posted, expected, available, fixed, count]: [
+    bigint,
+    bigint,
+    bigint,
+    bigint,
+    number,
+  ],
+) {
+  const records = purchases.toArray;
+  const schedules = recurrences.toArray;
+  const statement = getCreditCardStatement(
+    card,
+    today,
+    records,
+    undefined,
+    schedules,
+  );
+  const [year, month, day] = today.split("-").map(Number);
+  const fixedCosts = getMonthlyFixedCosts({
+    today: new Date(year, month - 1, day),
+    bank: { recurrences: [], transactions: [] },
+    creditCard: { recurrences: schedules, records },
+  });
+  if (
+    statement.status !== "Open" ||
+    statement.totalInCents !== posted ||
+    statement.forecast.totalInCents !== expected ||
+    statement.forecast.estimatedClosingTotalInCents !== posted + expected ||
+    getAvailableCreditByCard([card], getPostedCreditCardPurchases(records)).get(
+      card.id,
+    ) !== available ||
+    fixedCosts.totalInCents !== fixed ||
+    fixedCosts.chargeCount !== count
+  ) {
+    throw new Error(
+      `Unexpected statement, available credit, or fixed costs on ${today}.`,
     );
   }
 }
