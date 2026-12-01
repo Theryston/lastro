@@ -21,6 +21,13 @@ const cases = [
       ).testBankTransactionCategoriesReopen(),
   },
   {
+    name: "category edits on saved bank transactions test",
+    run: async () =>
+      (
+        await import("../features/bank-transactions/bank-transaction-category.android-test")
+      ).testCategoryEditsOnSavedBankTransactionsReopen(),
+  },
+  {
     name: "category catalog upgrade test",
     run: async () =>
       (
