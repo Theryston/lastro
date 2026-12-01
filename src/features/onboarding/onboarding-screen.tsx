@@ -3,11 +3,11 @@ import { Text } from "react-native";
 
 import { BankAccountRegistrationForm } from "../bank-accounts/add-bank-account-screen";
 import { CreditCardRegistrationForm } from "../credit-cards/add-credit-card-screen";
-import type { OnboardingStep } from "./onboarding";
+import type { OnboardingRegistration, OnboardingStep } from "./onboarding";
 
 export const OnboardingContext = createContext<{
   step: OnboardingStep;
-  advance: (step: OnboardingStep) => void;
+  advance: (registration: OnboardingRegistration) => Promise<void>;
 } | null>(null);
 
 export default function OnboardingScreen() {
@@ -17,8 +17,9 @@ export default function OnboardingScreen() {
   if (onboarding.step === "credit-card") {
     return (
       <CreditCardRegistrationForm
+        onboarding
         navigation={<OnboardingProgress step={2} />}
-        onSaved={() => onboarding.advance("complete")}
+        onSaved={() => onboarding.advance("creditCard")}
       />
     );
   }
@@ -26,8 +27,9 @@ export default function OnboardingScreen() {
   const hasCard = onboarding.step === "bank-account-with-card";
   return (
     <BankAccountRegistrationForm
+      onboarding
       navigation={<OnboardingProgress step={hasCard ? 2 : 1} />}
-      onSaved={() => onboarding.advance(hasCard ? "complete" : "credit-card")}
+      onSaved={() => onboarding.advance("bankAccount")}
     />
   );
 }

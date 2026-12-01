@@ -82,11 +82,13 @@ export default function AddCreditCardScreen() {
 export function CreditCardRegistrationForm({
   backLink,
   navigation,
+  onboarding = false,
   onSaved,
 }: {
   backLink?: ComponentProps<typeof CreditCardPage>["backLink"];
   navigation?: ReactNode;
-  onSaved: (registeredCardId: string) => void;
+  onboarding?: boolean;
+  onSaved: (registeredCardId: string) => void | Promise<void>;
 }) {
   const [values, setValues] = useState<CreditCardRegistration>({
     name: "",
@@ -104,6 +106,7 @@ export function CreditCardRegistrationForm({
 
   useFocusEffect(
     useCallback(() => {
+      if (onboarding) return;
       focused.current = true;
       const backSubscription = BackHandler.addEventListener(
         "hardwareBackPress",
@@ -113,7 +116,7 @@ export function CreditCardRegistrationForm({
         backSubscription.remove();
         focused.current = false;
       };
-    }, []),
+    }, [onboarding]),
   );
 
   async function saveCard() {
@@ -125,7 +128,7 @@ export function CreditCardRegistrationForm({
 
     try {
       const registeredCardId = await registerCreditCard(values);
-      if (focused.current) onSaved(registeredCardId);
+      if (onboarding || focused.current) await onSaved(registeredCardId);
     } catch (error) {
       if (error instanceof CreditCardRegistrationError) {
         setFieldErrors(error.fields);

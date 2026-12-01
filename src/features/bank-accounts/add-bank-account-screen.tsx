@@ -49,11 +49,13 @@ export default function AddBankAccountScreen() {
 export function BankAccountRegistrationForm({
   backLink,
   navigation,
+  onboarding = false,
   onSaved,
 }: {
   backLink?: ComponentProps<typeof BankAccountPage>["backLink"];
   navigation?: ReactNode;
-  onSaved: () => void;
+  onboarding?: boolean;
+  onSaved: () => void | Promise<void>;
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState(bankAccountTypes[0]);
@@ -66,6 +68,7 @@ export function BankAccountRegistrationForm({
 
   useFocusEffect(
     useCallback(() => {
+      if (onboarding) return;
       focused.current = true;
       const backSubscription = BackHandler.addEventListener(
         "hardwareBackPress",
@@ -75,7 +78,7 @@ export function BankAccountRegistrationForm({
         backSubscription.remove();
         focused.current = false;
       };
-    }, []),
+    }, [onboarding]),
   );
 
   async function saveAccount() {
@@ -87,7 +90,7 @@ export function BankAccountRegistrationForm({
 
     try {
       await registerBankAccount({ name, type });
-      if (focused.current) onSaved();
+      if (onboarding || focused.current) await onSaved();
     } catch (error) {
       if (error instanceof BankAccountNameRequiredError) {
         setNameError(error.message);

@@ -16,7 +16,7 @@ import { useCreditCardRecurrences } from "../features/credit-card-recurrences/us
 import { OnboardingContext } from "../features/onboarding/onboarding-screen";
 import {
   getAppOnboardingStep,
-  setAppOnboardingStep,
+  recordOnboardingRegistration,
   type OnboardingStep,
 } from "../features/onboarding/onboarding";
 import { getAppPersistence } from "../shared/persistence/local-database";
@@ -95,9 +95,8 @@ export default function RootLayout() {
       <OnboardingContext
         value={{
           step: startupStatus,
-          advance: (step) => {
-            setAppOnboardingStep(step);
-            setStartupStatus(step);
+          advance: async (registration) => {
+            setStartupStatus(await recordOnboardingRegistration(registration));
           },
         }}
       >

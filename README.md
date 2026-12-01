@@ -20,9 +20,9 @@ nub run start --host localhost --android
 
 Select the connected phone when prompted. The Android command generates the
 native project and installs the development build (`dev.theryston.lastro`).
-The start command runs Metro and opens **Overview** on the connected phone over
-USB. Use the start command again for JavaScript changes. Rebuild after changing
-native dependencies or configuration.
+The start command runs Metro and opens Lastro on the connected phone over USB.
+Use the start command again for JavaScript changes. Rebuild after changing native
+dependencies or configuration.
 
 Expo SDK 57.0.26 pairs React Native 0.86.3 with `expo-sqlite` ~57.0.3 and the
 Reanimated and Worklets versions supported by
@@ -59,9 +59,10 @@ removes its test database.
 
 ## App shell
 
-The tab routes live in `src/app/(tabs)` and open on Overview. The **+** action
-opens transaction entry. Shared controls, the page header, and the bottom
-navigation live in `src/shared/ui`. Use the NativeWind tokens in
+Lastro opens the pending registration until a bank account and a credit card have
+been saved. It then opens **Overview**. The tab routes live in `src/app/(tabs)`,
+and the **+** action opens transaction entry. Shared controls, the page header,
+and the bottom navigation live in `src/shared/ui`. Use the NativeWind tokens in
 `tailwind.config.js` when building new screens.
 
 ## Checks

@@ -10,36 +10,59 @@ type OnboardingStorage = {
 export type OnboardingStep =
   "bank-account" | "bank-account-with-card" | "credit-card" | "complete";
 
-export async function readOnboardingStep({
-  accounts,
-  cards,
-}: OnboardingStorage): Promise<OnboardingStep> {
+type OnboardingProgress = {
+  bankAccount: boolean;
+  creditCard: boolean;
+};
+
+export type OnboardingRegistration = keyof OnboardingProgress;
+
+async function readOnboardingProgress({ accounts, cards }: OnboardingStorage) {
   await Promise.all([
     preloadRecoverableCollection(accounts),
     preloadRecoverableCollection(cards),
   ]);
-  if (accounts.size === 0) {
-    return cards.size === 0 ? "bank-account" : "bank-account-with-card";
-  }
-  return cards.size === 0 ? "credit-card" : "complete";
+  return { bankAccount: accounts.size > 0, creditCard: cards.size > 0 };
 }
 
-let appOnboardingStep: Promise<OnboardingStep> | undefined;
+function getOnboardingStep({
+  bankAccount,
+  creditCard,
+}: OnboardingProgress): OnboardingStep {
+  if (!bankAccount) {
+    return creditCard ? "bank-account-with-card" : "bank-account";
+  }
+  return creditCard ? "complete" : "credit-card";
+}
 
-export function getAppOnboardingStep() {
-  appOnboardingStep ??= Promise.all([
+export async function readOnboardingStep(storage: OnboardingStorage) {
+  return getOnboardingStep(await readOnboardingProgress(storage));
+}
+
+let appOnboardingProgress: Promise<OnboardingProgress> | undefined;
+
+function getAppOnboardingProgress() {
+  appOnboardingProgress ??= Promise.all([
     getBankAccountCollection(),
     getCreditCardCollection(),
   ])
-    .then(([accounts, cards]) => readOnboardingStep({ accounts, cards }))
+    .then(([accounts, cards]) => readOnboardingProgress({ accounts, cards }))
     .catch((error: unknown) => {
-      appOnboardingStep = undefined;
+      appOnboardingProgress = undefined;
       throw error;
     });
 
-  return appOnboardingStep;
+  return appOnboardingProgress;
 }
 
-export function setAppOnboardingStep(step: OnboardingStep) {
-  appOnboardingStep = Promise.resolve(step);
+export async function getAppOnboardingStep() {
+  return getOnboardingStep(await getAppOnboardingProgress());
+}
+
+export async function recordOnboardingRegistration(
+  registration: OnboardingRegistration,
+) {
+  const progress = await getAppOnboardingProgress();
+  progress[registration] = true;
+  return getOnboardingStep(progress);
 }
