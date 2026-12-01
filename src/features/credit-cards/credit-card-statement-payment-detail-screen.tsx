@@ -17,12 +17,12 @@ import {
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { getBankAccountName } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
-import { getBankTransactionCollection } from "../bank-transactions/bank-transaction-collection";
 import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import { formatCreditCardAmount, getCreditCardName } from "./credit-card";
 import { getCreditCardStatement } from "./credit-card-statement";
 import {
   deleteCreditCardStatementPayment,
+  getCreditCardStatementPaymentStorage,
   getCreditCardStatementPayments,
 } from "./credit-card-statement-payment";
 import { EditCreditCardStatementPayment } from "./edit-credit-card-statement-payment";
@@ -109,9 +109,8 @@ export default function CreditCardStatementPaymentDetailScreen() {
     setDeleting(true);
     setDeleteError(undefined);
     try {
-      const transactions = await getBankTransactionCollection();
       await deleteCreditCardStatementPayment(
-        { transactions },
+        await getCreditCardStatementPaymentStorage(),
         detail.payment.id,
       );
       if (router.canGoBack()) {

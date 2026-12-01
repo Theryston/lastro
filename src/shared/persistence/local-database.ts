@@ -6,6 +6,8 @@ const migrations: readonly { version: number; sql?: string }[] = [
   { version: 1 },
   // Statement payment debits extend bank transaction JSON without changing existing rows.
   { version: 2 },
+  // Pending statement payment attempts use a separate persisted collection.
+  { version: 3 },
 ];
 
 function ensureSecureUuidAvailable() {

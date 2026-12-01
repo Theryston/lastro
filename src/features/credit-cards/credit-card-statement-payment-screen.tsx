@@ -29,19 +29,25 @@ import {
   getBankAccountName,
   type BankAccount,
 } from "../bank-accounts/bank-account";
-import { getBankOverview } from "../bank-accounts/bank-overview";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
 import { getSelectedAccount } from "../bank-transactions/bank-transaction-entry";
 import { formatCreditCardAmount } from "./credit-card";
 import { CreditCardStatementBadges } from "./credit-card-statement-panels";
 import {
+  acknowledgeCreditCardStatementPayment,
+  formatStatementPaymentAmountInput,
+  getBankBalanceAfterStatementPayment,
   getCreditCardStatementPaymentStorage,
+  getRecordedStatementPayment,
   getRemainingBalanceAfterPayment,
   getStatementPaymentDateError,
-  saveCreditCardStatementPayment,
+  reopenUnrecordedStatementPayment,
+  stageCreditCardStatementPayment,
+  submitPendingCreditCardStatementPayment,
   StatementPaymentInputError,
   type CreditCardStatementPaymentInput,
 } from "./credit-card-statement-payment";
+import { getCreditCardStatement } from "./credit-card-statement";
 import {
   creditCardStatementMessages,
   useCreditCardStatement,
@@ -51,82 +57,144 @@ type StatementState = Extract<
   ReturnType<typeof useCreditCardStatement>,
   { status: "ready" }
 >;
-type PaymentReview = {
-  payment: CreditCardStatementPaymentInput;
-  accountName: string;
-  remainingInCents: bigint;
-  bankBalanceInCents: bigint;
-};
-
 function StatementPaymentForm({
   cardId,
+  month,
   state,
   accounts,
   returnToStatement,
 }: {
   cardId: string;
+  month: string;
   state: StatementState;
   accounts: readonly BankAccount[];
   returnToStatement: () => void;
 }) {
   const router = useRouter();
-  const { statement, cardName, today, bankTransactions } = state;
-  const [id] = useState(randomUUID);
+  const { card, cardName, today, bankTransactions, purchaseRecords, payments } =
+    state;
+  const todayKey = getLocalDateKey(today);
+  const [openedOn] = useState(() =>
+    state.statement.month === month
+      ? (state.pendingPayment?.openedOn ?? todayKey)
+      : undefined,
+  );
+  const [defaultAmount] = useState(
+    () => state.statement.remainingBalanceInCents,
+  );
+  const [date, setDate] = useState(() => formatLocalDateInput(todayKey));
   const [selectedAmountMode, setAmountMode] = useState<"full" | "custom">(
     "full",
   );
   const [customAmount, setCustomAmount] = useState("");
-  const [editedDate, setEditedDate] = useState<string>();
   const [dateError, setDateError] = useState<string>();
   const [accountId, setAccountId] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
   const [errors, setErrors] = useState<{ amount?: string; account?: string }>(
     {},
   );
-  const [review, setReview] = useState<PaymentReview>();
-  const [receipt, setReceipt] = useState<PaymentReview>();
+  const [review, setReview] = useState<CreditCardStatementPaymentInput>();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
   const savingRef = useRef(false);
-  const todayKey = getLocalDateKey(today);
-  const date = editedDate ?? formatLocalDateInput(todayKey);
+  const statement =
+    openedOn && state.statement.month !== month
+      ? getCreditCardStatement(
+          card,
+          todayKey,
+          purchaseRecords,
+          month,
+          state.recurrences,
+          payments,
+          [month],
+        )
+      : state.statement;
+  const pending =
+    state.pendingPayment?.statementMonth === month
+      ? state.pendingPayment
+      : undefined;
+  const recorded =
+    pending &&
+    getRecordedStatementPayment(
+      payments.find(({ id }) => id === pending.id),
+      pending,
+    );
   const movementDate = parseLocalDateInput(date);
   const invalidDate = getStatementPaymentDateError(
     movementDate,
     statement.firstDate,
     todayKey,
   );
-  const statementLabel = `${cardName} · ${formatDateOnlyMonth(statement.closingDate)}`;
+  const cycleLabel = formatDateOnlyMonth(statement.closingDate);
+  const statementLabel = `${cardName} · ${cycleLabel}`;
   const selectedAccount = getSelectedAccount(accounts, accountId);
-  const hasBalance = statement.remainingBalanceInCents > 0n;
-  const amountMode = hasBalance ? selectedAmountMode : "custom";
+  const hasDefaultAmount = defaultAmount > 0n;
+  const amountMode = hasDefaultAmount ? selectedAmountMode : "custom";
   const previewAmount =
     amountMode === "full"
-      ? Number(statement.remainingBalanceInCents)
+      ? Number(defaultAmount)
       : parsePositiveBrlAmountInCents(customAmount);
-  const currentBalance = selectedAccount
-    ? (getBankOverview(accounts, bankTransactions, today).accountBalances.get(
-        selectedAccount.id,
-      ) ?? 0n)
-    : undefined;
-  const newBalance =
+  const payment =
+    selectedAccount &&
+    movementDate &&
     !invalidDate &&
-    currentBalance !== undefined &&
     previewAmount &&
     Number.isSafeInteger(previewAmount)
-      ? currentBalance - BigInt(previewAmount)
+      ? {
+          cardId,
+          statementMonth: month,
+          accountId: selectedAccount.id,
+          movementDate,
+          amountInCents: previewAmount,
+        }
       : undefined;
+  const newBalance =
+    payment &&
+    getBankBalanceAfterStatementPayment(
+      accounts,
+      bankTransactions,
+      today,
+      payment,
+    );
+
+  const leaveReceipt = useCallback(
+    async (navigate: () => void) => {
+      if (savingRef.current || !pending || !recorded) return;
+      savingRef.current = true;
+      setSaving(true);
+      setSaveError(undefined);
+      try {
+        await acknowledgeCreditCardStatementPayment(
+          await getCreditCardStatementPaymentStorage(),
+          pending,
+        );
+        navigate();
+      } catch (error: unknown) {
+        console.error(
+          "Lastro could not acknowledge the payment receipt.",
+          error,
+        );
+        setSaveError("Could not close the receipt. Try again.");
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+      }
+    },
+    [pending, recorded],
+  );
 
   const goBack = useCallback(() => {
     if (savingRef.current) return;
-    if (review) {
+    if (recorded) {
+      void leaveReceipt(returnToStatement);
+    } else if (review && !pending) {
       setReview(undefined);
       setSaveError(undefined);
     } else {
       Keyboard.dismiss();
       returnToStatement();
     }
-  }, [review, returnToStatement]);
+  }, [recorded, leaveReceipt, review, pending, returnToStatement]);
 
   useFocusEffect(
     useCallback(() => {
@@ -153,7 +221,6 @@ function StatementPaymentForm({
     setDateError(invalidDate);
     if (!movementDate || invalidDate) return;
 
-    const { card, purchaseRecords, payments } = state;
     const amountError =
       !previewAmount || !Number.isSafeInteger(previewAmount)
         ? "Enter a valid amount greater than zero."
@@ -164,48 +231,23 @@ function StatementPaymentForm({
         ? "Add a bank account before recording a payment."
         : "Select the bank account you paid from.";
     setErrors({ amount: amountError, account: accountError });
-    if (
-      amountError ||
-      accountError ||
-      !previewAmount ||
-      !selectedAccount ||
-      newBalance === undefined
-    )
-      return;
+    if (!payment) return;
 
-    const payment = {
-      id,
-      cardId,
-      statementMonth: statement.month,
-      accountId: selectedAccount.id,
-      movementDate,
-      amountInCents: previewAmount,
-    };
     Keyboard.dismiss();
-    setReview({
-      payment,
-      accountName: getBankAccountName(selectedAccount, accounts),
-      remainingInCents: getRemainingBalanceAfterPayment(
-        card,
-        todayKey,
-        purchaseRecords,
-        payments,
-        payment,
-      ),
-      bankBalanceInCents: newBalance,
-    });
+    setReview({ ...payment, id: randomUUID() });
   }
 
-  async function confirmPayment(review: PaymentReview) {
+  async function confirmPayment(payment: CreditCardStatementPaymentInput) {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     setSaveError(undefined);
     try {
       const storage = await getCreditCardStatementPaymentStorage();
-      await saveCreditCardStatementPayment(storage, review.payment);
+      const today = getLocalDateKey();
+      await stageCreditCardStatementPayment(storage, payment, today, openedOn);
+      await submitPendingCreditCardStatementPayment(storage, payment, today);
       setReview(undefined);
-      setReceipt(review);
     } catch (error: unknown) {
       if (error instanceof StatementPaymentInputError) {
         setSaveError(error.message);
@@ -219,39 +261,101 @@ function StatementPaymentForm({
     }
   }
 
+  async function editPendingPayment() {
+    if (savingRef.current || !pending) return;
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError(undefined);
+    try {
+      await reopenUnrecordedStatementPayment(
+        await getCreditCardStatementPaymentStorage(),
+        pending,
+      );
+      setCustomAmount(formatStatementPaymentAmountInput(pending.amountInCents));
+      setAmountMode("custom");
+      setDate(formatLocalDateInput(pending.movementDate));
+      setAccountId(pending.accountId);
+      setReview(undefined);
+    } catch (error: unknown) {
+      if (error instanceof StatementPaymentInputError) {
+        setSaveError(error.message);
+      } else {
+        console.error("Lastro could not restore the payment form.", error);
+        setSaveError("Could not edit the payment. Try again.");
+      }
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  if (!openedOn) {
+    return (
+      <StatementPaymentUnavailable
+        today={today}
+        message="This statement could not be found."
+        returnToStatement={returnToStatement}
+      />
+    );
+  }
+
+  const backLabel =
+    review && !pending ? "Back to payment" : "Back to statement";
   const navigation = (
     <BackLink
-      label={review ? "Back to payment" : "Back to statement"}
-      accessibilityLabel={review ? "Back to payment" : "Back to statement"}
+      label={backLabel}
+      accessibilityLabel={backLabel}
       disabled={saving}
       onPress={goBack}
     />
   );
 
-  if (review || receipt) {
-    const result = receipt ?? review;
-    if (!result) return null;
-    const { payment, accountName, remainingInCents, bankBalanceInCents } =
-      result;
+  const result = pending ?? review;
+  if (result) {
+    const displayedPayment = recorded ?? result;
+    const account = accounts.find(
+      ({ id }) => id === displayedPayment.accountId,
+    );
+    const remainingInCents = recorded
+      ? statement.remainingBalanceInCents
+      : getRemainingBalanceAfterPayment(
+          card,
+          todayKey,
+          purchaseRecords,
+          payments,
+          result,
+        );
+    const bankBalanceInCents = getBankBalanceAfterStatementPayment(
+      accounts,
+      bankTransactions,
+      today,
+      displayedPayment,
+      recorded?.id,
+    );
     return (
       <Page
-        title={receipt ? "Payment recorded" : "Review payment"}
+        title={recorded ? "Payment recorded" : "Review payment"}
         date={today}
         includeBottomInset
         navigation={navigation}
       >
         <TransactionSummary
-          label={receipt ? "Payment recorded" : "Payment amount"}
-          amountLabel={formatCreditCardAmount(payment.amountInCents)}
-          confirmed={Boolean(receipt)}
+          label={recorded ? cycleLabel : "Payment amount"}
+          amountLabel={formatCreditCardAmount(displayedPayment.amountInCents)}
+          confirmed={Boolean(recorded)}
         />
         <TransactionFields
           rows={[
             { label: "Statement", value: statementLabel },
-            { label: "Funding account", value: accountName },
+            {
+              label: "Funding account",
+              value: account
+                ? getBankAccountName(account, accounts)
+                : "Bank account",
+            },
             {
               label: "Payment date",
-              value: formatDateOnly(payment.movementDate),
+              value: formatDateOnly(displayedPayment.movementDate),
             },
             {
               label: "Remaining after payment",
@@ -263,31 +367,42 @@ function StatementPaymentForm({
             },
           ]}
         />
-        {receipt ? (
+        <FieldError message={saveError} />
+        {recorded ? (
           <>
-            <Button label="View statement" onPress={returnToStatement} />
+            <Button label="View statement" disabled={saving} onPress={goBack} />
             <Button
               label="View bank statement"
               variant="secondary"
+              disabled={saving}
               onPress={() =>
-                router.replace({
-                  pathname: "/bank-accounts/[accountId]",
-                  params: {
-                    accountId: payment.accountId,
-                    month: payment.movementDate.slice(0, 7),
-                  },
-                })
+                void leaveReceipt(() =>
+                  router.replace({
+                    pathname: "/bank-accounts/[accountId]",
+                    params: {
+                      accountId: recorded.accountId,
+                      month: recorded.movementDate.slice(0, 7),
+                    },
+                  }),
+                )
               }
             />
           </>
         ) : (
           <>
-            <FieldError message={saveError} />
             <Button
               label={saving ? "Recording payment…" : "Confirm payment"}
               disabled={saving}
               onPress={() => void confirmPayment(result)}
             />
+            {pending && (
+              <Button
+                label="Edit payment"
+                variant="secondary"
+                disabled={saving}
+                onPress={() => void editPendingPayment()}
+              />
+            )}
           </>
         )}
       </Page>
@@ -303,7 +418,7 @@ function StatementPaymentForm({
     >
       <Card tone="summary">
         <View className="flex-row items-start justify-between gap-2">
-          <Text className="shrink font-emphasis text-body text-light">
+          <Text className="min-w-0 flex-1 font-emphasis text-body text-light">
             {statementLabel}
           </Text>
           <CreditCardStatementBadges statement={statement} />
@@ -317,7 +432,7 @@ function StatementPaymentForm({
       </Card>
       <Card>
         <View className="gap-3">
-          {hasBalance && (
+          {hasDefaultAmount && (
             <View className="flex-row rounded-field border border-line bg-paper p-1">
               {(["full", "custom"] as const).map((mode) => {
                 const selected = mode === amountMode;
@@ -343,6 +458,17 @@ function StatementPaymentForm({
               })}
             </View>
           )}
+          {amountMode === "full" &&
+            defaultAmount !== statement.remainingBalanceInCents && (
+              <View className="flex-row flex-wrap items-center justify-between gap-2">
+                <Text className="font-body text-body text-muted">
+                  Payment amount
+                </Text>
+                <Text className="font-strong text-body text-ink">
+                  {formatCreditCardAmount(defaultAmount)}
+                </Text>
+              </View>
+            )}
           {amountMode === "custom" && (
             <TextField
               label="Payment amount (R$)"
@@ -395,7 +521,7 @@ function StatementPaymentForm({
             value={date}
             error={dateError}
             onChange={(value) => {
-              setEditedDate(value);
+              setDate(value);
               setDateError(undefined);
               setErrors((previous) => ({ ...previous, amount: undefined }));
             }}
@@ -442,15 +568,12 @@ export default function CreditCardStatementPaymentScreen() {
     });
   }, [cardId, month, router]);
 
-  if (
-    state.status === "ready" &&
-    state.statement.month === month &&
-    accounts.status === "ready"
-  ) {
+  if (state.status === "ready" && accounts.status === "ready") {
     return (
       <StatementPaymentForm
         key={`${cardId}:${month}`}
         cardId={cardId}
+        month={month}
         state={state}
         accounts={accounts.accounts}
         returnToStatement={returnToStatement}
@@ -467,9 +590,27 @@ export default function CreditCardStatementPaymentScreen() {
           ? "Could not load bank accounts."
           : "This statement could not be found.";
   return (
+    <StatementPaymentUnavailable
+      today={state.today}
+      message={message}
+      returnToStatement={returnToStatement}
+    />
+  );
+}
+
+function StatementPaymentUnavailable({
+  today,
+  message,
+  returnToStatement,
+}: {
+  today: Date;
+  message: string;
+  returnToStatement: () => void;
+}) {
+  return (
     <Page
       title="Pay statement"
-      date={state.today}
+      date={today}
       includeBottomInset
       navigation={
         <BackLink

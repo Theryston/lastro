@@ -55,7 +55,7 @@ export function CreditCardStatementSummary({
   return (
     <Card tone="summary" footer={footer}>
       <View className="flex-row items-center justify-between gap-2">
-        <View className="shrink flex-row items-center gap-2">
+        <View className="min-w-0 flex-1 flex-row items-center gap-2">
           <Image
             accessible={false}
             source={require("../../shared/ui/assets/statement.png")}
@@ -90,14 +90,18 @@ export function CreditCardStatementBadges({
   }[statement.status];
 
   return (
-    <View className="shrink flex-row flex-wrap justify-end gap-1">
+    <View className="shrink-0 flex-row items-center gap-1">
       <Text
+        numberOfLines={1}
         className={`rounded-field px-2 py-1 font-emphasis text-caption ${cycleTone}`}
       >
         {statement.status}
       </Text>
       {statement.paymentStatus && (
-        <Text className="rounded-field bg-lime/20 px-2 py-1 font-emphasis text-caption text-lime">
+        <Text
+          numberOfLines={1}
+          className="rounded-field bg-lime/20 px-2 py-1 font-emphasis text-caption text-lime"
+        >
           {statement.paymentStatus}
         </Text>
       )}

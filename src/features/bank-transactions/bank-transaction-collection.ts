@@ -3,6 +3,7 @@ import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence
 
 import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { getAppPersistence } from "../../shared/persistence/local-database";
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import type {
   BankTransaction,
   BankTransactionInput,
@@ -31,8 +32,6 @@ export type BankTransactionCollection = ReturnType<
 >;
 
 let bankTransactionCollection: Promise<BankTransactionCollection> | undefined;
-const pendingRecovery = new WeakMap<BankTransactionCollection, Promise<void>>();
-
 export function getBankTransactionCollection() {
   bankTransactionCollection ??= getAppPersistence()
     .then(createBankTransactionCollection)
@@ -42,21 +41,6 @@ export function getBankTransactionCollection() {
     });
 
   return bankTransactionCollection;
-}
-
-export function preloadBankTransactions(
-  transactions: BankTransactionCollection,
-) {
-  const recovery = pendingRecovery.get(transactions);
-  if (recovery) return recovery;
-  if (transactions.status !== "crashed") return transactions.preload();
-
-  const restart = transactions
-    .cleanup()
-    .then(() => transactions.preload())
-    .finally(() => pendingRecovery.delete(transactions));
-  pendingRecovery.set(transactions, restart);
-  return restart;
 }
 
 function validateTransactionKind({
@@ -80,7 +64,7 @@ export async function updateBankTransaction(
   changes: BankTransactionInput,
 ) {
   validateTransactionKind(changes);
-  await transactions.preload();
+  await preloadRecoverableCollection(transactions);
   await transactions
     .update(id, { optimistic: false }, (transaction) => {
       if (transaction.statementPayment) {
@@ -148,7 +132,7 @@ function writeBankMovementInOrder<Result>(
   const operation = (
     pendingMovementWrites.get(transactions) ?? Promise.resolve()
   ).then(async () => {
-    await preloadBankTransactions(transactions);
+    await preloadRecoverableCollection(transactions);
     return write();
   });
 

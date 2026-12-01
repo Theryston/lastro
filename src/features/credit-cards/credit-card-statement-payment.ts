@@ -3,6 +3,10 @@ import {
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
+import type { BankAccount } from "../bank-accounts/bank-account";
+import { getBankOverview } from "../bank-accounts/bank-overview";
 import { getBankAccountCollection } from "../bank-accounts/bank-account-collection";
 import type {
   BankTransaction,
@@ -16,15 +20,17 @@ import {
   updateStatementPaymentDebit,
 } from "../bank-transactions/bank-transaction-collection";
 import { getCreditCardCollection } from "./credit-card-collection";
-import {
-  getCreditCardPurchaseCollection,
-  preloadCreditCardPurchases,
-} from "./credit-card-purchase-collection";
+import { getCreditCardPurchaseCollection } from "./credit-card-purchase-collection";
 import type { CreditCardPurchaseRecord } from "./credit-card-purchase";
 import {
   getCreditCardStatement,
+  getCreditCardStatementForDate,
   type CreditCardStatementPayment,
 } from "./credit-card-statement";
+import {
+  getPendingStatementPaymentCollection,
+  getPendingStatementPaymentKey,
+} from "./pending-statement-payment-collection";
 import type { CreditCard } from "./credit-card";
 
 export type CreditCardStatementPaymentInput = StatementPaymentLink &
@@ -40,20 +46,56 @@ export function getCreditCardStatementPayments(
 }
 
 export async function getCreditCardStatementPaymentStorage() {
-  const [accounts, cards, purchases, transactions] = await Promise.all([
-    getBankAccountCollection(),
-    getCreditCardCollection(),
-    getCreditCardPurchaseCollection(),
-    getBankTransactionCollection(),
-  ]);
-  return { accounts, cards, purchases, transactions };
+  const [accounts, cards, purchases, transactions, pending] = await Promise.all(
+    [
+      getBankAccountCollection(),
+      getCreditCardCollection(),
+      getCreditCardPurchaseCollection(),
+      getBankTransactionCollection(),
+      getPendingStatementPaymentCollection(),
+    ],
+  );
+  return { accounts, cards, purchases, transactions, pending };
 }
 
 export type CreditCardStatementPaymentStorage = Awaited<
   ReturnType<typeof getCreditCardStatementPaymentStorage>
 >;
 
+type PaymentLedgerStorage = Omit<CreditCardStatementPaymentStorage, "pending">;
+
 export class StatementPaymentInputError extends Error {}
+
+export function getBankBalanceAfterStatementPayment(
+  accounts: readonly BankAccount[],
+  transactions: readonly BankTransaction[],
+  today: Date,
+  payment: StatementPaymentDebitChanges,
+  replacedPaymentId?: string,
+) {
+  const { accountBalances } = getBankOverview(
+    accounts,
+    replacedPaymentId
+      ? transactions.filter(({ id }) => id !== replacedPaymentId)
+      : transactions,
+    today,
+  );
+  const balance = accountBalances.get(payment.accountId) ?? 0n;
+  return payment.movementDate <= getLocalDateKey(today)
+    ? balance - BigInt(payment.amountInCents)
+    : balance;
+}
+
+export function getRecordedStatementPayment(
+  transaction: BankTransaction | undefined,
+  attempt: CreditCardStatementPaymentInput,
+) {
+  return transaction?.id === attempt.id &&
+    transaction.statementPayment?.cardId === attempt.cardId &&
+    transaction.statementPayment.statementMonth === attempt.statementMonth
+    ? transaction
+    : undefined;
+}
 
 export function getStatementPaymentDateError(
   movementDate: string | undefined,
@@ -101,24 +143,20 @@ async function preloadStatementPaymentContext({
   accounts,
   cards,
   purchases,
-}: CreditCardStatementPaymentStorage) {
+}: PaymentLedgerStorage) {
   await Promise.all([
     accounts.preload(),
     cards.preload(),
-    preloadCreditCardPurchases(purchases),
+    preloadRecoverableCollection(purchases),
   ]);
 }
 
 function validateStatementPayment(
-  {
-    accounts,
-    cards,
-    purchases,
-    transactions,
-  }: CreditCardStatementPaymentStorage,
+  { accounts, cards, purchases, transactions }: PaymentLedgerStorage,
   { cardId, statementMonth }: StatementPaymentLink,
   { accountId, movementDate, amountInCents }: StatementPaymentDebitChanges,
   today: string,
+  retainedMonth?: string,
 ) {
   if (!isLocalDateKey(today)) {
     throw new StatementPaymentInputError("Could not determine today's date.");
@@ -144,6 +182,7 @@ function validateStatementPayment(
     statementMonth,
     [],
     getCreditCardStatementPayments(transactions.toArray),
+    retainedMonth ? [retainedMonth] : [],
   );
   if (statement.month !== statementMonth) {
     throw new StatementPaymentInputError("This statement could not be found.");
@@ -156,13 +195,22 @@ function validateStatementPayment(
   if (dateError) throw new StatementPaymentInputError(dateError);
 }
 
-export async function saveCreditCardStatementPayment(
-  storage: CreditCardStatementPaymentStorage,
-  { id, cardId, statementMonth, ...changes }: CreditCardStatementPaymentInput,
-  today = getLocalDateKey(),
+async function recordCreditCardStatementPayment(
+  storage: PaymentLedgerStorage,
+  {
+    id,
+    cardId,
+    statementMonth,
+    accountId,
+    movementDate,
+    amountInCents,
+  }: CreditCardStatementPaymentInput,
+  today: string,
+  retainedMonth?: string,
 ) {
   await preloadStatementPaymentContext(storage);
   const statementPayment = { cardId, statementMonth };
+  const changes = { accountId, movementDate, amountInCents };
   await insertStatementPaymentDebit(
     storage.transactions,
     id,
@@ -172,8 +220,146 @@ export async function saveCreditCardStatementPayment(
       description: "Statement payment",
       statementPayment,
     },
-    () => validateStatementPayment(storage, statementPayment, changes, today),
+    () =>
+      validateStatementPayment(
+        storage,
+        statementPayment,
+        changes,
+        today,
+        retainedMonth,
+      ),
   );
+}
+
+export function saveCreditCardStatementPayment(
+  storage: PaymentLedgerStorage,
+  payment: CreditCardStatementPaymentInput,
+  today = getLocalDateKey(),
+) {
+  return recordCreditCardStatementPayment(storage, payment, today);
+}
+
+export function stageCreditCardStatementPayment(
+  storage: CreditCardStatementPaymentStorage,
+  payment: CreditCardStatementPaymentInput,
+  today = getLocalDateKey(),
+  openedOn = today,
+) {
+  const { pending, transactions } = storage;
+  return runCollectionCommand(pending, async () => {
+    const existing = pending.get(getPendingStatementPaymentKey(payment));
+    if (existing) {
+      if (
+        existing.id !== payment.id ||
+        existing.amountInCents !== payment.amountInCents ||
+        existing.movementDate !== payment.movementDate ||
+        existing.accountId !== payment.accountId
+      ) {
+        throw new StatementPaymentInputError(
+          "Resume the payment already in progress.",
+        );
+      }
+      return;
+    }
+
+    await Promise.all([
+      preloadStatementPaymentContext(storage),
+      preloadRecoverableCollection(transactions),
+    ]);
+    const card = storage.cards.get(payment.cardId);
+    // An empty cycle selected while open can close during account registration.
+    const retainedMonth =
+      card && isLocalDateKey(openedOn) && openedOn <= today
+        ? getCreditCardStatementForDate(card, openedOn).month
+        : undefined;
+    validateStatementPayment(
+      storage,
+      payment,
+      payment,
+      today,
+      retainedMonth === payment.statementMonth ? retainedMonth : undefined,
+    );
+    await pending
+      .insert({ ...payment, openedOn }, { optimistic: false })
+      .when("settled");
+  });
+}
+
+export function submitPendingCreditCardStatementPayment(
+  storage: CreditCardStatementPaymentStorage,
+  payment: CreditCardStatementPaymentInput,
+  today = getLocalDateKey(),
+) {
+  const { pending, transactions } = storage;
+  return runCollectionCommand(pending, async () => {
+    const attempt = pending.get(getPendingStatementPaymentKey(payment));
+    if (attempt?.id !== payment.id) {
+      throw new StatementPaymentInputError(
+        "This payment attempt could not be found.",
+      );
+    }
+
+    await preloadRecoverableCollection(transactions);
+    if (getRecordedStatementPayment(transactions.get(attempt.id), attempt))
+      return;
+    await recordCreditCardStatementPayment(
+      storage,
+      attempt,
+      today,
+      attempt.statementMonth,
+    );
+  });
+}
+
+function finishPendingStatementPayment(
+  {
+    pending,
+    transactions,
+  }: Pick<CreditCardStatementPaymentStorage, "pending" | "transactions">,
+  payment: CreditCardStatementPaymentInput,
+  action: "acknowledge" | "edit",
+) {
+  return runCollectionCommand(pending, async () => {
+    const key = getPendingStatementPaymentKey(payment);
+    const attempt = pending.get(key);
+    if (attempt?.id !== payment.id) return;
+
+    await preloadRecoverableCollection(transactions);
+    const recorded = getRecordedStatementPayment(
+      transactions.get(attempt.id),
+      attempt,
+    );
+    if (action === "acknowledge" && !recorded) {
+      throw new StatementPaymentInputError(
+        "This payment has not been recorded yet.",
+      );
+    }
+    if (action === "edit" && recorded) {
+      throw new StatementPaymentInputError(
+        "This payment has already been recorded.",
+      );
+    }
+    await pending.delete(key, { optimistic: false }).when("settled");
+  });
+}
+
+export function acknowledgeCreditCardStatementPayment(
+  storage: CreditCardStatementPaymentStorage,
+  payment: CreditCardStatementPaymentInput,
+) {
+  return finishPendingStatementPayment(storage, payment, "acknowledge");
+}
+
+export function reopenUnrecordedStatementPayment(
+  storage: CreditCardStatementPaymentStorage,
+  payment: CreditCardStatementPaymentInput,
+) {
+  return finishPendingStatementPayment(storage, payment, "edit");
+}
+
+export function formatStatementPaymentAmountInput(amountInCents: number) {
+  const cents = String(amountInCents).padStart(3, "0");
+  return `${cents.slice(0, -2)},${cents.slice(-2)}`;
 }
 
 export async function updateCreditCardStatementPayment(
@@ -197,8 +383,22 @@ export async function updateCreditCardStatementPayment(
 }
 
 export function deleteCreditCardStatementPayment(
-  { transactions }: Pick<CreditCardStatementPaymentStorage, "transactions">,
+  {
+    pending,
+    transactions,
+  }: Pick<CreditCardStatementPaymentStorage, "pending" | "transactions">,
   id: string,
 ) {
-  return deleteStatementPaymentDebit(transactions, id);
+  return runCollectionCommand(pending, async () => {
+    await preloadRecoverableCollection(transactions);
+    const payment = transactions.get(id);
+    if (payment?.statementPayment) {
+      const key = getPendingStatementPaymentKey(payment.statementPayment);
+      if (pending.get(key)?.id === id) {
+        // A later retry must not recreate a payment explicitly deleted from history.
+        await pending.delete(key, { optimistic: false }).when("settled");
+      }
+    }
+    await deleteStatementPaymentDebit(transactions, id);
+  });
 }

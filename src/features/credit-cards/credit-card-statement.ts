@@ -1,3 +1,4 @@
+import { isLocalDateKey } from "../../shared/finance/local-date";
 import {
   getCreditCardRecurrenceCharges,
   type CreditCardRecurrence,
@@ -196,6 +197,7 @@ export function getCreditCardStatement(
   requestedMonth?: string,
   recurrences: readonly CreditCardRecurrence[] = [],
   payments: readonly CreditCardStatementPayment[] = [],
+  additionalMonths: readonly string[] = [],
 ): CreditCardStatement {
   const openDates = getCreditCardStatementForDate(card, today);
   const purchasesByMonth = new Map<string, CreditCardPurchase[]>([
@@ -222,6 +224,16 @@ export function getCreditCardStatement(
   } of effectivePayments) {
     if (!purchasesByMonth.has(statementMonth)) {
       purchasesByMonth.set(statementMonth, []);
+    }
+  }
+
+  for (const month of additionalMonths) {
+    if (
+      month < openDates.month &&
+      isLocalDateKey(`${month}-01`) &&
+      !purchasesByMonth.has(month)
+    ) {
+      purchasesByMonth.set(month, []);
     }
   }
 

@@ -61,20 +61,25 @@ export default function CreditCardStatementScreen() {
             }
           />
           <CreditCardStatementBalance statement={state.statement} />
-          {(state.statement.status === "Open" ||
+          {(state.pendingPayment ||
+            state.statement.status === "Open" ||
             state.statement.remainingBalanceInCents > 0n) && (
             <Button
               label={
-                state.statement.status === "Open"
-                  ? "Pay early"
-                  : "Pay statement"
+                state.pendingPayment
+                  ? "Resume payment"
+                  : state.statement.status === "Open"
+                    ? "Pay early"
+                    : "Pay statement"
               }
-              onPress={() =>
+              onPress={() => {
+                const month = state.statement.month;
+                router.setParams({ month });
                 router.push({
                   pathname: "/statement-payments/[cardId]/[month]",
-                  params: { cardId, month: state.statement.month },
-                })
-              }
+                  params: { cardId, month },
+                });
+              }}
             />
           )}
           {state.statement.status === "Open" && (

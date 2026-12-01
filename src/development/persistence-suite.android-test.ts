@@ -119,6 +119,13 @@ const cases = [
       ).testCreditCardStatementPaymentSaveReopen(),
   },
   {
+    name: "credit card statement interrupted payment test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementPaymentInterruptedSaveReopen(),
+  },
+  {
     name: "credit card statement excess allocation test",
     run: async () =>
       (

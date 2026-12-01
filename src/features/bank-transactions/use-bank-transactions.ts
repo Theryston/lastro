@@ -1,12 +1,10 @@
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import { useRegisteredItems } from "../../shared/persistence/use-registered-items";
-import {
-  getBankTransactionCollection,
-  preloadBankTransactions,
-} from "./bank-transaction-collection";
+import { getBankTransactionCollection } from "./bank-transaction-collection";
 
 async function getReadableBankTransactionCollection() {
   const transactions = await getBankTransactionCollection();
-  await preloadBankTransactions(transactions);
+  await preloadRecoverableCollection(transactions);
   return transactions;
 }
 

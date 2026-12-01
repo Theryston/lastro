@@ -13,13 +13,22 @@ import {
   saveCreditCardPurchase,
 } from "./credit-card-purchase-collection";
 import {
+  acknowledgeCreditCardStatementPayment,
   deleteCreditCardStatementPayment,
+  getBankBalanceAfterStatementPayment,
   getCreditCardStatementPayments,
+  reopenUnrecordedStatementPayment,
   saveCreditCardStatementPayment,
+  stageCreditCardStatementPayment,
+  submitPendingCreditCardStatementPayment,
   StatementPaymentInputError,
   type CreditCardStatementPaymentStorage,
   updateCreditCardStatementPayment,
 } from "./credit-card-statement-payment";
+import {
+  createPendingStatementPaymentCollection,
+  getPendingStatementPayment,
+} from "./pending-statement-payment-collection";
 import { getCreditCardStatement } from "./credit-card-statement";
 import {
   getAvailableCreditByCard,
@@ -91,6 +100,7 @@ function createPaymentTestStorage(
     cards: createCreditCardCollection(persistence),
     purchases: createCreditCardPurchaseCollection(persistence),
     transactions: createBankTransactionCollection(persistence),
+    pending: createPendingStatementPaymentCollection(persistence),
   };
   const collections = Object.values(storage);
   return {
@@ -510,6 +520,12 @@ export function testCreditCardStatementPaymentCorrectionsReopen() {
         readResults(storage);
       const debit = debits?.[0];
       const allocation = debit && selected.paymentAllocations.get(debit.id);
+      const groceriesTotal = [...selected.purchases, ...older.purchases]
+        .filter(({ category }) => category === "groceries")
+        .reduce(
+          (total, { amountInCents }) => total + BigInt(amountInCents),
+          0n,
+        );
       if (
         debits?.length !== 1 ||
         debit?.id !== payment.id ||
@@ -519,18 +535,19 @@ export function testCreditCardStatementPaymentCorrectionsReopen() {
         selected.paymentStatus !== "Paid" ||
         older.paymentStatus !== "Paid" ||
         selected.purchases.length !== 1 ||
-        selected.purchases[0]?.category !== "groceries" ||
+        selected.purchases[0]?.purchaseDate !== "2028-01-11" ||
         selected.totalInCents !== 30_000n ||
         older.purchases.length !== 1 ||
-        older.purchases[0]?.category !== "groceries" ||
+        older.purchases[0]?.purchaseDate !== "2028-01-10" ||
         older.totalInCents !== 4_000n ||
+        groceriesTotal !== 34_000n ||
         allocation?.appliedByMonth.get("2028-02") !== 30_000n ||
         allocation.appliedByMonth.get("2028-01") !== 4_000n ||
         allocation.unusedCreditInCents !== 1_000n ||
         available !== 51_000n
       ) {
         throw new Error(
-          "Reopening must recover one R$350 debit, two covered purchases, and R$10 of unused credit.",
+          "Reopening must recover one uncategorized R$350 debit, R$340 of groceries on the original dates, and R$10 of unused credit.",
         );
       }
       await updateCreditCardStatementPayment(
@@ -614,6 +631,30 @@ export function testCreditCardStatementPaymentEditDateAndAccountReopen() {
       await saveCreditCardPurchase(storage.purchases, purchase);
       await saveCreditCardStatementPayment(storage, firstPayment, today);
       await saveCreditCardStatementPayment(storage, second, today);
+
+      const bankDate = new Date(2028, 1, 9, 12);
+      const accounts = storage.accounts.toArray;
+      const transactions = storage.transactions.toArray;
+      if (
+        getBankBalanceAfterStatementPayment(
+          accounts,
+          transactions,
+          bankDate,
+          { ...changes, accountId: account.id },
+          firstPayment.id,
+        ) !== -11_000n ||
+        getBankBalanceAfterStatementPayment(
+          accounts,
+          transactions,
+          bankDate,
+          changes,
+          firstPayment.id,
+        ) !== -4_000n
+      ) {
+        throw new Error(
+          "The edited payment preview must replace the original debit on the selected funding account.",
+        );
+      }
 
       for (const invalid of [
         { ...changes, movementDate: "2028-01-10" },
@@ -718,6 +759,131 @@ export function testCreditCardStatementPaymentEditDateAndAccountReopen() {
       ) {
         throw new Error(
           "Changing the date and account must move the debit and replay the saved payment in its new chronological order.",
+        );
+      }
+    },
+  );
+}
+
+export function testCreditCardStatementPaymentInterruptedSaveReopen() {
+  const closingDay = "2028-02-10";
+  const nextDay = "2028-02-11";
+  const advance = { ...firstPayment, movementDate: closingDay };
+
+  function readPending(storage: CreditCardStatementPaymentStorage) {
+    const pending = getPendingStatementPayment(
+      storage.pending.toArray,
+      advance,
+    );
+    if (
+      pending?.id !== advance.id ||
+      pending.accountId !== advance.accountId ||
+      pending.movementDate !== closingDay ||
+      pending.openedOn !== closingDay ||
+      pending.amountInCents !== 3_000
+    ) {
+      throw new Error(
+        "Reopening must restore the same payment attempt and payload.",
+      );
+    }
+    return pending;
+  }
+
+  return testCollectionReopen(
+    "lastro-statement-payment-interruption-test",
+    createPaymentTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await storage.accounts
+        .insert(account, { optimistic: false })
+        .when("settled");
+      await stageCreditCardStatementPayment(
+        storage,
+        advance,
+        nextDay,
+        closingDay,
+      );
+    },
+    async (storage) => {
+      const recovered = readPending(storage);
+      if (storage.transactions.toArray.length !== 0) {
+        throw new Error("Staging a payment must not yet record a bank debit.");
+      }
+      const target = getCreditCardStatement(
+        card,
+        nextDay,
+        [],
+        advance.statementMonth,
+        [],
+        [],
+        [recovered.statementMonth],
+      );
+      if (
+        target.month !== "2028-02" ||
+        target.status !== "Closed" ||
+        target.nextMonth !== "2028-03"
+      ) {
+        throw new Error(
+          "The formerly open empty statement must remain reachable while its payment is pending.",
+        );
+      }
+      await submitPendingCreditCardStatementPayment(
+        storage,
+        recovered,
+        nextDay,
+      );
+    },
+    async (storage) => {
+      const recovered = readPending(storage);
+      await Promise.all([
+        submitPendingCreditCardStatementPayment(storage, recovered, nextDay),
+        submitPendingCreditCardStatementPayment(storage, recovered, nextDay),
+      ]);
+      const statement = readStatement(storage, nextDay);
+      if (
+        storage.transactions.toArray.length !== 1 ||
+        statement.month !== advance.statementMonth ||
+        statement.paymentHistory[0]?.id !== advance.id ||
+        statement.paymentAllocations.get(advance.id)?.unusedCreditInCents !==
+          3_000n
+      ) {
+        throw new Error(
+          "Retrying after a debit committed must recover one payment and one bank debit.",
+        );
+      }
+      await acknowledgeCreditCardStatementPayment(storage, recovered);
+    },
+    async (storage) => {
+      if (getPendingStatementPayment(storage.pending.toArray, advance)) {
+        throw new Error(
+          "Acknowledging the receipt must clear the attempt across reopening.",
+        );
+      }
+      const second = { ...advance, id: "intentional-second-advance" };
+      await stageCreditCardStatementPayment(storage, second, nextDay);
+      await submitPendingCreditCardStatementPayment(storage, second, nextDay);
+      const statement = readStatement(storage, nextDay);
+      if (
+        storage.transactions.toArray.length !== 2 ||
+        statement.paymentHistory.length !== 2 ||
+        statement.unusedCreditInCents !== 6_000n
+      ) {
+        throw new Error(
+          "A new intentional save with equal payment details must record a separate debit.",
+        );
+      }
+      await acknowledgeCreditCardStatementPayment(storage, second);
+      const draft = { ...advance, id: "uncommitted-edit" };
+      await stageCreditCardStatementPayment(storage, draft, nextDay);
+      await reopenUnrecordedStatementPayment(storage, draft);
+    },
+    (storage) => {
+      if (
+        getPendingStatementPayment(storage.pending.toArray, advance) ||
+        storage.transactions.toArray.length !== 2
+      ) {
+        throw new Error(
+          "Reopening an uncommitted payment for editing must clear its attempt without changing the bank debits.",
         );
       }
     },

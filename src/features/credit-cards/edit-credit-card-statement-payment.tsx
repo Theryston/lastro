@@ -22,10 +22,11 @@ import {
   getBankAccountName,
   type BankAccount,
 } from "../bank-accounts/bank-account";
-import { getBankOverview } from "../bank-accounts/bank-overview";
 import type { BankTransaction } from "../bank-transactions/bank-transaction";
 import { getSelectedAccount } from "../bank-transactions/bank-transaction-entry";
 import {
+  formatStatementPaymentAmountInput,
+  getBankBalanceAfterStatementPayment,
   getCreditCardStatementPaymentStorage,
   getStatementPaymentDateError,
   StatementPaymentInputError,
@@ -50,14 +51,11 @@ export function EditCreditCardStatementPayment({
   today: Date;
   onDone: () => void;
 }) {
-  const [draft, setDraft] = useState(() => {
-    const cents = String(payment.amountInCents).padStart(3, "0");
-    return {
-      amount: `${cents.slice(0, -2)},${cents.slice(-2)}`,
-      accountId: payment.accountId,
-      date: formatLocalDateInput(payment.movementDate),
-    };
-  });
+  const [draft, setDraft] = useState(() => ({
+    amount: formatStatementPaymentAmountInput(payment.amountInCents),
+    accountId: payment.accountId,
+    date: formatLocalDateInput(payment.movementDate),
+  }));
   const [accountOpen, setAccountOpen] = useState(false);
   const [errors, setErrors] = useState<
     Partial<Record<keyof typeof draft, string>>
@@ -76,18 +74,20 @@ export function EditCreditCardStatementPayment({
     todayKey,
   );
 
-  let bankBalance: bigint | undefined;
-  if (account && amountInCents && !dateError) {
-    const { accountBalances } = getBankOverview(accounts, transactions, today);
-    const originalDebit =
-      account.id === payment.accountId && payment.movementDate <= todayKey
-        ? BigInt(payment.amountInCents)
-        : 0n;
-    bankBalance =
-      (accountBalances.get(account.id) ?? 0n) +
-      originalDebit -
-      BigInt(amountInCents);
-  }
+  const bankBalance =
+    account && amountInCents && movementDate && !dateError
+      ? getBankBalanceAfterStatementPayment(
+          accounts,
+          transactions,
+          today,
+          {
+            accountId: account.id,
+            movementDate,
+            amountInCents,
+          },
+          payment.id,
+        )
+      : undefined;
 
   const goBack = useCallback(() => {
     if (saving.current) return;

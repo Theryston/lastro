@@ -1,9 +1,7 @@
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import { getLocalDateKey } from "../../shared/finance/local-date";
 import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
-import {
-  preloadCreditCardPurchases,
-  type CreditCardPurchaseCollection,
-} from "../credit-cards/credit-card-purchase-collection";
+import { type CreditCardPurchaseCollection } from "../credit-cards/credit-card-purchase-collection";
 import {
   getDueCreditCardRecurrenceCharges,
   type CreditCardRecurrence,
@@ -32,7 +30,7 @@ export async function postDueCreditCardRecurrenceCharges(
   today: string,
 ) {
   if (recurrences.length === 0) return;
-  await preloadCreditCardPurchases(purchases);
+  await preloadRecoverableCollection(purchases);
   const failures: unknown[] = [];
   for (const charge of getDueCreditCardRecurrenceCharges(
     recurrences,

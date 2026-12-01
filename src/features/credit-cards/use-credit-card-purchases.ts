@@ -1,13 +1,11 @@
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import { useCollectionItems } from "../../shared/persistence/use-registered-items";
 import { getPostedCreditCardPurchases } from "./credit-card-purchase";
-import {
-  getCreditCardPurchaseCollection,
-  preloadCreditCardPurchases,
-} from "./credit-card-purchase-collection";
+import { getCreditCardPurchaseCollection } from "./credit-card-purchase-collection";
 
 async function getReadableCreditCardPurchaseCollection() {
   const purchases = await getCreditCardPurchaseCollection();
-  await preloadCreditCardPurchases(purchases);
+  await preloadRecoverableCollection(purchases);
   return purchases;
 }
 
