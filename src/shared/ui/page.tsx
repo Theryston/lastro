@@ -1,7 +1,8 @@
 import type { PropsWithChildren, ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import colors from "./colors.json";
 import { PageHeader } from "./page-header";
 
 export function Page({
@@ -21,7 +22,10 @@ export function Page({
     : (["top", "left", "right"] as const);
 
   return (
-    <View className="flex-1 bg-paper">
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={{ flex: 1, backgroundColor: colors.paper }}
+    >
       <SafeAreaView edges={edges} style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled">
           <View className="gap-4 px-screen pb-section pt-screen">
@@ -30,6 +34,6 @@ export function Page({
           </View>
         </ScrollView>
       </SafeAreaView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

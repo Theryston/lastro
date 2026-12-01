@@ -54,9 +54,13 @@ export function BottomNavigation({
               }
               className="min-h-12 flex-1 items-center justify-center gap-1 px-1 active:opacity-75"
             >
-              <View
-                className={`h-[26px] w-12 items-center justify-center rounded-pill ${selected ? "bg-mint" : ""}`}
-              >
+              <View className="h-[26px] w-12 items-center justify-center">
+                {selected && (
+                  <View
+                    className="absolute inset-0 rounded-pill bg-mint"
+                    pointerEvents="none"
+                  />
+                )}
                 {options.tabBarIcon?.({
                   focused: selected,
                   color: selected ? colors.positive : colors.muted,

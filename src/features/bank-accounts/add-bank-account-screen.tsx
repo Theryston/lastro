@@ -6,10 +6,10 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { BackHandler, Image, Pressable, Text, View } from "react-native";
+import { BackHandler, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
-import colors from "../../shared/ui/colors.json";
+import { SelectField } from "../../shared/ui/select-field";
 import { TextField } from "../../shared/ui/text-field";
 import { bankAccountTypeLabels, bankAccountTypes } from "./bank-account";
 import {
@@ -17,6 +17,11 @@ import {
   registerBankAccount,
 } from "./bank-account-collection";
 import { BankAccountPage } from "./bank-account-page";
+
+const accountTypeOptions = bankAccountTypes.map((type) => ({
+  value: type,
+  label: bankAccountTypeLabels[type],
+}));
 
 export default function AddBankAccountScreen() {
   const router = useRouter();
@@ -134,51 +139,19 @@ export function BankAccountRegistrationForm({
             </Text>
           )}
         </View>
-        <View className="gap-1.5">
-          <Text className="font-strong text-caption text-ink">
-            Account type
-          </Text>
-          <Pressable
-            accessibilityRole="combobox"
-            accessibilityLabel="Account type"
-            accessibilityValue={{ text: bankAccountTypeLabels[type] }}
-            accessibilityState={{ expanded: typesOpen, disabled: isSaving }}
-            disabled={isSaving}
-            onPress={() => setTypesOpen(!typesOpen)}
-            className="min-h-11 flex-row items-center justify-between rounded-field border border-line bg-surface px-3 py-2"
-          >
-            <Text className="font-body text-body text-ink">
-              {bankAccountTypeLabels[type]}
-            </Text>
-            <Image
-              accessible={false}
-              source={require("../../shared/ui/assets/chevron-right.png")}
-              tintColor={colors.muted}
-              className={typesOpen ? "-rotate-90" : "rotate-90"}
-            />
-          </Pressable>
-          {typesOpen && (
-            <View className="rounded-field border border-line bg-surface p-1">
-              {bankAccountTypes.map((option) => (
-                <Pressable
-                  key={option}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: type === option }}
-                  disabled={isSaving}
-                  onPress={() => {
-                    setType(option);
-                    setTypesOpen(false);
-                  }}
-                  className={`min-h-11 justify-center rounded-field px-2 py-2 active:opacity-75 ${type === option ? "bg-mint" : ""}`}
-                >
-                  <Text className="font-body text-body text-ink">
-                    {bankAccountTypeLabels[option]}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
+        <SelectField
+          label="Account type"
+          placeholder="Select an account type"
+          options={accountTypeOptions}
+          value={type}
+          open={typesOpen}
+          disabled={isSaving}
+          onToggle={() => setTypesOpen((open) => !open)}
+          onSelect={(option) => {
+            setType(option);
+            setTypesOpen(false);
+          }}
+        />
         {saveError && (
           <Text
             accessibilityRole="alert"
