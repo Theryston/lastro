@@ -40,8 +40,18 @@ export function getCreditCardStatementForDate(card: CreditCard, date: string) {
     dueDate = effectiveDate(closingYear, closingMonth + 1, card.dueDay);
   }
 
+  const firstDate = effectiveDate(
+    closingYear,
+    closingMonth - 1,
+    card.closingDay,
+  );
+  firstDate.setUTCDate(firstDate.getUTCDate() + 1);
   const closingDateKey = getDateKey(closingDate);
   return {
+    firstDate:
+      closingYear === 1 && closingMonth === 0
+        ? "0001-01-01"
+        : getDateKey(firstDate),
     closingDate: closingDateKey,
     dueDate: getDateKey(dueDate),
     month: closingDateKey.slice(0, 7),
@@ -55,6 +65,54 @@ type CreditCardStatementForecast = {
 };
 
 export type CreditCardStatementPayment = StatementPaymentDebit;
+
+function getStatementPaidAmounts(
+  purchasesByMonth: ReadonlyMap<string, readonly CreditCardPurchase[]>,
+  payments: readonly CreditCardStatementPayment[],
+) {
+  const events = [
+    ...Array.from(purchasesByMonth, ([month, purchases]) =>
+      purchases.map(({ purchaseDate, amountInCents }) => ({
+        month,
+        date: purchaseDate,
+        amountInCents,
+        kind: "purchase" as const,
+      })),
+    ).flat(),
+    ...payments.map((payment) => ({
+      month: payment.statementPayment.statementMonth,
+      date: payment.movementDate,
+      amountInCents: payment.amountInCents,
+      order: payment.registrationOrder,
+      kind: "payment" as const,
+    })),
+  ];
+  events.sort((first, second) => {
+    if (first.date !== second.date) return first.date < second.date ? -1 : 1;
+    if (first.kind !== second.kind) return first.kind === "purchase" ? -1 : 1;
+    return first.kind === "payment" && second.kind === "payment"
+      ? first.order - second.order
+      : 0;
+  });
+
+  const remainingByMonth = new Map<string, bigint>();
+  const paidByMonth = new Map<string, bigint>();
+  for (const event of events) {
+    const amount = BigInt(event.amountInCents);
+    const remaining = remainingByMonth.get(event.month) ?? 0n;
+    if (event.kind === "purchase") {
+      remainingByMonth.set(event.month, remaining + amount);
+      continue;
+    }
+    const covered = amount > remaining ? remaining : amount;
+    remainingByMonth.set(event.month, remaining - covered);
+    paidByMonth.set(
+      event.month,
+      (paidByMonth.get(event.month) ?? 0n) + covered,
+    );
+  }
+  return paidByMonth;
+}
 
 export type CreditCardStatement = ReturnType<
   typeof getCreditCardStatementForDate
@@ -106,19 +164,13 @@ export function getCreditCardStatement(
     (total, purchase) => total + BigInt(purchase.amountInCents),
     0n,
   );
-  const recordedPaymentInCents = payments.reduce(
-    (total, { statementPayment, movementDate, amountInCents }) =>
-      statementPayment.cardId === card.id &&
-      statementPayment.statementMonth === month &&
-      movementDate <= today
-        ? total + BigInt(amountInCents)
-        : total,
-    0n,
+  const effectivePayments = payments.filter(
+    ({ statementPayment, movementDate }) =>
+      statementPayment.cardId === card.id && movementDate <= today,
   );
   const paidInCents =
-    recordedPaymentInCents > totalInCents
-      ? totalInCents
-      : recordedPaymentInCents;
+    getStatementPaidAmounts(purchasesByMonth, effectivePayments).get(month) ??
+    0n;
   const remainingBalanceInCents = totalInCents - paidInCents;
   const paymentStatus =
     paidInCents === 0n
@@ -147,18 +199,10 @@ export function getCreditCardStatement(
     };
   }
 
-  const [year, closingMonth] = month.split("-").map(Number);
-  const previousClosingDate = effectiveDate(
-    year,
-    closingMonth - 2,
-    card.closingDay,
-  );
-  previousClosingDate.setUTCDate(previousClosingDate.getUTCDate() + 1);
-  const firstCycleDate = getDateKey(previousClosingDate);
   const charges = getCreditCardRecurrenceCharges(
     recurrences.filter(({ cardId }) => cardId === card.id),
     {
-      from: firstCycleDate < "0001-01-01" ? "0001-01-01" : firstCycleDate,
+      from: openDates.firstDate,
       through: openDates.closingDate,
       records,
     },

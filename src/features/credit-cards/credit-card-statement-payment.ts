@@ -1,4 +1,5 @@
 import {
+  formatLocalDateInput,
   getLocalDateKey,
   isLocalDateKey,
 } from "../../shared/finance/local-date";
@@ -16,10 +17,12 @@ import {
   getCreditCardPurchaseCollection,
   preloadCreditCardPurchases,
 } from "./credit-card-purchase-collection";
+import type { CreditCardPurchaseRecord } from "./credit-card-purchase";
 import {
   getCreditCardStatement,
   type CreditCardStatementPayment,
 } from "./credit-card-statement";
+import type { CreditCard } from "./credit-card";
 
 export type CreditCardStatementPaymentInput = StatementPaymentLink & {
   id: string;
@@ -52,6 +55,48 @@ export type CreditCardStatementPaymentStorage = Awaited<
 >;
 
 export class StatementPaymentInputError extends Error {}
+
+export function getStatementPaymentDateError(
+  movementDate: string | undefined,
+  firstDate: string,
+  today: string,
+) {
+  if (!movementDate || !isLocalDateKey(movementDate)) {
+    return "Enter a valid payment date (DD/MM/YYYY).";
+  }
+  if (movementDate < firstDate) {
+    return `Enter a payment date on or after ${formatLocalDateInput(firstDate)}.`;
+  }
+  if (movementDate > today) {
+    return `Enter a payment date on or before ${formatLocalDateInput(today)}.`;
+  }
+}
+
+export function getRemainingBalanceAfterPayment(
+  card: CreditCard,
+  today: string,
+  purchases: readonly CreditCardPurchaseRecord[],
+  payments: readonly CreditCardStatementPayment[],
+  { cardId, statementMonth, ...payment }: CreditCardStatementPaymentInput,
+) {
+  return getCreditCardStatement(
+    card,
+    today,
+    purchases,
+    statementMonth,
+    [],
+    [
+      ...payments,
+      {
+        ...payment,
+        direction: "debit",
+        description: "Statement payment",
+        registrationOrder: Number.MAX_SAFE_INTEGER,
+        statementPayment: { cardId, statementMonth },
+      },
+    ],
+  ).remainingBalanceInCents;
+}
 
 export async function saveCreditCardStatementPayment(
   {
@@ -87,8 +132,10 @@ export async function saveCreditCardStatementPayment(
       movementDate,
     },
     () => {
-      if (!isLocalDateKey(today) || movementDate !== today) {
-        throw new StatementPaymentInputError("Enter today's payment date.");
+      if (!isLocalDateKey(today)) {
+        throw new StatementPaymentInputError(
+          "Could not determine today's date.",
+        );
       }
       if (!Number.isSafeInteger(amountInCents) || amountInCents <= 0) {
         throw new StatementPaymentInputError(
@@ -106,22 +153,44 @@ export async function saveCreditCardStatementPayment(
           "This credit card could not be found.",
         );
       }
+      const payments = getCreditCardStatementPayments(transactions.toArray);
       const statement = getCreditCardStatement(
         card,
         today,
         purchases.toArray,
         statementMonth,
         [],
-        getCreditCardStatementPayments(transactions.toArray),
+        payments,
       );
       if (statement.month !== statementMonth) {
         throw new StatementPaymentInputError(
           "This statement could not be found.",
         );
       }
-      if (BigInt(amountInCents) > statement.remainingBalanceInCents) {
+      const dateError = getStatementPaymentDateError(
+        movementDate,
+        statement.firstDate,
+        today,
+      );
+      if (dateError) throw new StatementPaymentInputError(dateError);
+
+      const statementOnPaymentDate =
+        movementDate === today
+          ? statement
+          : getCreditCardStatement(
+              card,
+              movementDate,
+              purchases.toArray,
+              statementMonth,
+              [],
+              payments,
+            );
+      if (
+        statementOnPaymentDate.month !== statementMonth ||
+        BigInt(amountInCents) > statementOnPaymentDate.remainingBalanceInCents
+      ) {
         throw new StatementPaymentInputError(
-          "Enter an amount up to the remaining balance.",
+          "Enter an amount up to the remaining balance on the payment date.",
         );
       }
     },

@@ -30,19 +30,25 @@ export function useCreditCardStatement(cardId: string, month?: string) {
   if (bankTransactions.status !== "ready")
     return { status: bankTransactions.status, today };
 
+  const payments = getCreditCardStatementPayments(
+    bankTransactions.transactions,
+  );
   return {
     status: "ready",
     today,
+    card,
     cardName: getCreditCardName(card, cards.cards),
+    purchaseRecords: purchases.records,
     recurrences: recurrences.recurrences,
     bankTransactions: bankTransactions.transactions,
+    payments,
     statement: getCreditCardStatement(
       card,
       getLocalDateKey(today),
       purchases.records,
       month,
       recurrences.recurrences,
-      getCreditCardStatementPayments(bankTransactions.transactions),
+      payments,
     ),
   } as const;
 }

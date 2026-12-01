@@ -3,7 +3,11 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { BackHandler, Keyboard, Pressable, Text, View } from "react-native";
 
-import { getLocalDateKey } from "../../shared/finance/local-date";
+import {
+  formatLocalDateInput,
+  getLocalDateKey,
+  parseLocalDateInput,
+} from "../../shared/finance/local-date";
 import { parsePositiveBrlAmountInCents } from "../../shared/finance/parse-brl-amount";
 import { BackLink } from "../../shared/ui/back-link";
 import { Button } from "../../shared/ui/button";
@@ -15,6 +19,7 @@ import {
 import { Page } from "../../shared/ui/page";
 import { FieldError, SelectField } from "../../shared/ui/select-field";
 import { TextField } from "../../shared/ui/text-field";
+import { TransactionDateField } from "../../shared/ui/transaction-form-fields";
 import {
   TransactionFields,
   TransactionSummary,
@@ -31,10 +36,13 @@ import { formatCreditCardAmount } from "./credit-card";
 import { CreditCardStatementBadges } from "./credit-card-statement-panels";
 import {
   getCreditCardStatementPaymentStorage,
+  getRemainingBalanceAfterPayment,
+  getStatementPaymentDateError,
   saveCreditCardStatementPayment,
   StatementPaymentInputError,
   type CreditCardStatementPaymentInput,
 } from "./credit-card-statement-payment";
+import { getCreditCardStatement } from "./credit-card-statement";
 import {
   creditCardStatementMessages,
   useCreditCardStatement,
@@ -67,6 +75,8 @@ function StatementPaymentForm({
   const [id] = useState(randomUUID);
   const [amountMode, setAmountMode] = useState<"full" | "custom">("full");
   const [customAmount, setCustomAmount] = useState("");
+  const [editedDate, setEditedDate] = useState<string>();
+  const [dateError, setDateError] = useState<string>();
   const [accountId, setAccountId] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
   const [errors, setErrors] = useState<{ amount?: string; account?: string }>(
@@ -77,7 +87,8 @@ function StatementPaymentForm({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
   const savingRef = useRef(false);
-  const movementDate = getLocalDateKey(today);
+  const todayKey = getLocalDateKey(today);
+  const date = editedDate ?? formatLocalDateInput(todayKey);
   const statementLabel = `${cardName} · ${formatDateOnlyMonth(statement.closingDate)}`;
   const selectedAccount = getSelectedAccount(accounts, accountId);
   const previewAmount =
@@ -121,11 +132,34 @@ function StatementPaymentForm({
   );
 
   function reviewPayment() {
+    const movementDate = parseLocalDateInput(date);
+    const dateError = getStatementPaymentDateError(
+      movementDate,
+      statement.firstDate,
+      todayKey,
+    );
+    setDateError(dateError);
+    if (!movementDate || dateError) return;
+
+    const { card, purchaseRecords, payments } = state;
+    const statementOnPaymentDate =
+      movementDate === todayKey
+        ? statement
+        : getCreditCardStatement(
+            card,
+            movementDate,
+            purchaseRecords,
+            statement.month,
+            [],
+            payments,
+          );
     const amountError =
       !previewAmount || !Number.isSafeInteger(previewAmount)
         ? "Enter a valid amount greater than zero."
-        : BigInt(previewAmount) > statement.remainingBalanceInCents
-          ? "Enter an amount up to the remaining balance."
+        : statementOnPaymentDate.month !== statement.month ||
+            BigInt(previewAmount) >
+              statementOnPaymentDate.remainingBalanceInCents
+          ? "Enter an amount up to the remaining balance on the payment date."
           : undefined;
     const accountError = selectedAccount
       ? undefined
@@ -142,19 +176,25 @@ function StatementPaymentForm({
     )
       return;
 
+    const payment = {
+      id,
+      cardId,
+      statementMonth: statement.month,
+      accountId: selectedAccount.id,
+      movementDate,
+      amountInCents: previewAmount,
+    };
     Keyboard.dismiss();
     setReview({
-      payment: {
-        id,
-        cardId,
-        statementMonth: statement.month,
-        accountId: selectedAccount.id,
-        movementDate,
-        amountInCents: previewAmount,
-      },
+      payment,
       accountName: getBankAccountName(selectedAccount, accounts),
-      remainingInCents:
-        statement.remainingBalanceInCents - BigInt(previewAmount),
+      remainingInCents: getRemainingBalanceAfterPayment(
+        card,
+        todayKey,
+        purchaseRecords,
+        payments,
+        payment,
+      ),
       bankBalanceInCents: newBalance,
     });
   }
@@ -335,14 +375,16 @@ function StatementPaymentForm({
             }}
             error={errors.account}
           />
-          <View className="gap-1.5">
-            <Text className="font-strong text-caption text-ink">
-              Payment date
-            </Text>
-            <Text className="font-body text-body text-ink">
-              {formatDateOnly(movementDate)}
-            </Text>
-          </View>
+          <TransactionDateField
+            label="Payment date"
+            value={date}
+            error={dateError}
+            onChange={(value) => {
+              setEditedDate(value);
+              setDateError(undefined);
+              setErrors((previous) => ({ ...previous, amount: undefined }));
+            }}
+          />
           {newBalance !== undefined && (
             <View className="flex-row flex-wrap items-center justify-between gap-2">
               <Text className="font-body text-body text-muted">

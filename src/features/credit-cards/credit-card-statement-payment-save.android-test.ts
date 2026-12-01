@@ -14,6 +14,7 @@ import {
 import {
   getCreditCardStatementPayments,
   saveCreditCardStatementPayment,
+  StatementPaymentInputError,
   type CreditCardStatementPaymentStorage,
 } from "./credit-card-statement-payment";
 import { getCreditCardStatement } from "./credit-card-statement";
@@ -38,7 +39,7 @@ const purchase = {
   cardId: card.id,
   description: "Groceries",
   category: "groceries",
-  purchaseDate: "2028-02-09",
+  purchaseDate: "2028-01-11",
   amountInCents: 10_000,
 } as const;
 const firstPayment = {
@@ -46,8 +47,13 @@ const firstPayment = {
   cardId: card.id,
   statementMonth: "2028-02",
   accountId: account.id,
-  movementDate: "2028-02-10",
-  amountInCents: 4_000,
+  movementDate: "2028-01-11",
+  amountInCents: 3_000,
+};
+const sameDayPayment = {
+  ...firstPayment,
+  id: "second-partial-payment",
+  amountInCents: 1_000,
 };
 const finalPayment = {
   ...firstPayment,
@@ -103,19 +109,40 @@ export function testCreditCardStatementPaymentSaveReopen() {
       await saveCreditCardPurchase(storage.purchases, purchase);
       await insertBankTransaction(storage.transactions, "initial-credit", {
         accountId: account.id,
-        movementDate: "2028-02-01",
+        movementDate: "2028-01-01",
         description: "Opening deposit",
         direction: "credit",
         category: "transfers",
         amountInCents: 5_000,
       });
 
+      for (const movementDate of ["2028-01-10", "2028-02-11", "2028-02-30"]) {
+        try {
+          await saveCreditCardStatementPayment(
+            storage,
+            { ...firstPayment, movementDate },
+            "2028-02-10",
+          );
+        } catch (error: unknown) {
+          if (error instanceof StatementPaymentInputError) continue;
+          throw error;
+        }
+        throw new Error(
+          `An invalid payment date was accepted: ${movementDate}`,
+        );
+      }
       await saveCreditCardStatementPayment(storage, firstPayment, "2028-02-10");
+      await saveCreditCardStatementPayment(
+        storage,
+        sameDayPayment,
+        "2028-02-10",
+      );
       const open = readStatement(storage, "2028-02-10");
       const due = readStatement(storage, "2028-02-15");
       const overdue = readStatement(storage, "2028-02-16");
       if (
         open.status !== "Open" ||
+        open.firstDate !== "2028-01-11" ||
         open.paymentStatus !== "Partially paid" ||
         open.totalInCents !== 10_000n ||
         open.paidInCents !== 4_000n ||
@@ -131,7 +158,7 @@ export function testCreditCardStatementPaymentSaveReopen() {
       }
 
       const settlements = await Promise.allSettled([
-        saveCreditCardStatementPayment(storage, finalPayment, "2028-02-16"),
+        saveCreditCardStatementPayment(storage, finalPayment, "2028-02-17"),
         saveCreditCardStatementPayment(
           storage,
           { ...finalPayment, id: "duplicate-submission" },
@@ -160,6 +187,19 @@ export function testCreditCardStatementPaymentSaveReopen() {
         payments,
         "2028-02-16",
       );
+      const availableBeforeLatePayment = getAvailableCreditByCard(
+        storage.cards.toArray,
+        [purchase],
+        payments,
+        "2028-02-15",
+      );
+      const january = getBankStatement({
+        accounts: storage.accounts.toArray,
+        transactions: storage.transactions.toArray,
+        recurrences: [],
+        today,
+        requestedMonth: "2028-01",
+      });
       const bankStatement = getBankStatement({
         accounts: storage.accounts.toArray,
         transactions: storage.transactions.toArray,
@@ -174,6 +214,9 @@ export function testCreditCardStatementPaymentSaveReopen() {
       const fundingDebit = bankStatement.summary?.movements.find(
         ({ id }) => id === finalPayment.id,
       );
+      const openingPaymentDebit = january.summary?.movements.find(
+        ({ id }) => id === firstPayment.id,
+      );
       if (
         settled.status !== "Closed" ||
         settled.paymentStatus !== "Paid" ||
@@ -183,9 +226,14 @@ export function testCreditCardStatementPaymentSaveReopen() {
         settled.purchases[0]?.category !== "groceries" ||
         settled.purchases.length !== 1 ||
         available.get(card.id) !== 50_000n ||
-        payments.length !== 2 ||
-        bankStatement.summary?.movements.length !== 3 ||
-        bankStatement.summary.outflowsInCents !== 10_000n ||
+        availableBeforeLatePayment.get(card.id) !== 44_000n ||
+        payments.length !== 3 ||
+        january.summary?.outflowsInCents !== 4_000n ||
+        january.summary.movements[0]?.id !== sameDayPayment.id ||
+        january.summary.movements[1]?.id !== firstPayment.id ||
+        openingPaymentDebit?.movementDate !== "2028-01-11" ||
+        bankStatement.summary?.movements.length !== 1 ||
+        bankStatement.summary.outflowsInCents !== 6_000n ||
         fundingDebit?.direction !== "debit" ||
         fundingDebit.category !== undefined ||
         fundingDebit.description !== "Statement payment" ||
@@ -193,10 +241,10 @@ export function testCreditCardStatementPaymentSaveReopen() {
         fundingDebit.movementDate !== "2028-02-16" ||
         fundingDebit.amountInCents !== 6_000 ||
         overview.accountBalances.get(account.id) !== -5_000n ||
-        overview.outflowsInCents !== 10_000n
+        overview.outflowsInCents !== 6_000n
       ) {
         throw new Error(
-          "Reopening and retrying the save must recover the two payments, their bank debits, the settled statement, and the restored card limit.",
+          "Reopening and retrying the save must recover the three payments in their effective periods, preserve same-day registration order, and restore the card limit.",
         );
       }
     },

@@ -1,6 +1,8 @@
-import type {
-  CreditCardPurchase,
-  CreditCardPurchaseRecord,
+import type { CreditCardRecurrence } from "../credit-card-recurrences/credit-card-recurrence";
+import {
+  getCreditCardRecurrencePurchaseId,
+  type CreditCardPurchase,
+  type CreditCardPurchaseRecord,
 } from "./credit-card-purchase";
 import {
   getCreditCardStatement,
@@ -185,5 +187,78 @@ export function testCreditCardStatementBalance() {
     nextCycle.totalInCents !== 0n
   ) {
     throw new Error("A backdated purchase must stay in its original cycle.");
+  }
+
+  const earlyPayment = {
+    ...payment,
+    movementDate: "2028-02-08",
+    amountInCents: 5_000,
+  };
+  const recurrence: CreditCardRecurrence = {
+    id: "weekly-lessons",
+    cardId: card.id,
+    description: "Weekly lessons",
+    category: "other",
+    firstScheduledDate: earlyPayment.movementDate,
+    frequency: "weekly",
+    amountInCents: 2_000,
+  };
+  const purchasesAroundPayment: readonly CreditCardPurchaseRecord[] = [
+    ...records,
+    {
+      ...purchase,
+      id: "earlier-statement-purchase",
+      purchaseDate: "2028-01-10",
+      amountInCents: 5_000,
+    },
+  ];
+  const withExpectedCharge = getCreditCardStatement(
+    card,
+    "2028-02-10",
+    purchasesAroundPayment,
+    "2028-02",
+    [recurrence],
+    [earlyPayment],
+  );
+  if (
+    withExpectedCharge.status !== "Open" ||
+    withExpectedCharge.forecast.totalInCents !== 2_000n ||
+    withExpectedCharge.paidInCents !== 0n ||
+    withExpectedCharge.remainingBalanceInCents !== 10_000n
+  ) {
+    throw new Error(
+      "An expected charge must remain in the forecast until it posts.",
+    );
+  }
+
+  const recurrenceCharge = {
+    recurrenceId: recurrence.id,
+    scheduledDate: recurrence.firstScheduledDate,
+  };
+  const postedCharge: CreditCardPurchase = {
+    ...purchase,
+    id: getCreditCardRecurrencePurchaseId(recurrenceCharge),
+    description: recurrence.description,
+    purchaseDate: recurrence.firstScheduledDate,
+    recurrenceCharge,
+    amountInCents: recurrence.amountInCents,
+  };
+  const afterPayment = getCreditCardStatement(
+    card,
+    "2028-02-10",
+    [...purchasesAroundPayment, postedCharge],
+    "2028-02",
+    [recurrence],
+    [earlyPayment],
+  );
+  if (
+    afterPayment.status !== "Open" ||
+    afterPayment.forecast.totalInCents !== 0n ||
+    afterPayment.paidInCents !== 2_000n ||
+    afterPayment.remainingBalanceInCents !== 10_000n
+  ) {
+    throw new Error(
+      "A payment must cover its target's same-day purchases before older debts and leave later target purchases outstanding when those debts use the remaining payment.",
+    );
   }
 }
