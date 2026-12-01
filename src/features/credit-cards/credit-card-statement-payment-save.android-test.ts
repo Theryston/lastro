@@ -7,15 +7,18 @@ import {
   insertBankTransaction,
 } from "../bank-transactions/bank-transaction-collection";
 import { createCreditCardCollection } from "./credit-card-collection";
+import { getPostedCreditCardPurchases } from "./credit-card-purchase";
 import {
   createCreditCardPurchaseCollection,
   saveCreditCardPurchase,
 } from "./credit-card-purchase-collection";
 import {
+  deleteCreditCardStatementPayment,
   getCreditCardStatementPayments,
   saveCreditCardStatementPayment,
   StatementPaymentInputError,
   type CreditCardStatementPaymentStorage,
+  updateCreditCardStatementPayment,
 } from "./credit-card-statement-payment";
 import { getCreditCardStatement } from "./credit-card-statement";
 import {
@@ -423,6 +426,298 @@ export function testCreditCardStatementAdvanceReopen() {
       ) {
         throw new Error(
           "The advance must remain in the closed target's history even though the target has no purchases.",
+        );
+      }
+    },
+  );
+}
+
+export function testCreditCardStatementPaymentCorrectionsReopen() {
+  const today = "2028-02-09";
+  const bankDate = new Date(2028, 1, 9, 12);
+  const payment = {
+    ...firstPayment,
+    movementDate: today,
+    amountInCents: 35_000,
+  };
+  const revisedPayment = {
+    amountInCents: 30_000,
+    accountId: payment.accountId,
+    movementDate: payment.movementDate,
+  };
+
+  function readResults(storage: CreditCardStatementPaymentStorage) {
+    const accounts = storage.accounts.toArray;
+    const transactions = storage.transactions.toArray;
+    const bank = getBankStatement({
+      accounts,
+      transactions,
+      recurrences: [],
+      today: bankDate,
+    });
+    const selected = readStatement(storage, today);
+    const older = readStatement(storage, today, "2028-01");
+    return {
+      debits: bank.summary?.movements.filter(
+        ({ direction }) => direction === "debit",
+      ),
+      bankBalance: getBankOverview(
+        accounts,
+        transactions,
+        bankDate,
+      ).accountBalances.get(account.id),
+      selected,
+      older,
+      available: getAvailableCreditByCard(
+        storage.cards.toArray,
+        getPostedCreditCardPurchases(storage.purchases.toArray),
+        getCreditCardStatementPayments(transactions),
+        today,
+      ).get(card.id),
+    };
+  }
+
+  return testCollectionReopen(
+    "lastro-credit-card-statement-payment-corrections-test",
+    createPaymentTestStorage,
+    async (storage) => {
+      await storage.accounts
+        .insert(account, { optimistic: false })
+        .when("settled");
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await saveCreditCardPurchase(storage.purchases, {
+        ...purchase,
+        amountInCents: 30_000,
+      });
+      await saveCreditCardPurchase(storage.purchases, {
+        ...purchase,
+        id: "older-groceries",
+        purchaseDate: "2028-01-10",
+        amountInCents: 4_000,
+      });
+      await insertBankTransaction(storage.transactions, "opening-deposit", {
+        accountId: account.id,
+        movementDate: "2028-01-01",
+        description: "Opening deposit",
+        direction: "credit",
+        category: "transfers",
+        amountInCents: 10_000,
+      });
+      await saveCreditCardStatementPayment(storage, payment, today);
+    },
+    async (storage) => {
+      const { debits, bankBalance, selected, older, available } =
+        readResults(storage);
+      const debit = debits?.[0];
+      const allocation = debit && selected.paymentAllocations.get(debit.id);
+      if (
+        debits?.length !== 1 ||
+        debit?.id !== payment.id ||
+        debit.amountInCents !== 35_000 ||
+        debit.category !== undefined ||
+        bankBalance !== -25_000n ||
+        selected.paymentStatus !== "Paid" ||
+        older.paymentStatus !== "Paid" ||
+        selected.purchases.length !== 1 ||
+        selected.purchases[0]?.category !== "groceries" ||
+        selected.totalInCents !== 30_000n ||
+        older.purchases.length !== 1 ||
+        older.purchases[0]?.category !== "groceries" ||
+        older.totalInCents !== 4_000n ||
+        allocation?.appliedByMonth.get("2028-02") !== 30_000n ||
+        allocation.appliedByMonth.get("2028-01") !== 4_000n ||
+        allocation.unusedCreditInCents !== 1_000n ||
+        available !== 51_000n
+      ) {
+        throw new Error(
+          "Reopening must recover one R$350 debit, two covered purchases, and R$10 of unused credit.",
+        );
+      }
+      await updateCreditCardStatementPayment(
+        storage,
+        debit.id,
+        revisedPayment,
+        today,
+      );
+    },
+    async (storage) => {
+      const { debits, bankBalance, selected, older, available } =
+        readResults(storage);
+      const debit = debits?.[0];
+      if (
+        debits?.length !== 1 ||
+        debit?.id !== payment.id ||
+        debit.amountInCents !== 30_000 ||
+        bankBalance !== -20_000n ||
+        selected.paymentStatus !== "Paid" ||
+        selected.remainingBalanceInCents !== 0n ||
+        older.remainingBalanceInCents !== 4_000n ||
+        selected.paymentAllocations.get(debit.id)?.unusedCreditInCents !== 0n ||
+        available !== 46_000n
+      ) {
+        throw new Error(
+          "The edited debit must survive reopening and leave R$40 due on the older statement.",
+        );
+      }
+      await updateCreditCardStatementPayment(
+        storage,
+        payment.id,
+        revisedPayment,
+        today,
+      );
+      await deleteCreditCardStatementPayment(storage, debit.id);
+    },
+    async (storage) => {
+      const { debits, bankBalance, selected, older, available } =
+        readResults(storage);
+      if (
+        debits?.length !== 0 ||
+        bankBalance !== 10_000n ||
+        selected.remainingBalanceInCents !== 30_000n ||
+        older.remainingBalanceInCents !== 4_000n ||
+        selected.paymentHistory.length !== 0 ||
+        older.paymentHistory.length !== 0 ||
+        available !== 16_000n
+      ) {
+        throw new Error(
+          "Deleting from bank history must restore the cash and both statement balances after reopening.",
+        );
+      }
+      await deleteCreditCardStatementPayment(storage, payment.id);
+    },
+  );
+}
+
+export function testCreditCardStatementPaymentEditDateAndAccountReopen() {
+  const today = "2028-02-09";
+  const savings = {
+    ...account,
+    id: "savings",
+    type: "savings",
+    registrationOrder: 2,
+  } as const;
+  const second = { ...sameDayPayment, amountInCents: 7_000 };
+  const changes = {
+    accountId: savings.id,
+    movementDate: firstPayment.movementDate,
+    amountInCents: 4_000,
+  };
+
+  return testCollectionReopen(
+    "lastro-credit-card-statement-payment-date-account-test",
+    createPaymentTestStorage,
+    async (storage) => {
+      await storage.accounts
+        .insert([account, savings], { optimistic: false })
+        .when("settled");
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await saveCreditCardPurchase(storage.purchases, purchase);
+      await saveCreditCardStatementPayment(storage, firstPayment, today);
+      await saveCreditCardStatementPayment(storage, second, today);
+
+      for (const invalid of [
+        { ...changes, movementDate: "2028-01-10" },
+        { ...changes, movementDate: "2028-02-10" },
+        { ...changes, amountInCents: 0 },
+        { ...changes, accountId: "missing-account" },
+      ]) {
+        try {
+          await updateCreditCardStatementPayment(
+            storage,
+            firstPayment.id,
+            invalid,
+            today,
+          );
+        } catch (error: unknown) {
+          if (error instanceof StatementPaymentInputError) continue;
+          throw error;
+        }
+        throw new Error("An invalid statement payment edit was accepted.");
+      }
+      const unchanged = readStatement(storage, today).paymentHistory.find(
+        ({ id }) => id === firstPayment.id,
+      );
+      if (
+        unchanged?.accountId !== account.id ||
+        unchanged.amountInCents !== 3_000 ||
+        unchanged.movementDate !== firstPayment.movementDate
+      ) {
+        throw new Error(
+          "Invalid edits must leave the original payment and its debit intact.",
+        );
+      }
+
+      await updateCreditCardStatementPayment(
+        storage,
+        firstPayment.id,
+        changes,
+        today,
+      );
+      const sameDay = readStatement(storage, today);
+      if (
+        sameDay.paymentAllocations
+          .get(firstPayment.id)
+          ?.appliedByMonth.get("2028-02") !== 4_000n ||
+        sameDay.paymentAllocations
+          .get(second.id)
+          ?.appliedByMonth.get("2028-02") !== 6_000n
+      ) {
+        throw new Error(
+          "Correcting a payment must preserve its original same-day order.",
+        );
+      }
+
+      await updateCreditCardStatementPayment(
+        storage,
+        firstPayment.id,
+        { ...changes, movementDate: "2028-02-08" },
+        today,
+      );
+    },
+    (storage) => {
+      const statement = readStatement(storage, today);
+      const bankDate = new Date(2028, 1, 9, 12);
+      const transactions = storage.transactions.toArray;
+      const source = getBankStatement({
+        accounts: [account],
+        transactions,
+        recurrences: [],
+        today: bankDate,
+        requestedMonth: "2028-01",
+      });
+      const destination = getBankStatement({
+        accounts: [savings],
+        transactions,
+        recurrences: [],
+        today: bankDate,
+      });
+      const debit = destination.summary?.movements[0];
+      const balances = getBankOverview(
+        storage.accounts.toArray,
+        transactions,
+        bankDate,
+      ).accountBalances;
+      const moved = statement.paymentAllocations.get(firstPayment.id);
+
+      if (
+        source.summary?.movements.length !== 1 ||
+        source.summary.movements[0]?.id !== second.id ||
+        destination.summary?.movements.length !== 1 ||
+        debit?.id !== firstPayment.id ||
+        debit.statementPayment?.cardId !== card.id ||
+        debit.statementPayment.statementMonth !== "2028-02" ||
+        debit.movementDate !== "2028-02-08" ||
+        debit.amountInCents !== 4_000 ||
+        balances.get(account.id) !== -7_000n ||
+        balances.get(savings.id) !== -4_000n ||
+        moved?.appliedByMonth.get("2028-02") !== 3_000n ||
+        statement.paymentAllocations
+          .get(second.id)
+          ?.appliedByMonth.get("2028-02") !== 7_000n ||
+        moved.unusedCreditInCents !== 1_000n
+      ) {
+        throw new Error(
+          "Changing the date and account must move the debit and replay the saved payment in its new chronological order.",
         );
       }
     },

@@ -140,6 +140,20 @@ const cases = [
       ).testCreditCardStatementExcessReopen(),
   },
   {
+    name: "credit card statement payment corrections and reopen test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementPaymentCorrectionsReopen(),
+  },
+  {
+    name: "credit card statement payment edit date and account test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementPaymentEditDateAndAccountReopen(),
+  },
+  {
     name: "credit card statement advance and reopen test",
     run: async () =>
       (

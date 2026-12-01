@@ -6,11 +6,14 @@ import {
 import { getBankAccountCollection } from "../bank-accounts/bank-account-collection";
 import type {
   BankTransaction,
+  StatementPaymentDebitChanges,
   StatementPaymentLink,
 } from "../bank-transactions/bank-transaction";
 import {
+  deleteStatementPaymentDebit,
   getBankTransactionCollection,
   insertStatementPaymentDebit,
+  updateStatementPaymentDebit,
 } from "../bank-transactions/bank-transaction-collection";
 import { getCreditCardCollection } from "./credit-card-collection";
 import {
@@ -24,12 +27,8 @@ import {
 } from "./credit-card-statement";
 import type { CreditCard } from "./credit-card";
 
-export type CreditCardStatementPaymentInput = StatementPaymentLink & {
-  id: string;
-  accountId: string;
-  movementDate: string;
-  amountInCents: number;
-};
+export type CreditCardStatementPaymentInput = StatementPaymentLink &
+  StatementPaymentDebitChanges & { id: string };
 
 export function getCreditCardStatementPayments(
   transactions: readonly BankTransaction[],
@@ -98,81 +97,108 @@ export function getRemainingBalanceAfterPayment(
   ).remainingBalanceInCents;
 }
 
-export async function saveCreditCardStatementPayment(
+async function preloadStatementPaymentContext({
+  accounts,
+  cards,
+  purchases,
+}: CreditCardStatementPaymentStorage) {
+  await Promise.all([
+    accounts.preload(),
+    cards.preload(),
+    preloadCreditCardPurchases(purchases),
+  ]);
+}
+
+function validateStatementPayment(
   {
     accounts,
     cards,
     purchases,
     transactions,
   }: CreditCardStatementPaymentStorage,
-  {
-    id,
-    cardId,
+  { cardId, statementMonth }: StatementPaymentLink,
+  { accountId, movementDate, amountInCents }: StatementPaymentDebitChanges,
+  today: string,
+) {
+  if (!isLocalDateKey(today)) {
+    throw new StatementPaymentInputError("Could not determine today's date.");
+  }
+  if (!Number.isSafeInteger(amountInCents) || amountInCents <= 0) {
+    throw new StatementPaymentInputError("Enter an amount greater than zero.");
+  }
+  if (!accounts.has(accountId)) {
+    throw new StatementPaymentInputError(
+      "Select the bank account you paid from.",
+    );
+  }
+  const card = cards.get(cardId);
+  if (!card) {
+    throw new StatementPaymentInputError(
+      "This credit card could not be found.",
+    );
+  }
+  const statement = getCreditCardStatement(
+    card,
+    today,
+    purchases.toArray,
     statementMonth,
-    accountId,
+    [],
+    getCreditCardStatementPayments(transactions.toArray),
+  );
+  if (statement.month !== statementMonth) {
+    throw new StatementPaymentInputError("This statement could not be found.");
+  }
+  const dateError = getStatementPaymentDateError(
     movementDate,
-    amountInCents,
-  }: CreditCardStatementPaymentInput,
+    statement.firstDate,
+    today,
+  );
+  if (dateError) throw new StatementPaymentInputError(dateError);
+}
+
+export async function saveCreditCardStatementPayment(
+  storage: CreditCardStatementPaymentStorage,
+  { id, cardId, statementMonth, ...changes }: CreditCardStatementPaymentInput,
   today = getLocalDateKey(),
 ) {
-  await Promise.all([
-    accounts.preload(),
-    cards.preload(),
-    preloadCreditCardPurchases(purchases),
-  ]);
+  await preloadStatementPaymentContext(storage);
+  const statementPayment = { cardId, statementMonth };
   await insertStatementPaymentDebit(
-    transactions,
+    storage.transactions,
     id,
     {
+      ...changes,
       direction: "debit",
       description: "Statement payment",
-      statementPayment: { cardId, statementMonth },
-      accountId,
-      amountInCents,
-      movementDate,
+      statementPayment,
     },
-    () => {
-      if (!isLocalDateKey(today)) {
-        throw new StatementPaymentInputError(
-          "Could not determine today's date.",
-        );
-      }
-      if (!Number.isSafeInteger(amountInCents) || amountInCents <= 0) {
-        throw new StatementPaymentInputError(
-          "Enter an amount greater than zero.",
-        );
-      }
-      if (!accounts.has(accountId)) {
-        throw new StatementPaymentInputError(
-          "Select the bank account you paid from.",
-        );
-      }
-      const card = cards.get(cardId);
-      if (!card) {
-        throw new StatementPaymentInputError(
-          "This credit card could not be found.",
-        );
-      }
-      const payments = getCreditCardStatementPayments(transactions.toArray);
-      const statement = getCreditCardStatement(
-        card,
-        today,
-        purchases.toArray,
-        statementMonth,
-        [],
-        payments,
-      );
-      if (statement.month !== statementMonth) {
-        throw new StatementPaymentInputError(
-          "This statement could not be found.",
-        );
-      }
-      const dateError = getStatementPaymentDateError(
-        movementDate,
-        statement.firstDate,
-        today,
-      );
-      if (dateError) throw new StatementPaymentInputError(dateError);
+    () => validateStatementPayment(storage, statementPayment, changes, today),
+  );
+}
+
+export async function updateCreditCardStatementPayment(
+  storage: CreditCardStatementPaymentStorage,
+  id: string,
+  changes: StatementPaymentDebitChanges,
+  today = getLocalDateKey(),
+) {
+  await preloadStatementPaymentContext(storage);
+  const updated = await updateStatementPaymentDebit(
+    storage.transactions,
+    id,
+    changes,
+    ({ statementPayment }) => {
+      validateStatementPayment(storage, statementPayment, changes, today);
     },
   );
+  if (!updated) {
+    throw new StatementPaymentInputError("This payment could not be found.");
+  }
+}
+
+export function deleteCreditCardStatementPayment(
+  { transactions }: Pick<CreditCardStatementPaymentStorage, "transactions">,
+  id: string,
+) {
+  return deleteStatementPaymentDebit(transactions, id);
 }

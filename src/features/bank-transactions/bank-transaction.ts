@@ -35,6 +35,11 @@ export type StatementPaymentDebitInput = BankMovementInput & {
   statementPayment: StatementPaymentLink;
 };
 
+export type StatementPaymentDebitChanges = Pick<
+  StatementPaymentDebitInput,
+  "accountId" | "movementDate" | "amountInCents"
+>;
+
 export type OrdinaryBankTransactionRecord = BankTransactionInput & {
   statementPayment?: never;
 } & (

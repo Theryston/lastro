@@ -8,6 +8,8 @@ import type {
   BankTransactionInput,
   BankTransactionRecord,
   OrdinaryBankTransactionRecord,
+  StatementPaymentDebit,
+  StatementPaymentDebitChanges,
   StatementPaymentDebitInput,
 } from "./bank-transaction";
 
@@ -114,7 +116,7 @@ export async function registerBankTransaction(
   );
 }
 
-const pendingRegistrations = new WeakMap<
+const pendingMovementWrites = new WeakMap<
   BankTransactionCollection,
   Promise<void>
 >();
@@ -139,32 +141,32 @@ function registerBankMovement<Record extends BankTransactionRecord>(
     .then(() => registered);
 }
 
-function registerBankTransactionInOrder<Result>(
+function writeBankMovementInOrder<Result>(
   transactions: BankTransactionCollection,
   write: () => Promise<Result>,
 ) {
-  const registration = (
-    pendingRegistrations.get(transactions) ?? Promise.resolve()
+  const operation = (
+    pendingMovementWrites.get(transactions) ?? Promise.resolve()
   ).then(async () => {
     await preloadBankTransactions(transactions);
     return write();
   });
 
-  pendingRegistrations.set(
+  pendingMovementWrites.set(
     transactions,
-    registration.then(
+    operation.then(
       () => {},
       () => {},
     ),
   );
-  return registration;
+  return operation;
 }
 
 export function insertBankTransaction<
   Record extends OrdinaryBankTransactionRecord,
 >(transactions: BankTransactionCollection, id: string, transaction: Record) {
   validateTransactionKind(transaction);
-  return registerBankTransactionInOrder(transactions, () =>
+  return writeBankMovementInOrder(transactions, () =>
     registerBankMovement(transactions, id, transaction),
   );
 }
@@ -175,7 +177,7 @@ export function insertStatementPaymentDebit(
   debit: StatementPaymentDebitInput,
   validate: () => void,
 ) {
-  return registerBankTransactionInOrder(transactions, async () => {
+  return writeBankMovementInOrder(transactions, async () => {
     const existing = transactions.get(id);
     if (existing) {
       const { cardId, statementMonth } = debit.statementPayment;
@@ -193,5 +195,49 @@ export function insertStatementPaymentDebit(
 
     validate();
     await registerBankMovement(transactions, id, debit);
+  });
+}
+
+export function updateStatementPaymentDebit(
+  transactions: BankTransactionCollection,
+  id: string,
+  changes: StatementPaymentDebitChanges,
+  validate: (payment: StatementPaymentDebit) => void,
+) {
+  return writeBankMovementInOrder(transactions, async () => {
+    const existing = transactions.get(id);
+    if (!existing?.statementPayment) return false;
+    validate(existing);
+
+    const { accountId, movementDate, amountInCents } = changes;
+    if (
+      existing.accountId !== accountId ||
+      existing.movementDate !== movementDate ||
+      existing.amountInCents !== amountInCents
+    ) {
+      await transactions
+        .update(id, { optimistic: false }, (payment) => {
+          payment.accountId = accountId;
+          payment.movementDate = movementDate;
+          payment.amountInCents = amountInCents;
+        })
+        .when("settled");
+    }
+
+    return true;
+  });
+}
+
+export function deleteStatementPaymentDebit(
+  transactions: BankTransactionCollection,
+  id: string,
+) {
+  return writeBankMovementInOrder(transactions, async () => {
+    const transaction = transactions.get(id);
+    if (!transaction) return;
+    if (!transaction.statementPayment) {
+      throw new Error("This transaction is not a statement payment.");
+    }
+    await transactions.delete(id, { optimistic: false }).when("settled");
   });
 }
