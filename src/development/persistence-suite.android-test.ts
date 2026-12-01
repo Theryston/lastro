@@ -35,6 +35,13 @@ const cases = [
       ).testMonthlyFixedCosts(),
   },
   {
+    name: "monthly card and bank fixed costs test",
+    run: async () =>
+      (
+        await import("../features/fixed-costs/monthly-fixed-costs.android-test")
+      ).testMonthlyCardAndBankFixedCosts(),
+  },
+  {
     name: "bank statement recurrence test",
     run: async () =>
       (
