@@ -1,5 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import {
+  useCallback,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { BackHandler, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
@@ -58,6 +64,32 @@ export default function AddCreditCardScreen() {
       : returnTo === "purchase"
         ? purchaseBackLink
         : undefined;
+
+  return (
+    <CreditCardRegistrationForm
+      backLink={backLink}
+      onSaved={(registeredCardId) =>
+        router.dismissTo(
+          backLink
+            ? { pathname: backLink.href, params: { registeredCardId } }
+            : "/statement",
+        )
+      }
+    />
+  );
+}
+
+export function CreditCardRegistrationForm({
+  backLink,
+  navigation,
+  onboarding = false,
+  onSaved,
+}: {
+  backLink?: ComponentProps<typeof CreditCardPage>["backLink"];
+  navigation?: ReactNode;
+  onboarding?: boolean;
+  onSaved: (registeredCardId: string) => void | Promise<void>;
+}) {
   const [values, setValues] = useState<CreditCardRegistration>({
     name: "",
     limit: "",
@@ -74,6 +106,7 @@ export default function AddCreditCardScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (onboarding) return;
       focused.current = true;
       const backSubscription = BackHandler.addEventListener(
         "hardwareBackPress",
@@ -83,7 +116,7 @@ export default function AddCreditCardScreen() {
         backSubscription.remove();
         focused.current = false;
       };
-    }, []),
+    }, [onboarding]),
   );
 
   async function saveCard() {
@@ -95,13 +128,7 @@ export default function AddCreditCardScreen() {
 
     try {
       const registeredCardId = await registerCreditCard(values);
-      if (focused.current) {
-        router.dismissTo(
-          backLink
-            ? { pathname: backLink.href, params: { registeredCardId } }
-            : "/statement",
-        );
-      }
+      if (onboarding || focused.current) await onSaved(registeredCardId);
     } catch (error) {
       if (error instanceof CreditCardRegistrationError) {
         setFieldErrors(error.fields);
@@ -120,6 +147,7 @@ export default function AddCreditCardScreen() {
       title="Add credit card"
       backDisabled={isSaving}
       backLink={backLink}
+      navigation={navigation}
     >
       <View className="gap-4">
         {fields.map(({ key, label, placeholder, inputMode }) => (
