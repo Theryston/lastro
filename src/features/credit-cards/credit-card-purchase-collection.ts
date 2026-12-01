@@ -2,21 +2,40 @@ import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
+import type { CategoryId } from "../categories/category";
+import {
+  getCategoryCollectionForPersistence,
+  runCategoryAssignment,
+  type CategoryCollection,
+} from "../categories/category-collection";
 import type {
   CreditCardPurchase,
   CreditCardPurchaseRecord,
+  OneOffCreditCardPurchase,
 } from "./credit-card-purchase";
+
+type CreditCardPurchaseUtils = {
+  getCategories: () => CategoryCollection;
+};
 
 export function createCreditCardPurchaseCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
 ) {
   return createCollection(
-    persistedCollectionOptions<CreditCardPurchaseRecord, string>({
+    persistedCollectionOptions<
+      CreditCardPurchaseRecord,
+      string,
+      never,
+      CreditCardPurchaseUtils
+    >({
       id: "credit-card-purchases",
       getKey: (purchase) => purchase.id,
       persistence,
       schemaVersion: 1,
+      utils: {
+        getCategories: () => getCategoryCollectionForPersistence(persistence),
+      },
     }),
   );
 }
@@ -37,12 +56,43 @@ export function getCreditCardPurchaseCollection() {
   return purchaseCollection;
 }
 
-export async function saveCreditCardPurchase(
+export function saveCreditCardPurchase(
   purchases: CreditCardPurchaseCollection,
   purchase: CreditCardPurchase,
 ) {
-  await preloadRecoverableCollection(purchases);
-  if (purchases.has(purchase.id)) return;
+  return runCollectionCommand(purchases, async () => {
+    if (purchases.has(purchase.id)) return;
 
-  await purchases.insert(purchase, { optimistic: false }).when("settled");
+    await purchases.insert(purchase, { optimistic: false }).when("settled");
+  });
+}
+
+export function saveOneOffCreditCardPurchase(
+  purchases: CreditCardPurchaseCollection,
+  purchase: OneOffCreditCardPurchase,
+) {
+  return runCategoryAssignment(
+    purchases.utils.getCategories(),
+    purchase.category,
+    () => saveCreditCardPurchase(purchases, purchase),
+  );
+}
+
+export function updateOneOffCreditCardPurchaseCategory(
+  purchases: CreditCardPurchaseCollection,
+  id: string,
+  category: CategoryId | undefined,
+) {
+  return runCategoryAssignment(purchases.utils.getCategories(), category, () =>
+    runCollectionCommand(purchases, async () => {
+      await purchases
+        .update(id, { optimistic: false }, (purchase) => {
+          if (purchase.recurrenceCharge) {
+            throw new Error("Use the recurring purchase's category editor.");
+          }
+          purchase.category = category;
+        })
+        .when("settled");
+    }),
+  );
 }

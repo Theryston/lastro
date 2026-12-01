@@ -220,9 +220,9 @@ function getCharge(
     ...link,
     cardId: recurrence.cardId,
     description: recurrence.description,
-    category:
-      record?.category ??
-      getScheduledCreditCardRecurrenceCategory(recurrence, scheduledDate),
+    category: record?.recurrenceCharge
+      ? record.category
+      : getScheduledCreditCardRecurrenceCategory(recurrence, scheduledDate),
     amountInCents: recurrence.amountInCents,
     frequency: recurrence.frequency,
   };
