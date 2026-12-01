@@ -52,6 +52,8 @@ export function CreditCardStatementSummary({
   statement: CreditCardStatement;
   footer?: ReactNode;
 }) {
+  const statusLabel = statement.status === "Open" ? "Open" : "Closed";
+
   return (
     <Card tone="summary" footer={footer}>
       <View className="flex-row items-center justify-between gap-2">
@@ -67,9 +69,9 @@ export function CreditCardStatementSummary({
           </Text>
         </View>
         <Text
-          className={`rounded-field px-2 py-1 font-emphasis text-caption ${statement.status === "Open" ? "bg-lime/20 text-lime" : "bg-surface/10 text-light"}`}
+          className={`rounded-field px-2 py-1 font-emphasis text-caption ${statusLabel === "Open" ? "bg-lime/20 text-lime" : "bg-surface/10 text-light"}`}
         >
-          {statement.status}
+          {statusLabel}
         </Text>
       </View>
       <Text className="mt-2 font-emphasis text-title text-surface">

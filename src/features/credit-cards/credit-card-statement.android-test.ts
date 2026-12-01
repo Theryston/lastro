@@ -1,3 +1,4 @@
+import { getLocalDateKey } from "../../shared/finance/local-date";
 import { testCollectionReopen } from "../../shared/persistence/test-collection-reopen.android-test";
 import {
   createCreditCardRecurrenceCollection,
@@ -56,6 +57,129 @@ function createStatementStorage(
       ]);
     },
   };
+}
+
+export function testCreditCardStatementClosingReopen() {
+  const card = { ...everydayCard, closingDay: 10, dueDay: 15 };
+  const otherCard = { ...travelCard, closingDay: 10, dueDay: 15 };
+  const closingDay = getLocalDateKey(new Date(2026, 10, 10, 23, 59));
+  const nextDay = getLocalDateKey(new Date(2026, 10, 11));
+  const purchases = [
+    [card.id, "Groceries", 1_000, "2026-11-09"],
+    [card.id, "Lunch", 2_000, "2026-11-10"],
+    [card.id, "Books", 4_000, "2026-11-11"],
+    [card.id, "Coffee", 500, "2026-09-10"],
+    [otherCard.id, "Train fare", 5_000, "2026-10-10"],
+    [otherCard.id, "Hotel", 6_000, "2026-11-10"],
+    [card.id, "Membership", 7_000, "2027-02-10"],
+  ] as const;
+
+  return testCollectionReopen(
+    "lastro-card-statement-closing-test",
+    createStatementStorage,
+    async (storage) => {
+      await storage.cards
+        .insert([card, otherCard], { optimistic: false })
+        .when("settled");
+      for (const [
+        cardId,
+        description,
+        amountInCents,
+        purchaseDate,
+      ] of purchases) {
+        await saveCreditCardPurchase(storage.purchases, {
+          id: description,
+          cardId,
+          description,
+          amountInCents,
+          purchaseDate,
+          category: "other",
+        });
+      }
+    },
+    (storage) => {
+      const recoveredCard = storage.cards.get(card.id);
+      if (!recoveredCard) throw new Error("The selected card must reopen.");
+
+      const getStatement = (asOf: string, month?: string) =>
+        getCreditCardStatement(
+          recoveredCard,
+          asOf,
+          storage.purchases.toArray,
+          month,
+          storage.recurrences.toArray,
+        );
+
+      const beforeMidnight = getStatement(closingDay);
+      if (
+        beforeMidnight.status !== "Open" ||
+        beforeMidnight.closingDate !== "2026-11-10" ||
+        beforeMidnight.totalInCents !== 3_000n ||
+        beforeMidnight.nextMonth !== undefined
+      ) {
+        throw new Error(
+          "The statement must stay open through its closing day.",
+        );
+      }
+
+      const current = getStatement(nextDay);
+      const previous = getStatement(nextDay, current.previousMonth);
+      if (
+        previous.status !== "Closed" ||
+        previous.month !== "2026-11" ||
+        previous.nextMonth !== "2026-12" ||
+        previous.totalInCents !== 3_000n ||
+        previous.purchases
+          .map(({ id }) => id)
+          .sort()
+          .join(",") !== "Groceries,Lunch"
+      ) {
+        throw new Error(
+          "The closed statement must contain the two purchases through closing day and total R$30.",
+        );
+      }
+
+      const returned = getStatement(nextDay, previous.nextMonth);
+      for (const statement of [current, returned]) {
+        if (
+          statement.status !== "Open" ||
+          statement.month !== "2026-12" ||
+          statement.totalInCents !== 4_000n ||
+          statement.purchases.length !== 1 ||
+          statement.purchases[0]?.id !== "Books" ||
+          statement.previousMonth !== "2026-11" ||
+          statement.nextMonth !== undefined
+        ) {
+          throw new Error(
+            "The open statement must contain only the purchase after closing and total R$40.",
+          );
+        }
+      }
+
+      const earlier = getStatement(nextDay, previous.previousMonth);
+      if (
+        earlier.month !== "2026-09" ||
+        earlier.previousMonth !== undefined ||
+        earlier.nextMonth !== "2026-11" ||
+        getStatement(nextDay, "2026-10").month !== current.month ||
+        getStatement(nextDay, "2027-02").month !== current.month
+      ) {
+        throw new Error(
+          "History must skip cycles without purchases for this card and keep future cycles out.",
+        );
+      }
+
+      const emptyOpen = getStatement("2026-12-11");
+      if (
+        emptyOpen.status !== "Open" ||
+        emptyOpen.month !== "2027-01" ||
+        emptyOpen.totalInCents !== 0n ||
+        emptyOpen.purchases.length !== 0
+      ) {
+        throw new Error("The current cycle must remain available when empty.");
+      }
+    },
+  );
 }
 
 export function testCreditCardStatementForecastReopen() {
