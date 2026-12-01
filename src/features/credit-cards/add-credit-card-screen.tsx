@@ -1,5 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import {
+  useCallback,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { BackHandler, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
@@ -58,6 +64,30 @@ export default function AddCreditCardScreen() {
       : returnTo === "purchase"
         ? purchaseBackLink
         : undefined;
+
+  return (
+    <CreditCardRegistrationForm
+      backLink={backLink}
+      onSaved={(registeredCardId) =>
+        router.dismissTo(
+          backLink
+            ? { pathname: backLink.href, params: { registeredCardId } }
+            : "/statement",
+        )
+      }
+    />
+  );
+}
+
+export function CreditCardRegistrationForm({
+  backLink,
+  navigation,
+  onSaved,
+}: {
+  backLink?: ComponentProps<typeof CreditCardPage>["backLink"];
+  navigation?: ReactNode;
+  onSaved: (registeredCardId: string) => void;
+}) {
   const [values, setValues] = useState<CreditCardRegistration>({
     name: "",
     limit: "",
@@ -95,13 +125,7 @@ export default function AddCreditCardScreen() {
 
     try {
       const registeredCardId = await registerCreditCard(values);
-      if (focused.current) {
-        router.dismissTo(
-          backLink
-            ? { pathname: backLink.href, params: { registeredCardId } }
-            : "/statement",
-        );
-      }
+      if (focused.current) onSaved(registeredCardId);
     } catch (error) {
       if (error instanceof CreditCardRegistrationError) {
         setFieldErrors(error.fields);
@@ -120,6 +144,7 @@ export default function AddCreditCardScreen() {
       title="Add credit card"
       backDisabled={isSaving}
       backLink={backLink}
+      navigation={navigation}
     >
       <View className="gap-4">
         {fields.map(({ key, label, placeholder, inputMode }) => (

@@ -1,5 +1,12 @@
 const cases = [
   {
+    name: "credit card onboarding persistence test",
+    run: async () =>
+      (
+        await import("../features/onboarding/onboarding.android-test")
+      ).testCreditCardOnboardingReopen(),
+  },
+  {
     name: "starter category catalog test",
     run: async () =>
       (

@@ -13,6 +13,12 @@ import { useCategoryDeletionPending } from "../features/categories/category-stor
 import { getCreditCardRecurrenceStorage } from "../features/credit-card-recurrences/credit-card-recurrence-collection";
 import { processDueCreditCardRecurrences } from "../features/credit-card-recurrences/credit-card-recurrence-posting";
 import { useCreditCardRecurrences } from "../features/credit-card-recurrences/use-credit-card-recurrences";
+import { OnboardingContext } from "../features/onboarding/onboarding-screen";
+import {
+  getAppOnboardingStep,
+  setAppOnboardingStep,
+  type OnboardingStep,
+} from "../features/onboarding/onboarding";
 import { getAppPersistence } from "../shared/persistence/local-database";
 import { Button } from "../shared/ui/button";
 import colors from "../shared/ui/colors.json";
@@ -34,29 +40,31 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
-  const [databaseStatus, setDatabaseStatus] = useState<
-    "loading" | "ready" | "failed"
+  const [startupStatus, setStartupStatus] = useState<
+    "loading" | "failed" | OnboardingStep
   >("loading");
   const [storageAttempt, setStorageAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    void recoverPendingCategoryDeletion().then(
-      () => {
-        if (!cancelled) setDatabaseStatus("ready");
-      },
-      (error: unknown) => {
-        if (cancelled) return;
-        console.error("Lastro could not open its database.", error);
-        setDatabaseStatus("failed");
-      },
-    );
+    void recoverPendingCategoryDeletion()
+      .then(getAppOnboardingStep)
+      .then(
+        (step) => {
+          if (!cancelled) setStartupStatus(step);
+        },
+        (error: unknown) => {
+          if (cancelled) return;
+          console.error("Lastro could not open its database.", error);
+          setStartupStatus("failed");
+        },
+      );
     return () => {
       cancelled = true;
     };
   }, [storageAttempt]);
 
-  if (databaseStatus === "failed") {
+  if (startupStatus === "failed") {
     return (
       <View className="flex-1 items-center justify-center gap-4 bg-paper p-section">
         <Text
@@ -68,7 +76,7 @@ export default function RootLayout() {
         <Button
           label="Try again"
           onPress={() => {
-            setDatabaseStatus("loading");
+            setStartupStatus("loading");
             setStorageAttempt((attempt) => attempt + 1);
           }}
         />
@@ -76,7 +84,7 @@ export default function RootLayout() {
     );
   }
 
-  if (databaseStatus === "loading" || (!fontsLoaded && !fontError)) {
+  if (startupStatus === "loading" || (!fontsLoaded && !fontError)) {
     return <View className="flex-1 bg-paper" />;
   }
 
@@ -84,28 +92,43 @@ export default function RootLayout() {
     <>
       <StatusBar barStyle="dark-content" />
       <ScheduledCardPosting />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.paper },
+      <OnboardingContext
+        value={{
+          step: startupStatus,
+          advance: (step) => {
+            setAppOnboardingStep(step);
+            setStartupStatus(step);
+          },
         }}
       >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="add-account" />
-        <Stack.Screen name="add-credit-card" />
-        <Stack.Screen name="add-transaction" />
-        <Stack.Screen name="bank-accounts/[accountId]" />
-        <Stack.Screen name="bank-statement" />
-        <Stack.Screen name="bank-recurrences/[recurrenceId]" />
-        <Stack.Screen name="bank-recurrences/[recurrenceId]/charges/[scheduledDate]" />
-        <Stack.Screen name="bank-transactions/[transactionId]" />
-        <Stack.Screen name="bank-transactions/[transactionId]/edit" />
-        <Stack.Screen name="credit-card-purchases/[purchaseId]" />
-        <Stack.Screen name="statement-payment-details/[paymentId]" />
-        <Stack.Screen name="statement-payments/[cardId]/[month]" />
-        <Stack.Screen name="credit-card-recurrences/[recurrenceId]" />
-        <Stack.Screen name="credit-card-recurrences/[recurrenceId]/charges/[scheduledDate]" />
-      </Stack>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.paper },
+          }}
+        >
+          <Stack.Protected guard={startupStatus !== "complete"}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Protected guard={startupStatus === "complete"}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="add-account" />
+            <Stack.Screen name="add-credit-card" />
+            <Stack.Screen name="add-transaction" />
+            <Stack.Screen name="bank-accounts/[accountId]" />
+            <Stack.Screen name="bank-statement" />
+            <Stack.Screen name="bank-recurrences/[recurrenceId]" />
+            <Stack.Screen name="bank-recurrences/[recurrenceId]/charges/[scheduledDate]" />
+            <Stack.Screen name="bank-transactions/[transactionId]" />
+            <Stack.Screen name="bank-transactions/[transactionId]/edit" />
+            <Stack.Screen name="credit-card-purchases/[purchaseId]" />
+            <Stack.Screen name="statement-payment-details/[paymentId]" />
+            <Stack.Screen name="statement-payments/[cardId]/[month]" />
+            <Stack.Screen name="credit-card-recurrences/[recurrenceId]" />
+            <Stack.Screen name="credit-card-recurrences/[recurrenceId]/charges/[scheduledDate]" />
+          </Stack.Protected>
+        </Stack>
+      </OnboardingContext>
     </>
   );
 }

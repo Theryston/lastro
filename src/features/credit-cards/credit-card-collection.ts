@@ -3,6 +3,7 @@ import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence
 import { randomUUID } from "expo-crypto";
 
 import { getAppPersistence } from "../../shared/persistence/local-database";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import type { CreditCard } from "./credit-card";
 import {
   parseCreditCardRegistration,
@@ -39,23 +40,30 @@ export function getCreditCardCollection() {
   return creditCardCollection;
 }
 
-export async function registerCreditCard(values: CreditCardRegistration) {
+export async function registerCreditCard(
+  values: CreditCardRegistration,
+  collection?: CreditCardCollection,
+) {
   const details = parseCreditCardRegistration(values);
-  const cards = await getCreditCardCollection();
-  await cards.preload();
+  const cards = collection ?? (await getCreditCardCollection());
 
-  const lastRegistrationOrder = cards.toArray.reduce(
-    (latest, card) => Math.max(latest, card.registrationOrder),
-    0,
-  );
-  const id = randomUUID();
+  return runCollectionCommand(cards, async () => {
+    const lastRegistrationOrder = cards.toArray.reduce(
+      (latest, card) => Math.max(latest, card.registrationOrder),
+      0,
+    );
+    const id = randomUUID();
 
-  await cards
-    .insert({
-      ...details,
-      id,
-      registrationOrder: lastRegistrationOrder + 1,
-    })
-    .when("settled");
-  return id;
+    await cards
+      .insert(
+        {
+          ...details,
+          id,
+          registrationOrder: lastRegistrationOrder + 1,
+        },
+        { optimistic: false },
+      )
+      .when("settled");
+    return id;
+  });
 }
