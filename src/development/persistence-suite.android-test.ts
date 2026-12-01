@@ -160,6 +160,34 @@ const cases = [
         await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
       ).testCreditCardRecurrenceEndReopen(),
   },
+  {
+    name: "credit card recurrence skip test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceSkipReopen(),
+  },
+  {
+    name: "credit card recurrence removal test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceRemovalReopen(),
+  },
+  {
+    name: "future credit card recurrence restore test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testFutureCreditCardRecurrenceRestoreReopen(),
+  },
+  {
+    name: "due credit card recurrence restore test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testDueCreditCardRecurrenceRestoreReopen(),
+  },
 ];
 
 export async function runPersistenceSuite() {

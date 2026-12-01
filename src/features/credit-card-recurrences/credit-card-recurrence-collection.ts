@@ -13,7 +13,6 @@ import {
   getCreditCardCollection,
   type CreditCardCollection,
 } from "../credit-cards/credit-card-collection";
-import { getCreditCardRecurrencePurchaseId } from "../credit-cards/credit-card-purchase";
 import {
   getCreditCardPurchaseCollection,
   saveCreditCardPurchase,
@@ -21,6 +20,7 @@ import {
 } from "../credit-cards/credit-card-purchase-collection";
 import {
   getCreditCardRecurrenceCharge,
+  getCreditCardRecurrencePurchase,
   type CreditCardRecurrence,
   type CreditCardRecurrenceCharge,
   type CreditCardRecurrenceInput,
@@ -153,22 +153,8 @@ export function postCreditCardRecurrenceCharge(
   purchases: CreditCardPurchaseCollection,
   charge: CreditCardRecurrenceCharge & { status: "expected" },
 ) {
-  const {
-    recurrenceId,
-    scheduledDate,
-    cardId,
-    description,
-    category,
-    amountInCents,
-  } = charge;
-  const recurrenceCharge = { recurrenceId, scheduledDate };
-  return saveCreditCardPurchase(purchases, {
-    id: getCreditCardRecurrencePurchaseId(recurrenceCharge),
-    recurrenceCharge,
-    purchaseDate: scheduledDate,
-    cardId,
-    description,
-    category,
-    amountInCents,
-  });
+  return saveCreditCardPurchase(
+    purchases,
+    getCreditCardRecurrencePurchase(charge),
+  );
 }
