@@ -1,0 +1,269 @@
+import { formatLocalDateInput } from "../../shared/finance/local-date";
+import { testCollectionReopen } from "../../shared/persistence/test-collection-reopen.android-test";
+import { getAvailableCreditByCard } from "../credit-cards/credit-card";
+import { createCreditCardCollection } from "../credit-cards/credit-card-collection";
+import { getPostedCreditCardPurchases } from "../credit-cards/credit-card-purchase";
+import { createCreditCardPurchaseCollection } from "../credit-cards/credit-card-purchase-collection";
+import { getCreditCardStatement } from "../credit-cards/credit-card-statement";
+import {
+  getCreditCardRecurrenceCharge,
+  getCreditCardRecurrenceCharges,
+  getCreditCardRecurrenceHistory,
+  getNextCreditCardRecurrenceCharge,
+} from "./credit-card-recurrence";
+import {
+  createCreditCardRecurrenceCollection,
+  registerCreditCardRecurrence,
+} from "./credit-card-recurrence-collection";
+import { reviewCreditCardRecurrence } from "./credit-card-recurrence-entry";
+
+const card = {
+  id: "everyday-card",
+  name: "Everyday",
+  limitInCents: 7_000,
+  closingDay: 25,
+  dueDay: 5,
+  registrationOrder: 1,
+};
+
+function createTestStorage(
+  persistence: Parameters<typeof createCreditCardRecurrenceCollection>[0],
+) {
+  const cards = createCreditCardCollection(persistence);
+  const recurrences = createCreditCardRecurrenceCollection(persistence);
+  const purchases = createCreditCardPurchaseCollection(persistence);
+  return {
+    cards,
+    recurrences,
+    purchases,
+    async preload() {
+      await Promise.all([
+        cards.preload(),
+        recurrences.preload(),
+        purchases.preload(),
+      ]);
+    },
+    async cleanup() {
+      await Promise.all([
+        cards.cleanup(),
+        recurrences.cleanup(),
+        purchases.cleanup(),
+      ]);
+    },
+  };
+}
+
+export function testCreditCardRecurrenceSaveReopen() {
+  const today = "2028-02-25";
+  const recurrenceId = "swimming";
+  const reviewed = reviewCreditCardRecurrence(
+    {
+      cardId: card.id,
+      amount: "75,20",
+      description: " Swimming ",
+      category: "physical-activity",
+      frequency: "weekly",
+      date: formatLocalDateInput(today),
+    },
+    [card],
+    today,
+  );
+  if (!reviewed.recurrence) {
+    throw new Error(
+      "A complete card schedule starting today must be reviewable.",
+    );
+  }
+
+  return testCollectionReopen(
+    "lastro-card-recurrence-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        recurrenceId,
+        reviewed.recurrence,
+        today,
+      );
+      await registerCreditCardRecurrence(
+        storage,
+        recurrenceId,
+        reviewed.recurrence,
+        today,
+      );
+      if (
+        getPostedCreditCardPurchases(storage.purchases.toArray).length !== 1
+      ) {
+        throw new Error(
+          "Saving a charge due today must post once, even when retried.",
+        );
+      }
+    },
+    ({ recurrences, purchases }) => {
+      const recovered = recurrences.get(recurrenceId);
+      if (
+        recovered?.cardId !== card.id ||
+        recovered.description !== "Swimming" ||
+        recovered.amountInCents !== 7_520 ||
+        recovered.category !== "physical-activity" ||
+        recovered.frequency !== "weekly" ||
+        recovered.firstScheduledDate !== today
+      ) {
+        throw new Error("The reviewed card schedule must survive reopening.");
+      }
+
+      const charge = getCreditCardRecurrenceCharge(
+        recovered,
+        today,
+        purchases.toArray,
+      );
+      const history = getCreditCardRecurrenceHistory(
+        recovered,
+        purchases.toArray,
+      );
+      const posted = getPostedCreditCardPurchases(purchases.toArray);
+      const statement = getCreditCardStatement(
+        card,
+        "2028-02-26",
+        posted,
+        "2028-02",
+      );
+      if (
+        charge?.status !== "posted" ||
+        history.length !== 1 ||
+        history[0]?.status !== "posted" ||
+        posted.length !== 1 ||
+        posted[0]?.purchaseDate !== today ||
+        posted[0]?.id !== charge.purchaseId ||
+        statement.month !== "2028-02" ||
+        statement.status !== "Closed" ||
+        statement.totalInCents !== 7_520n ||
+        getAvailableCreditByCard([card], posted).get(card.id) !== -520n
+      ) {
+        throw new Error(
+          "The saved charge must recover once in its closing-day statement and reduce available credit.",
+        );
+      }
+    },
+  );
+}
+
+export function testFutureCreditCardRecurrenceSaveReopen() {
+  const today = "2028-01-01";
+  const terms = {
+    cardId: card.id,
+    amountInCents: 5_000,
+    description: "Music lessons",
+    category: "other",
+  } as const;
+
+  return testCollectionReopen(
+    "lastro-future-card-recurrence-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        "weekly",
+        {
+          ...terms,
+          frequency: "weekly",
+          firstScheduledDate: "2028-01-29",
+        },
+        today,
+      );
+      await registerCreditCardRecurrence(
+        storage,
+        "monthly",
+        {
+          ...terms,
+          frequency: "monthly",
+          firstScheduledDate: "2028-01-31",
+        },
+        today,
+      );
+      await registerCreditCardRecurrence(
+        storage,
+        "annual",
+        {
+          ...terms,
+          frequency: "annual",
+          firstScheduledDate: "2028-02-29",
+        },
+        today,
+      );
+    },
+    ({ recurrences, purchases }) => {
+      const posted = getPostedCreditCardPurchases(purchases.toArray);
+      if (
+        posted.length !== 0 ||
+        getAvailableCreditByCard([card], posted).get(card.id) !== 7_000n
+      ) {
+        throw new Error(
+          "Saving a future schedule must leave available credit unchanged.",
+        );
+      }
+
+      const weekly = recurrences.get("weekly");
+      const monthly = recurrences.get("monthly");
+      const annual = recurrences.get("annual");
+      if (!weekly || !monthly || !annual) {
+        throw new Error("Future schedules must survive reopening.");
+      }
+
+      const firstCharge = getNextCreditCardRecurrenceCharge(
+        weekly,
+        today,
+        purchases.toArray,
+      );
+      if (
+        firstCharge?.scheduledDate !== "2028-01-29" ||
+        firstCharge.status !== "expected"
+      ) {
+        throw new Error(
+          "The first future charge must be expected on its original date.",
+        );
+      }
+
+      assertExpectedDates(weekly, "2028-01-01", "2028-02-05", [
+        "2028-01-29",
+        "2028-02-05",
+      ]);
+      assertExpectedDates(monthly, "2028-01-01", "2028-03-31", [
+        "2028-01-31",
+        "2028-02-29",
+        "2028-03-31",
+      ]);
+      assertExpectedDates(annual, "2028-01-01", "2032-03-01", [
+        "2028-02-29",
+        "2029-02-28",
+        "2030-02-28",
+        "2031-02-28",
+        "2032-02-29",
+      ]);
+    },
+  );
+}
+
+function assertExpectedDates(
+  recurrence: Parameters<typeof getCreditCardRecurrenceCharge>[0],
+  from: string,
+  through: string,
+  dates: string[],
+) {
+  const charges = getCreditCardRecurrenceCharges([recurrence], {
+    from,
+    through,
+  });
+  if (
+    charges.length !== dates.length ||
+    charges.some(
+      (charge, index) =>
+        charge.scheduledDate !== dates[index] || charge.status !== "expected",
+    )
+  ) {
+    throw new Error(
+      `Unexpected dates for the ${recurrence.frequency} schedule.`,
+    );
+  }
+}

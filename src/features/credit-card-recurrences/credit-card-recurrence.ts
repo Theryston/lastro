@@ -1,0 +1,146 @@
+import type { ExpenseCategory } from "../../shared/finance/expense-category";
+import { isLocalDateKey } from "../../shared/finance/local-date";
+import {
+  getRecurrenceDates,
+  type RecurrenceFrequency,
+} from "../../shared/finance/recurrence-calendar";
+import {
+  getCreditCardRecurrencePurchaseId,
+  type CreditCardPurchaseRecord,
+  type CreditCardRecurrenceChargeLink,
+} from "../credit-cards/credit-card-purchase";
+
+export type CreditCardRecurrenceInput = {
+  cardId: string;
+  description: string;
+  category: ExpenseCategory;
+  amountInCents: number;
+  frequency: RecurrenceFrequency;
+  firstScheduledDate: string;
+};
+
+export type CreditCardRecurrence = CreditCardRecurrenceInput & {
+  id: string;
+  endedOn?: string;
+};
+
+export type CreditCardRecurrenceCharge = Omit<
+  CreditCardRecurrenceInput,
+  "firstScheduledDate"
+> &
+  CreditCardRecurrenceChargeLink &
+  (
+    | { status: "expected" }
+    | { status: "skipped" | "removed" | "cancelled" }
+    | { status: "posted"; purchaseId: string }
+  );
+
+export const creditCardRecurrenceStatusLabels = {
+  expected: "Expected",
+  posted: "Posted",
+  skipped: "Skipped",
+  removed: "Removed",
+  cancelled: "Cancelled",
+} as const;
+
+type ChargeRange = {
+  from: string;
+  through: string;
+  records?: readonly CreditCardPurchaseRecord[];
+};
+
+export function getCreditCardRecurrenceCharges(
+  recurrences: readonly CreditCardRecurrence[],
+  { from, through, records = [] }: ChargeRange,
+) {
+  if (!isLocalDateKey(through) || from > through) return [];
+
+  const recordsById = indexRecurrenceRecords(records);
+  const charges: CreditCardRecurrenceCharge[] = [];
+  for (const recurrence of recurrences) {
+    for (const date of getRecurrenceDates(recurrence, from)) {
+      if (date > through) break;
+      charges.push(getCharge(recurrence, date, recordsById));
+    }
+  }
+
+  return charges.sort(
+    (first, second) =>
+      first.scheduledDate.localeCompare(second.scheduledDate) ||
+      first.recurrenceId.localeCompare(second.recurrenceId),
+  );
+}
+
+export function getCreditCardRecurrenceCharge(
+  recurrence: CreditCardRecurrence,
+  scheduledDate: string,
+  records?: readonly CreditCardPurchaseRecord[],
+) {
+  return getCreditCardRecurrenceCharges([recurrence], {
+    from: scheduledDate,
+    through: scheduledDate,
+    records,
+  })[0];
+}
+
+export function getNextCreditCardRecurrenceCharge(
+  recurrence: CreditCardRecurrence,
+  from: string,
+  records: readonly CreditCardPurchaseRecord[] = [],
+) {
+  const recordsById = indexRecurrenceRecords(records);
+  for (const date of getRecurrenceDates(recurrence, from)) {
+    if (recurrence.endedOn !== undefined && date > recurrence.endedOn) break;
+
+    const charge = getCharge(recurrence, date, recordsById);
+    if (charge.status === "expected") return charge;
+  }
+}
+
+export function getCreditCardRecurrenceHistory(
+  recurrence: CreditCardRecurrence,
+  records: readonly CreditCardPurchaseRecord[],
+) {
+  const recordsById = indexRecurrenceRecords(records);
+  const dates = records.flatMap(({ recurrenceCharge }) =>
+    recurrenceCharge?.recurrenceId === recurrence.id
+      ? [recurrenceCharge.scheduledDate]
+      : [],
+  );
+  return dates
+    .sort((first, second) => second.localeCompare(first))
+    .map((date) => getCharge(recurrence, date, recordsById));
+}
+
+function indexRecurrenceRecords(records: readonly CreditCardPurchaseRecord[]) {
+  return new Map(
+    records
+      .filter((record) => record.recurrenceCharge)
+      .map((record) => [record.id, record]),
+  );
+}
+
+function getCharge(
+  recurrence: CreditCardRecurrence,
+  scheduledDate: string,
+  records: ReadonlyMap<string, CreditCardPurchaseRecord>,
+): CreditCardRecurrenceCharge {
+  const link = { recurrenceId: recurrence.id, scheduledDate };
+  const record = records.get(getCreditCardRecurrencePurchaseId(link));
+  const charge = {
+    ...link,
+    cardId: recurrence.cardId,
+    description: recurrence.description,
+    category: record?.category ?? recurrence.category,
+    amountInCents: recurrence.amountInCents,
+    frequency: recurrence.frequency,
+  };
+  if (record?.recurrenceOutcome) {
+    return { ...charge, status: record.recurrenceOutcome };
+  }
+  if (record) return { ...charge, status: "posted", purchaseId: record.id };
+  if (recurrence.endedOn !== undefined && scheduledDate > recurrence.endedOn) {
+    return { ...charge, status: "cancelled" };
+  }
+  return { ...charge, status: "expected" };
+}

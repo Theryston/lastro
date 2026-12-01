@@ -48,7 +48,16 @@ const purchaseBackLink = {
 export default function AddCreditCardScreen() {
   const router = useRouter();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
-  const fromPurchase = returnTo === "purchase";
+  const backLink =
+    returnTo === "fixed-cost"
+      ? {
+          ...purchaseBackLink,
+          label: "Fixed cost",
+          accessibilityLabel: "Back to fixed cost",
+        }
+      : returnTo === "purchase"
+        ? purchaseBackLink
+        : undefined;
   const [values, setValues] = useState<CreditCardRegistration>({
     name: "",
     limit: "",
@@ -88,8 +97,8 @@ export default function AddCreditCardScreen() {
       const registeredCardId = await registerCreditCard(values);
       if (focused.current) {
         router.dismissTo(
-          fromPurchase
-            ? { pathname: purchaseBackLink.href, params: { registeredCardId } }
+          backLink
+            ? { pathname: backLink.href, params: { registeredCardId } }
             : "/statement",
         );
       }
@@ -110,7 +119,7 @@ export default function AddCreditCardScreen() {
     <CreditCardPage
       title="Add credit card"
       backDisabled={isSaving}
-      backLink={fromPurchase ? purchaseBackLink : undefined}
+      backLink={backLink}
     >
       <View className="gap-4">
         {fields.map(({ key, label, placeholder, inputMode }) => (

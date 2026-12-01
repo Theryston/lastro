@@ -1,42 +1,18 @@
 import { Text } from "react-native";
 
-import { getExpenseCategoryLabel } from "../../shared/finance/expense-category";
-import { formatBrlAmount } from "../../shared/finance/format-brl-amount";
-import { formatDateOnly } from "../../shared/ui/local-date";
-import { TransactionSummary } from "../../shared/ui/transaction-panels";
-import {
-  getBankRecurrenceFrequencyLabel,
-  type BankRecurrenceInput,
-} from "./bank-recurrence";
+import { getFixedCostTermFields } from "../fixed-costs/fixed-cost-panels";
+import type { BankRecurrenceInput } from "./bank-recurrence";
 
-export function BankRecurrenceSummary({
-  amountInCents,
-}: Pick<BankRecurrenceInput, "amountInCents">) {
-  return (
-    <TransactionSummary
-      label="Amount per charge"
-      amountLabel={formatBrlAmount(amountInCents)}
-    />
-  );
-}
+export { FixedCostSummary as BankRecurrenceSummary } from "../fixed-costs/fixed-cost-panels";
 
 export function getBankRecurrenceTermFields(
   recurrence: BankRecurrenceInput,
   accountName: string,
 ) {
-  return [
-    { label: "Description", value: recurrence.description },
-    { label: "Source account", value: accountName },
-    { label: "Category", value: getExpenseCategoryLabel(recurrence.category) },
-    {
-      label: "Frequency",
-      value: getBankRecurrenceFrequencyLabel(recurrence.frequency),
-    },
-    {
-      label: "First charge date",
-      value: formatDateOnly(recurrence.firstScheduledDate),
-    },
-  ];
+  return getFixedCostTermFields(recurrence, {
+    label: "Source account",
+    value: accountName,
+  });
 }
 
 export function BankRecurrenceMessage({ children }: { children: string }) {

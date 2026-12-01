@@ -2,13 +2,16 @@ import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
 import { getAppPersistence } from "../../shared/persistence/local-database";
-import type { CreditCardPurchase } from "./credit-card-purchase";
+import type {
+  CreditCardPurchase,
+  CreditCardPurchaseRecord,
+} from "./credit-card-purchase";
 
 export function createCreditCardPurchaseCollection(
   persistence: Awaited<ReturnType<typeof getAppPersistence>>,
 ) {
   return createCollection(
-    persistedCollectionOptions<CreditCardPurchase, string>({
+    persistedCollectionOptions<CreditCardPurchaseRecord, string>({
       id: "credit-card-purchases",
       getKey: (purchase) => purchase.id,
       persistence,
@@ -17,9 +20,11 @@ export function createCreditCardPurchaseCollection(
   );
 }
 
-type PurchaseCollection = ReturnType<typeof createCreditCardPurchaseCollection>;
+export type CreditCardPurchaseCollection = ReturnType<
+  typeof createCreditCardPurchaseCollection
+>;
 
-let purchaseCollection: Promise<PurchaseCollection> | undefined;
+let purchaseCollection: Promise<CreditCardPurchaseCollection> | undefined;
 
 export function getCreditCardPurchaseCollection() {
   purchaseCollection ??= getAppPersistence()
@@ -33,7 +38,7 @@ export function getCreditCardPurchaseCollection() {
 }
 
 export async function saveCreditCardPurchase(
-  purchases: PurchaseCollection,
+  purchases: CreditCardPurchaseCollection,
   purchase: CreditCardPurchase,
 ) {
   await purchases.preload();
