@@ -9,10 +9,7 @@ import {
   View,
 } from "react-native";
 
-import {
-  createTransactionDraft,
-  type TransactionDraft,
-} from "../../shared/finance/transaction-draft";
+import { createTransactionDraft } from "../../shared/finance/transaction-draft";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import {
@@ -20,9 +17,12 @@ import {
   type ExpensePaymentMethod,
 } from "../../shared/ui/expense-payment-method";
 import { TransactionPage } from "../../shared/ui/transaction-panels";
-import { AddBankRecurrence } from "../bank-recurrences/add-bank-recurrence";
 import { AddBankTransaction } from "../bank-transactions/add-bank-transaction";
 import { AddCreditCardPurchase } from "../credit-cards/add-credit-card-purchase";
+import {
+  AddFixedCost,
+  type FixedCostDraft,
+} from "../fixed-costs/add-fixed-cost";
 
 const transactionChoices = [
   {
@@ -37,7 +37,7 @@ const transactionChoices = [
     section: "Expenses",
     title: "Fixed cost",
     icon: "↻",
-    description: "Schedule a recurring expense from a bank account.",
+    description: "Schedule a recurring credit card or bank account expense.",
   },
   {
     kind: "income",
@@ -49,10 +49,13 @@ const transactionChoices = [
 ] as const;
 
 type TransactionKind = (typeof transactionChoices)[number]["kind"];
-type EntryDraft = TransactionDraft & { accountId: string; cardId: string };
-
-function createEntryDraft(): EntryDraft {
-  return { ...createTransactionDraft(), accountId: "", cardId: "" };
+function createEntryDraft(): FixedCostDraft {
+  return {
+    ...createTransactionDraft(),
+    accountId: "",
+    cardId: "",
+    frequency: "monthly",
+  };
 }
 
 export default function AddTransactionScreen() {
@@ -65,7 +68,8 @@ export default function AddTransactionScreen() {
   const [paymentMethod, setPaymentMethod] =
     useState<ExpensePaymentMethod>("bank-account");
   const isCreditCardExpense =
-    kind === "expense" && paymentMethod === "credit-card";
+    (kind === "expense" || kind === "fixed-cost") &&
+    paymentMethod === "credit-card";
 
   const closeEntry = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -104,16 +108,12 @@ export default function AddTransactionScreen() {
     setKind(nextKind);
   }
 
-  function changeField(field: keyof EntryDraft, value: string) {
+  function changeField(field: keyof FixedCostDraft, value: string) {
     setDraft((previous) => ({ ...previous, [field]: value }));
   }
 
-  if (kind === "fixed-cost") {
-    return <AddBankRecurrence onCancel={returnToChoices} />;
-  }
-
   if (kind) {
-    const paymentMethodField = kind === "expense" && (
+    const paymentMethodField = kind !== "income" && (
       <ExpensePaymentMethodField
         value={paymentMethod}
         onChange={(method) => {
@@ -123,6 +123,18 @@ export default function AddTransactionScreen() {
         }}
       />
     );
+
+    if (kind === "fixed-cost") {
+      return (
+        <AddFixedCost
+          draft={draft}
+          method={paymentMethod}
+          paymentMethod={paymentMethodField}
+          onChange={changeField}
+          onCancel={returnToChoices}
+        />
+      );
+    }
 
     return isCreditCardExpense ? (
       <AddCreditCardPurchase

@@ -70,6 +70,20 @@ const cases = [
       ).testCreditCardDatabaseReopen(),
   },
   {
+    name: "credit card recurrence save test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceSaveReopen(),
+  },
+  {
+    name: "future credit card recurrence save test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testFutureCreditCardRecurrenceSaveReopen(),
+  },
+  {
     name: "credit card purchase persistence test",
     run: async () =>
       (

@@ -1,0 +1,117 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Text, View } from "react-native";
+
+import { formatBrlAmount } from "../../shared/finance/format-brl-amount";
+import { Button } from "../../shared/ui/button";
+import { Card } from "../../shared/ui/card";
+import { formatDateOnly } from "../../shared/ui/local-date";
+import {
+  TransactionFields,
+  TransactionPage,
+} from "../../shared/ui/transaction-panels";
+import { TransactionRow } from "../../shared/ui/transaction-row";
+import {
+  FixedCostSummary,
+  getFixedCostTermFields,
+} from "../fixed-costs/fixed-cost-panels";
+import {
+  creditCardRecurrenceStatusLabels,
+  getCreditCardRecurrenceHistory,
+  getNextCreditCardRecurrenceCharge,
+} from "./credit-card-recurrence";
+import { getCreditCardRecurrenceChargeHref } from "./credit-card-recurrence-routes";
+import { useCreditCardRecurrenceDetail } from "./use-credit-card-recurrence-detail";
+
+export default function CreditCardRecurrenceDetailScreen() {
+  const router = useRouter();
+  const { recurrenceId } = useLocalSearchParams<{ recurrenceId: string }>();
+  const state = useCreditCardRecurrenceDetail(recurrenceId);
+
+  function goBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/fixed-costs");
+  }
+
+  if (state.status !== "ready") {
+    return (
+      <TransactionPage title="Recurrence details" onBack={goBack}>
+        <Text
+          accessibilityLiveRegion="polite"
+          className="font-body text-body text-muted"
+        >
+          {state.message}
+        </Text>
+      </TransactionPage>
+    );
+  }
+
+  const { recurrence, today, cardName, records } = state;
+  const nextCharge = getNextCreditCardRecurrenceCharge(
+    recurrence,
+    today,
+    records,
+  );
+  const history = getCreditCardRecurrenceHistory(recurrence, records);
+  const { endedOn } = recurrence;
+
+  return (
+    <TransactionPage title="Recurrence details" onBack={goBack}>
+      <FixedCostSummary amountInCents={recurrence.amountInCents} />
+      <TransactionFields
+        rows={[
+          ...getFixedCostTermFields(recurrence, {
+            label: "Credit card",
+            value: cardName,
+          }),
+          { label: "Type", value: "Recurring card charge" },
+          {
+            label: "Next charge",
+            value: nextCharge
+              ? formatDateOnly(nextCharge.scheduledDate)
+              : "No upcoming charge",
+          },
+          ...(endedOn
+            ? [{ label: "End date", value: formatDateOnly(endedOn) }]
+            : []),
+        ]}
+      />
+      {nextCharge && (
+        <Button
+          label="View next charge"
+          variant="secondary"
+          onPress={() =>
+            router.push(getCreditCardRecurrenceChargeHref(nextCharge))
+          }
+        />
+      )}
+      {history.length > 0 && (
+        <View className="gap-2">
+          <Text
+            accessibilityRole="header"
+            className="font-emphasis text-section text-ink"
+          >
+            Charge history
+          </Text>
+          <Card>
+            {history.map((charge) => (
+              <TransactionRow
+                key={charge.scheduledDate}
+                title={formatDateOnly(charge.scheduledDate)}
+                detail={creditCardRecurrenceStatusLabels[charge.status]}
+                amount={formatBrlAmount(charge.amountInCents)}
+                icon={
+                  <Text className="font-emphasis text-body text-positive">
+                    ↻
+                  </Text>
+                }
+                onPress={() =>
+                  router.push(getCreditCardRecurrenceChargeHref(charge))
+                }
+              />
+            ))}
+          </Card>
+        </View>
+      )}
+    </TransactionPage>
+  );
+}

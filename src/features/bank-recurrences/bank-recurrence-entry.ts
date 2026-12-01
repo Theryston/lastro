@@ -1,7 +1,6 @@
 import { isExpenseCategory } from "../../shared/finance/expense-category";
 import { getLocalDateKey } from "../../shared/finance/local-date";
 import {
-  createTransactionDraft,
   reviewTransactionDraft,
   type TransactionDraft,
 } from "../../shared/finance/transaction-draft";
@@ -20,10 +19,6 @@ export type BankRecurrenceDraft = TransactionDraft & {
 export type BankRecurrenceFieldErrors = Partial<
   Record<keyof BankRecurrenceDraft, string>
 >;
-
-export function createBankRecurrenceDraft(): BankRecurrenceDraft {
-  return { ...createTransactionDraft(), accountId: "", frequency: "monthly" };
-}
 
 export function reviewBankRecurrence(
   draft: BankRecurrenceDraft,
