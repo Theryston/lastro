@@ -83,10 +83,37 @@ export function CreditCardStatementTransactions({
   const frequencies = new Map(
     recurrences.map(({ id, frequency }) => [id, frequency]),
   );
-  const { purchases } = statement;
+  const { paymentHistory, purchases } = statement;
 
   return (
     <>
+      {paymentHistory.length > 0 && (
+        <View className="gap-2">
+          <Text
+            accessibilityRole="header"
+            className="font-emphasis text-section text-ink"
+          >
+            Payment history
+          </Text>
+          <Card>
+            {paymentHistory.map((payment) => (
+              <TransactionRow
+                key={payment.id}
+                title={payment.description}
+                detail={formatDateOnly(payment.movementDate)}
+                amount={formatCreditCardAmount(payment.amountInCents)}
+                icon={purchaseIcon}
+                onPress={() =>
+                  router.push({
+                    pathname: "/statement-payment-details/[paymentId]",
+                    params: { paymentId: payment.id },
+                  })
+                }
+              />
+            ))}
+          </Card>
+        </View>
+      )}
       <TransactionGroup
         title="Posted transactions"
         totalInCents={statement.totalInCents}

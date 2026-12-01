@@ -1,3 +1,4 @@
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
@@ -14,7 +15,6 @@ import {
 } from "../credit-cards/credit-card-collection";
 import {
   getCreditCardPurchaseCollection,
-  preloadCreditCardPurchases,
   saveCreditCardPurchase,
   type CreditCardPurchaseCollection,
 } from "../credit-cards/credit-card-purchase-collection";
@@ -97,7 +97,7 @@ export function registerCreditCardRecurrence(
     const { firstScheduledDate } = recurrence;
     if (firstScheduledDate <= today) {
       try {
-        await preloadCreditCardPurchases(purchases);
+        await preloadRecoverableCollection(purchases);
         const charge = getCreditCardRecurrenceCharge(
           recurrence,
           firstScheduledDate,

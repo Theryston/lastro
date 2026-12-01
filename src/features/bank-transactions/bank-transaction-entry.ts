@@ -6,10 +6,10 @@ import {
 } from "../../shared/finance/transaction-draft";
 import type { BankAccount } from "../bank-accounts/bank-account";
 import type {
-  BankTransaction,
   BankTransactionDirection,
   BankTransactionInput,
   BankTransactionKind,
+  OrdinaryBankTransactionRecord,
 } from "./bank-transaction";
 
 export type BankTransactionDraft = TransactionDraft & { accountId: string };
@@ -24,7 +24,7 @@ export const bankTransactionEntryLabels = {
 } as const;
 
 export function createBankTransactionEditDraft(
-  transaction: BankTransaction,
+  transaction: OrdinaryBankTransactionRecord,
 ): BankTransactionDraft {
   const cents = String(transaction.amountInCents).padStart(3, "0");
   return {

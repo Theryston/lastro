@@ -34,16 +34,16 @@ export function getBankAccountCollection() {
 
 export class BankAccountNameRequiredError extends Error {}
 
-export async function registerBankAccount({
-  name,
-  type,
-}: Pick<BankAccount, "name" | "type">) {
+export async function registerBankAccount(
+  { name, type }: Pick<BankAccount, "name" | "type">,
+  collection?: ReturnType<typeof createBankAccountCollection>,
+) {
   const trimmedName = name.trim();
   if (!trimmedName) {
     throw new BankAccountNameRequiredError("Enter an account name.");
   }
 
-  const accounts = await getBankAccountCollection();
+  const accounts = collection ?? (await getBankAccountCollection());
   await accounts.preload();
 
   const lastRegistrationOrder = accounts.toArray.reduce(

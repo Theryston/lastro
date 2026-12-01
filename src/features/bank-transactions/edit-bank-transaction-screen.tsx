@@ -8,7 +8,11 @@ import {
 } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
 import { EditBankRecurrenceDebitDate } from "../bank-recurrences/edit-bank-recurrence-debit-date";
-import type { BankTransaction, BankTransactionInput } from "./bank-transaction";
+import type {
+  BankTransaction,
+  BankTransactionInput,
+  OrdinaryBankTransactionRecord,
+} from "./bank-transaction";
 import {
   getBankTransactionCollection,
   updateBankTransaction,
@@ -32,7 +36,7 @@ function EditBankTransactionForm({
   accounts,
   returnToDetail,
 }: {
-  transaction: BankTransaction;
+  transaction: BankTransaction & OrdinaryBankTransactionRecord;
   accounts: readonly BankAccount[];
   returnToDetail: () => void;
 }) {
@@ -176,7 +180,11 @@ export default function EditBankTransactionScreen() {
     );
   }
 
-  if (transaction && accounts.status === "ready") {
+  if (
+    transaction &&
+    !transaction.statementPayment &&
+    accounts.status === "ready"
+  ) {
     return (
       <EditBankTransactionForm
         key={transaction.id}

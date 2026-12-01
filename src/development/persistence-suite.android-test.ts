@@ -112,6 +112,69 @@ const cases = [
       ).testCreditCardStatementBalance(),
   },
   {
+    name: "credit card statement payment save and reopen test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementPaymentSaveReopen(),
+  },
+  {
+    name: "credit card statement interrupted payment test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementPaymentInterruptedSaveReopen(),
+  },
+  {
+    name: "credit card statement excess allocation test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment.android-test")
+      ).testCreditCardStatementExcessAllocation(),
+  },
+  {
+    name: "credit card statement held credit test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment.android-test")
+      ).testCreditCardStatementHeldCredit(),
+  },
+  {
+    name: "credit card statement excess payment and reopen test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementExcessReopen(),
+  },
+  {
+    name: "credit card statement payment corrections and reopen test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementPaymentCorrectionsReopen(),
+  },
+  {
+    name: "credit card statement payment edit date and account test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementPaymentEditDateAndAccountReopen(),
+  },
+  {
+    name: "credit card statement advance and reopen test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-save.android-test")
+      ).testCreditCardStatementAdvanceReopen(),
+  },
+  {
+    name: "credit card statement payment first account test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement-payment-first-account.android-test")
+      ).testCreditCardStatementPaymentFirstAccountReopen(),
+  },
+  {
     name: "credit card statement forecast test",
     run: async () =>
       (

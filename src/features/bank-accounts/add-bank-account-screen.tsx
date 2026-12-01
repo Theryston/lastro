@@ -14,11 +14,23 @@ import { BankAccountPage } from "./bank-account-page";
 
 export default function AddBankAccountScreen() {
   const router = useRouter();
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const { returnTo, cardId, month } = useLocalSearchParams<{
+    returnTo?: string;
+    cardId?: string;
+    month?: string;
+  }>();
   const backLink =
     returnTo === "transaction"
       ? ({ href: "/add-transaction", label: "Transaction" } as const)
-      : undefined;
+      : returnTo === "statement-payment" && cardId && month
+        ? ({
+            href: {
+              pathname: "/statement-payments/[cardId]/[month]",
+              params: { cardId, month },
+            },
+            label: "payment",
+          } as const)
+        : undefined;
   const [name, setName] = useState("");
   const [type, setType] = useState(bankAccountTypes[0]);
   const [typesOpen, setTypesOpen] = useState(false);

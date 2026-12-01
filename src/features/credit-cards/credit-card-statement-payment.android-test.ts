@@ -1,6 +1,9 @@
-import type {
-  CreditCardPurchase,
-  CreditCardPurchaseRecord,
+import type { CreditCardRecurrence } from "../credit-card-recurrences/credit-card-recurrence";
+import { getRemainingBalanceAfterPayment } from "./credit-card-statement-payment";
+import {
+  getCreditCardRecurrencePurchaseId,
+  type CreditCardPurchase,
+  type CreditCardPurchaseRecord,
 } from "./credit-card-purchase";
 import {
   getCreditCardStatement,
@@ -40,14 +43,28 @@ const records: readonly CreditCardPurchaseRecord[] = [
 ];
 
 const payment: CreditCardStatementPayment = {
-  cardId: card.id,
-  statementMonth: "2028-02",
+  id: "partial-payment",
+  accountId: "bank-account",
+  direction: "debit",
+  description: "Statement payment",
+  statementPayment: { cardId: card.id, statementMonth: "2028-02" },
+  movementDate: "2028-02-10",
+  registrationOrder: 1,
   amountInCents: 4_000,
 };
 
 const unrelatedPayments = [
-  { ...payment, cardId: "travel-card" },
-  { ...payment, statementMonth: "2028-03" },
+  {
+    ...payment,
+    id: "other-card-payment",
+    statementPayment: { cardId: "travel-card", statementMonth: "2028-02" },
+  },
+  {
+    ...payment,
+    id: "future-payment",
+    movementDate: "2028-03-01",
+    statementPayment: { cardId: card.id, statementMonth: "2028-03" },
+  },
 ];
 
 function getFebruaryStatement(
@@ -100,11 +117,20 @@ export function testCreditCardStatementBalance() {
     }
   }
 
-  const fullPayments = [payment, { ...payment, amountInCents: 6_000 }];
+  const fullPayments = [
+    payment,
+    {
+      ...payment,
+      id: "final-payment",
+      registrationOrder: 2,
+      amountInCents: 6_000,
+    },
+  ];
   for (const today of ["2028-02-15", "2028-02-16"]) {
     const settled = getFebruaryStatement(today, fullPayments);
     if (
-      settled.status !== "Paid" ||
+      settled.status !== "Closed" ||
+      settled.paymentStatus !== "Paid" ||
       settled.totalInCents !== 10_000n ||
       settled.paidInCents !== 10_000n ||
       settled.remainingBalanceInCents !== 0n
@@ -116,8 +142,14 @@ export function testCreditCardStatementBalance() {
   }
 
   const current = getFebruaryStatement("2028-02-10", fullPayments);
-  if (current.status !== "Open" || current.totalInCents !== 10_000n) {
-    throw new Error("The current statement must stay Open through closing.");
+  if (
+    current.status !== "Open" ||
+    current.paymentStatus !== "Paid" ||
+    current.totalInCents !== 10_000n
+  ) {
+    throw new Error(
+      "The current statement must stay Open through closing even after it is paid.",
+    );
   }
 
   const correction: CreditCardPurchase = {
@@ -156,5 +188,194 @@ export function testCreditCardStatementBalance() {
     nextCycle.totalInCents !== 0n
   ) {
     throw new Error("A backdated purchase must stay in its original cycle.");
+  }
+
+  const earlyPayment = {
+    ...payment,
+    movementDate: "2028-02-08",
+    amountInCents: 5_000,
+  };
+  const recurrence: CreditCardRecurrence = {
+    id: "weekly-lessons",
+    cardId: card.id,
+    description: "Weekly lessons",
+    category: "other",
+    firstScheduledDate: earlyPayment.movementDate,
+    frequency: "weekly",
+    amountInCents: 2_000,
+  };
+  const purchasesAroundPayment: readonly CreditCardPurchaseRecord[] = [
+    ...records,
+    {
+      ...purchase,
+      id: "earlier-statement-purchase",
+      purchaseDate: "2028-01-10",
+      amountInCents: 5_000,
+    },
+  ];
+  const withExpectedCharge = getCreditCardStatement(
+    card,
+    "2028-02-10",
+    purchasesAroundPayment,
+    "2028-02",
+    [recurrence],
+    [earlyPayment],
+  );
+  if (
+    withExpectedCharge.status !== "Open" ||
+    withExpectedCharge.forecast.totalInCents !== 2_000n ||
+    withExpectedCharge.paidInCents !== 0n ||
+    withExpectedCharge.remainingBalanceInCents !== 10_000n
+  ) {
+    throw new Error(
+      "An expected charge must remain in the forecast until it posts.",
+    );
+  }
+
+  const recurrenceCharge = {
+    recurrenceId: recurrence.id,
+    scheduledDate: recurrence.firstScheduledDate,
+  };
+  const postedCharge: CreditCardPurchase = {
+    ...purchase,
+    id: getCreditCardRecurrencePurchaseId(recurrenceCharge),
+    description: recurrence.description,
+    purchaseDate: recurrence.firstScheduledDate,
+    recurrenceCharge,
+    amountInCents: recurrence.amountInCents,
+  };
+  const afterPayment = getCreditCardStatement(
+    card,
+    "2028-02-10",
+    [...purchasesAroundPayment, postedCharge],
+    "2028-02",
+    [recurrence],
+    [earlyPayment],
+  );
+  if (
+    afterPayment.status !== "Open" ||
+    afterPayment.forecast.totalInCents !== 0n ||
+    afterPayment.paidInCents !== 2_000n ||
+    afterPayment.remainingBalanceInCents !== 10_000n
+  ) {
+    throw new Error(
+      "A payment must cover its target's same-day purchases before older debts and leave later target purchases outstanding when those debts use the remaining payment.",
+    );
+  }
+}
+
+export function testCreditCardStatementExcessAllocation() {
+  const olderPurchases = [
+    {
+      ...purchase,
+      id: "january",
+      purchaseDate: "2028-01-05",
+      amountInCents: 4_000,
+    },
+    {
+      ...purchase,
+      id: "december",
+      purchaseDate: "2027-12-08",
+      amountInCents: 3_000,
+    },
+  ];
+  const otherCard = { ...card, id: "travel-card" };
+  const purchases = [
+    purchase,
+    ...olderPurchases,
+    { ...olderPurchases[0], cardId: otherCard.id, id: "travel" },
+  ];
+  const today = "2028-02-10";
+  const payments = [{ ...payment, amountInCents: 15_000 }];
+  const read = (month: string, selectedCard = card) =>
+    getCreditCardStatement(selectedCard, today, purchases, month, [], payments);
+  if (
+    read("2028-02").paidInCents !== 10_000n ||
+    read("2027-12").paidInCents !== 3_000n ||
+    read("2028-01").remainingBalanceInCents !== 2_000n ||
+    read("2028-01", otherCard).remainingBalanceInCents !== 4_000n
+  ) {
+    throw new Error(
+      "An excess payment must cover its target first and then the oldest outstanding statements on the same card.",
+    );
+  }
+
+  const backdatedReview = getRemainingBalanceAfterPayment(
+    card,
+    today,
+    purchases,
+    [],
+    {
+      id: payment.id,
+      cardId: card.id,
+      statementMonth: "2028-02",
+      accountId: payment.accountId,
+      movementDate: "2028-02-08",
+      amountInCents: 8_000,
+    },
+  );
+  if (backdatedReview !== 9_000n) {
+    throw new Error(
+      "The payment review must use the actual date, so older debt is covered before credit reaches a later target purchase.",
+    );
+  }
+}
+
+export function testCreditCardStatementHeldCredit() {
+  const firstPayment = {
+    ...payment,
+    movementDate: "2028-02-08",
+    amountInCents: 3_000,
+  };
+  const secondPayment = {
+    ...firstPayment,
+    id: "second-advance",
+    registrationOrder: 2,
+    amountInCents: 2_000,
+  };
+  const payments = [secondPayment, firstPayment];
+  const purchases = [{ ...purchase, amountInCents: 4_000 }];
+  const empty = getFebruaryStatement("2028-02-08", payments, purchases);
+  const covered = getFebruaryStatement("2028-02-09", payments, purchases);
+  const firstAllocation = covered.paymentAllocations?.get(firstPayment.id);
+  const secondAllocation = covered.paymentAllocations?.get(secondPayment.id);
+
+  if (
+    empty.status !== "Open" ||
+    empty.paymentStatus !== undefined ||
+    empty.unusedCreditInCents !== 5_000n ||
+    covered.status !== "Open" ||
+    covered.paymentStatus !== "Paid" ||
+    covered.paidInCents !== 4_000n ||
+    covered.remainingBalanceInCents !== 0n ||
+    covered.unusedCreditInCents !== 1_000n ||
+    firstAllocation?.appliedByMonth.get("2028-02") !== 3_000n ||
+    firstAllocation.unusedCreditInCents !== 0n ||
+    secondAllocation?.appliedByMonth.get("2028-02") !== 1_000n ||
+    secondAllocation.unusedCreditInCents !== 1_000n
+  ) {
+    throw new Error(
+      "An empty statement can hold credit, and later purchases must consume that credit in payment order.",
+    );
+  }
+
+  const laterPurchases = [{ ...purchases[0], purchaseDate: "2028-02-11" }];
+  const originalStatement = getFebruaryStatement(
+    "2028-02-11",
+    payments,
+    laterPurchases,
+  );
+  if (
+    originalStatement.month !== "2028-02" ||
+    originalStatement.status !== "Closed" ||
+    originalStatement.paymentStatus !== undefined ||
+    originalStatement.nextMonth !== "2028-03" ||
+    originalStatement.paymentAllocations
+      .get(firstPayment.id)
+      ?.appliedByMonth.get("2028-03") !== 3_000n
+  ) {
+    throw new Error(
+      "An advance's original statement must remain available after closing, even when its credit covers a purchase in a later cycle.",
+    );
   }
 }

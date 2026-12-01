@@ -29,7 +29,13 @@ export function RecentBankTransactions() {
           <BankTransactionRow
             key={transaction.id}
             transaction={transaction}
-            detail={`${formatDateOnly(transaction.movementDate)} · ${getTransactionCategoryLabel(transaction.category)}`}
+            detail={[
+              formatDateOnly(transaction.movementDate),
+              transaction.category &&
+                getTransactionCategoryLabel(transaction.category),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             onPress={() =>
               router.push({
                 pathname: "/bank-transactions/[transactionId]",

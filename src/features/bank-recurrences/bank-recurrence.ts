@@ -239,7 +239,7 @@ function getCharge(
     amountInCents: recurrence.amountInCents,
     frequency: recurrence.frequency,
   };
-  if (debit?.direction === "debit") {
+  if (debit?.recurrenceCharge) {
     return {
       ...charge,
       accountId: debit.accountId,

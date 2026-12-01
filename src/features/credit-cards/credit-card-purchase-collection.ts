@@ -2,6 +2,7 @@ import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
 import { getAppPersistence } from "../../shared/persistence/local-database";
+import { preloadRecoverableCollection } from "../../shared/persistence/preload-recoverable-collection";
 import type {
   CreditCardPurchase,
   CreditCardPurchaseRecord,
@@ -25,11 +26,6 @@ export type CreditCardPurchaseCollection = ReturnType<
 >;
 
 let purchaseCollection: Promise<CreditCardPurchaseCollection> | undefined;
-const pendingRecovery = new WeakMap<
-  CreditCardPurchaseCollection,
-  Promise<void>
->();
-
 export function getCreditCardPurchaseCollection() {
   purchaseCollection ??= getAppPersistence()
     .then(createCreditCardPurchaseCollection)
@@ -41,27 +37,11 @@ export function getCreditCardPurchaseCollection() {
   return purchaseCollection;
 }
 
-export function preloadCreditCardPurchases(
-  purchases: CreditCardPurchaseCollection,
-) {
-  const recovery = pendingRecovery.get(purchases);
-  if (recovery) return recovery;
-  if (purchases.status !== "crashed") return purchases.preload();
-
-  // TanStack requires a new sync run after a persistence crash.
-  const restart = purchases
-    .cleanup()
-    .then(() => purchases.preload())
-    .finally(() => pendingRecovery.delete(purchases));
-  pendingRecovery.set(purchases, restart);
-  return restart;
-}
-
 export async function saveCreditCardPurchase(
   purchases: CreditCardPurchaseCollection,
   purchase: CreditCardPurchase,
 ) {
-  await preloadCreditCardPurchases(purchases);
+  await preloadRecoverableCollection(purchases);
   if (purchases.has(purchase.id)) return;
 
   await purchases.insert(purchase, { optimistic: false }).when("settled");

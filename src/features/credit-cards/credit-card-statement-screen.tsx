@@ -1,10 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image, Pressable, Text } from "react-native";
 
+import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import { Page } from "../../shared/ui/page";
 import {
+  CreditCardStatementBalance,
   CreditCardStatementDates,
   CreditCardStatementForecast,
   CreditCardStatementMonthSelector,
@@ -46,7 +48,9 @@ export default function CreditCardStatementScreen() {
                 className="min-h-12 flex-row items-center justify-between gap-2 bg-deep px-screen active:opacity-75"
               >
                 <Text className="shrink font-emphasis text-body text-lime">
-                  View card transactions
+                  {state.statement.paymentHistory.length > 0
+                    ? "View transactions and payments"
+                    : "View card transactions"}
                 </Text>
                 <Image
                   accessible={false}
@@ -56,6 +60,28 @@ export default function CreditCardStatementScreen() {
               </Pressable>
             }
           />
+          <CreditCardStatementBalance statement={state.statement} />
+          {(state.pendingPayment ||
+            state.statement.status === "Open" ||
+            state.statement.remainingBalanceInCents > 0n) && (
+            <Button
+              label={
+                state.pendingPayment
+                  ? "Resume payment"
+                  : state.statement.status === "Open"
+                    ? "Pay early"
+                    : "Pay statement"
+              }
+              onPress={() => {
+                const month = state.statement.month;
+                router.setParams({ month });
+                router.push({
+                  pathname: "/statement-payments/[cardId]/[month]",
+                  params: { cardId, month },
+                });
+              }}
+            />
+          )}
           {state.statement.status === "Open" && (
             <CreditCardStatementForecast statement={state.statement} />
           )}

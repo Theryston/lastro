@@ -1,4 +1,9 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import {
+  Redirect,
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Alert, BackHandler, Text } from "react-native";
 
@@ -176,6 +181,17 @@ export default function BankTransactionDetailScreen() {
         },
       ],
       { cancelable: true },
+    );
+  }
+
+  if (transaction?.statementPayment) {
+    return (
+      <Redirect
+        href={{
+          pathname: "/statement-payment-details/[paymentId]",
+          params: { paymentId: transaction.id },
+        }}
+      />
     );
   }
 
