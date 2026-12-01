@@ -63,13 +63,14 @@ function createStatementStorage(
 export function testCreditCardStatementClosingReopen() {
   const card = { ...everydayCard, closingDay: 10, dueDay: 15 };
   const otherCard = { ...travelCard, closingDay: 10, dueDay: 15 };
-  const closingDay = getLocalDateKey(new Date(2026, 10, 10, 23, 59));
-  const nextDay = getLocalDateKey(new Date(2026, 10, 11));
+  const beforeClosing = getLocalDateKey(new Date(2026, 10, 9, 23, 59));
+  const closingDay = getLocalDateKey(new Date(2026, 10, 10, 0, 0));
+  const nextDay = "2026-11-11";
   const purchases = [
     [card.id, "Groceries", 1_000, "2026-11-09"],
     [card.id, "Lunch", 2_000, "2026-11-10"],
     [card.id, "Books", 4_000, "2026-11-11"],
-    [card.id, "Coffee", 500, "2026-09-10"],
+    [card.id, "Coffee", 500, "2026-09-09"],
     [otherCard.id, "Train fare", 5_000, "2026-10-10"],
     [otherCard.id, "Hotel", 6_000, "2026-11-10"],
     [card.id, "Membership", 7_000, "2027-02-10"],
@@ -110,50 +111,55 @@ export function testCreditCardStatementClosingReopen() {
           storage.recurrences.toArray,
         );
 
-      const beforeMidnight = getStatement(closingDay);
+      const beforeMidnight = getStatement(beforeClosing);
       if (
         beforeMidnight.status !== "Open" ||
         beforeMidnight.closingDate !== "2026-11-10" ||
-        beforeMidnight.totalInCents !== 3_000n ||
+        beforeMidnight.totalInCents !== 1_000n ||
         beforeMidnight.nextMonth !== undefined
       ) {
         throw new Error(
-          "The statement must stay open through its closing day.",
+          "The statement must stay open until midnight at the start of its closing day.",
         );
       }
 
-      const current = getStatement(nextDay);
-      const previous = getStatement(nextDay, current.previousMonth);
+      const current = getStatement(closingDay);
+      const previous = getStatement(closingDay, current.previousMonth);
       if (
         previous.status !== "Closed" ||
         previous.month !== "2026-11" ||
         previous.nextMonth !== "2026-12" ||
-        previous.totalInCents !== 3_000n ||
-        previous.purchases
-          .map(({ id }) => id)
-          .sort()
-          .join(",") !== "Groceries,Lunch"
+        previous.totalInCents !== 1_000n ||
+        previous.purchases[0]?.id !== "Groceries"
       ) {
         throw new Error(
-          "The closed statement must contain the two purchases through closing day and total R$30.",
+          "The statement must close at midnight with the previous day's purchase and total R$10.",
         );
       }
 
+      if (
+        current.status !== "Open" ||
+        current.month !== "2026-12" ||
+        current.firstDate !== closingDay ||
+        current.totalInCents !== 2_000n ||
+        current.purchases[0]?.id !== "Lunch"
+      ) {
+        throw new Error("The closing-day purchase must start the next cycle.");
+      }
+
       const returned = getStatement(nextDay, previous.nextMonth);
-      for (const statement of [current, returned]) {
-        if (
-          statement.status !== "Open" ||
-          statement.month !== "2026-12" ||
-          statement.totalInCents !== 4_000n ||
-          statement.purchases.length !== 1 ||
-          statement.purchases[0]?.id !== "Books" ||
-          statement.previousMonth !== "2026-11" ||
-          statement.nextMonth !== undefined
-        ) {
-          throw new Error(
-            "The open statement must contain only the purchase after closing and total R$40.",
-          );
-        }
+      if (
+        returned.status !== "Open" ||
+        returned.month !== "2026-12" ||
+        returned.totalInCents !== 6_000n ||
+        returned.purchases.length !== 2 ||
+        !returned.purchases.some(({ id }) => id === "Books") ||
+        returned.previousMonth !== "2026-11" ||
+        returned.nextMonth !== undefined
+      ) {
+        throw new Error(
+          "The open statement must contain the closing-day and following purchases and total R$60.",
+        );
       }
 
       const earlier = getStatement(nextDay, previous.previousMonth);
@@ -178,12 +184,31 @@ export function testCreditCardStatementClosingReopen() {
       ) {
         throw new Error("The current cycle must remain available when empty.");
       }
+
+      const monthStartClosing = getCreditCardStatement(
+        { ...recoveredCard, closingDay: 1 },
+        "2026-12-01",
+        storage.purchases.toArray,
+        "2026-12",
+      );
+      if (
+        monthStartClosing.month !== "2026-12" ||
+        monthStartClosing.status !== "Closed" ||
+        monthStartClosing.closingDate !== "2026-12-01" ||
+        monthStartClosing.firstDate !== "2026-11-01" ||
+        monthStartClosing.nextMonth !== "2027-01"
+      ) {
+        throw new Error(
+          "A statement closing on the first must keep its closing month in history.",
+        );
+      }
     },
   );
 }
 
 export function testCreditCardStatementForecastReopen() {
-  const today = "2028-02-28";
+  const today = "2028-02-27";
+  const beforeClosing = "2028-02-28";
   const closingDate = "2028-02-29";
   const afterClosing = "2028-03-01";
   const terms = { category: "subscriptions", frequency: "monthly" } as const;
@@ -203,6 +228,20 @@ export function testCreditCardStatementForecastReopen() {
           cardId: everydayCard.id,
           description: "Music subscription",
           amountInCents: 11_000,
+          frequency: "annual",
+          firstScheduledDate: beforeClosing,
+        },
+        today,
+      );
+      await registerCreditCardRecurrence(
+        storage,
+        "video",
+        {
+          ...terms,
+          cardId: everydayCard.id,
+          description: "Video subscription",
+          amountInCents: 9_000,
+          frequency: "annual",
           firstScheduledDate: closingDate,
         },
         today,
@@ -227,7 +266,7 @@ export function testCreditCardStatementForecastReopen() {
           cardId: travelCard.id,
           description: "Travel Wi-Fi",
           amountInCents: 7_000,
-          firstScheduledDate: closingDate,
+          firstScheduledDate: beforeClosing,
         },
         today,
       );
@@ -251,12 +290,12 @@ export function testCreditCardStatementForecastReopen() {
         forecastOnly.forecast.totalInCents !== 11_000n ||
         forecastOnly.forecast.estimatedClosingTotalInCents !== 11_000n ||
         forecastOnly.forecast.charges.length !== 1 ||
-        forecastOnly.forecast.charges[0]?.scheduledDate !== closingDate ||
+        forecastOnly.forecast.charges[0]?.scheduledDate !== beforeClosing ||
         forecastOnly.forecast.charges[0]?.recurrenceId !== "music" ||
         forecastOnly.nextMonth !== undefined
       ) {
         throw new Error(
-          "A forecast-only statement must include only its card's charges through the effective closing date.",
+          "A forecast-only statement must include only its card's charges before the effective closing date.",
         );
       }
 
@@ -296,16 +335,15 @@ export function testCreditCardStatementForecastReopen() {
       const posted = getStatement(closingDate);
       if (
         posted.status !== "Open" ||
-        posted.purchases.length !== 2 ||
-        !posted.purchases.some(
-          ({ recurrenceCharge }) => recurrenceCharge?.recurrenceId === "music",
-        ) ||
-        posted.forecast.charges.length !== 0 ||
-        posted.totalInCents !== 21_000n ||
-        posted.forecast.estimatedClosingTotalInCents !== 21_000n
+        posted.firstDate !== closingDate ||
+        posted.purchases.length !== 1 ||
+        posted.purchases[0]?.recurrenceCharge?.recurrenceId !== "video" ||
+        posted.forecast.charges[0]?.recurrenceId !== "lessons" ||
+        posted.totalInCents !== 9_000n ||
+        posted.forecast.estimatedClosingTotalInCents !== 17_000n
       ) {
         throw new Error(
-          "A closing-day charge must appear once as posted and leave the estimate unchanged.",
+          "A closing-day charge must post once in the new cycle and stay out of its forecast.",
         );
       }
 
@@ -335,8 +373,8 @@ export function testCreditCardStatementForecastReopen() {
         );
       }
 
-      const future = shortcut(closingDate, afterClosing);
-      const newlyOpen = shortcut(afterClosing, afterClosing);
+      const future = shortcut(beforeClosing, closingDate);
+      const newlyOpen = shortcut(closingDate, closingDate);
       if (
         future.status !== "future" ||
         future.closingDate !== "2028-03-30" ||

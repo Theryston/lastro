@@ -13,6 +13,7 @@ import {
 } from "../categories/category-collection";
 import type {
   CreditCardPurchase,
+  CreditCardPurchaseInput,
   CreditCardPurchaseRecord,
   OneOffCreditCardPurchase,
   RecurringCreditCardPurchase,
@@ -93,21 +94,51 @@ export function updateOneOffCreditCardPurchaseCategory(
   id: string,
   category: CategoryId | undefined,
 ) {
+  return updateOneOffCreditCardPurchase(purchases, id, { category });
+}
+
+export function updateOneOffCreditCardPurchase(
+  purchases: CreditCardPurchaseCollection,
+  id: string,
+  changes: Partial<Omit<CreditCardPurchaseInput, "cardId">>,
+) {
   const categories = purchases.utils.getCategories();
   const update = () =>
     runCollectionCommand(purchases, async () => {
       await purchases
         .update(id, { optimistic: false }, (purchase) => {
           if (purchase.recurrenceCharge) {
-            throw new Error("Use the recurring purchase's category editor.");
+            throw new Error(
+              "Use the recurring charge detail to manage this purchase.",
+            );
           }
-          if (category !== purchase.category) {
-            requireActiveCategory(categories, category);
-            purchase.category = category;
+          if ("category" in changes && changes.category !== purchase.category) {
+            requireActiveCategory(categories, changes.category);
+            purchase.category = changes.category;
           }
+          purchase.amountInCents =
+            changes.amountInCents ?? purchase.amountInCents;
+          purchase.description = changes.description ?? purchase.description;
+          purchase.purchaseDate = changes.purchaseDate ?? purchase.purchaseDate;
         })
         .when("settled");
     });
 
   return runCategoryCommand(categories, update);
+}
+
+export function deleteOneOffCreditCardPurchase(
+  purchases: CreditCardPurchaseCollection,
+  id: string,
+) {
+  return runCollectionCommand(purchases, async () => {
+    const purchase = purchases.get(id);
+    if (!purchase) return;
+    if (purchase.recurrenceCharge) {
+      throw new Error(
+        "Use the recurring charge detail to remove this purchase.",
+      );
+    }
+    await purchases.delete(id, { optimistic: false }).when("settled");
+  });
 }

@@ -23,7 +23,7 @@ function effectiveDate(year: number, month: number, day: number) {
 function getClosingDate(card: CreditCard, date: string) {
   const [year, month, day] = date.split("-").map(Number);
   const closingDate = effectiveDate(year, month - 1, card.closingDay);
-  return day <= closingDate.getUTCDate()
+  return day < closingDate.getUTCDate()
     ? closingDate
     : effectiveDate(year, month, card.closingDay);
 }
@@ -33,7 +33,10 @@ function getDateKey(date: Date) {
 }
 
 export function getCreditCardStatementForDate(card: CreditCard, date: string) {
-  const closingDate = getClosingDate(card, date);
+  return getStatementDates(card, getClosingDate(card, date));
+}
+
+function getStatementDates(card: CreditCard, closingDate: Date) {
   const closingYear = closingDate.getUTCFullYear();
   const closingMonth = closingDate.getUTCMonth();
   let dueDate = effectiveDate(closingYear, closingMonth, card.dueDay);
@@ -47,7 +50,6 @@ export function getCreditCardStatementForDate(card: CreditCard, date: string) {
     closingMonth - 1,
     card.closingDay,
   );
-  firstDate.setUTCDate(firstDate.getUTCDate() + 1);
   const closingDateKey = getDateKey(closingDate);
   return {
     firstDate:
@@ -199,7 +201,8 @@ export function getCreditCardStatement(
   payments: readonly CreditCardStatementPayment[] = [],
   additionalMonths: readonly string[] = [],
 ): CreditCardStatement {
-  const openDates = getCreditCardStatementForDate(card, today);
+  const openClosingDate = getClosingDate(card, today);
+  const openDates = getStatementDates(card, openClosingDate);
   const purchasesByMonth = new Map<string, CreditCardPurchase[]>([
     [openDates.month, []],
   ]);
@@ -278,7 +281,11 @@ export function getCreditCardStatement(
     paymentStatus,
   } as const;
   if (month !== openDates.month) {
-    const dates = getCreditCardStatementForDate(card, `${month}-01`);
+    const [year, closingMonth] = month.split("-").map(Number);
+    const dates = getStatementDates(
+      card,
+      effectiveDate(year, closingMonth - 1, card.closingDay),
+    );
     return {
       ...dates,
       ...totals,
@@ -289,11 +296,13 @@ export function getCreditCardStatement(
     };
   }
 
+  const lastPurchaseDate = new Date(openClosingDate);
+  lastPurchaseDate.setUTCDate(lastPurchaseDate.getUTCDate() - 1);
   const charges = getCreditCardRecurrenceCharges(
     recurrences.filter(({ cardId }) => cardId === card.id),
     {
       from: openDates.firstDate,
-      through: openDates.closingDate,
+      through: getDateKey(lastPurchaseDate),
       records,
     },
   ).filter((charge) => charge.status === "expected");

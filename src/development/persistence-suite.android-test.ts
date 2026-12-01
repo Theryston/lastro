@@ -210,6 +210,13 @@ const cases = [
       ).testCreditCardPurchaseDatabaseReopen(),
   },
   {
+    name: "credit card purchase edit and delete test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-purchase-collection.android-test")
+      ).testCreditCardPurchaseEditAndDeleteReopen(),
+  },
+  {
     name: "one-off credit card purchase categories test",
     run: async () =>
       (

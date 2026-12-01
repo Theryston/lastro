@@ -1,3 +1,4 @@
+import { formatBrlAmountInput } from "../../shared/finance/format-brl-amount";
 import { formatLocalDateInput } from "../../shared/finance/local-date";
 import {
   reviewTransactionDraft,
@@ -24,9 +25,8 @@ export const bankTransactionEntryLabels = {
 export function createBankTransactionEditDraft(
   transaction: OrdinaryBankTransactionRecord,
 ): BankTransactionDraft {
-  const cents = String(transaction.amountInCents).padStart(3, "0");
   return {
-    amount: `${cents.slice(0, -2)},${cents.slice(-2)}`,
+    amount: formatBrlAmountInput(transaction.amountInCents),
     description: transaction.description,
     category: transaction.category ?? "",
     accountId: transaction.accountId,

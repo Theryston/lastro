@@ -14,7 +14,8 @@ export function testCreditCardRecurrenceFirstChargeDate() {
   const today = "2028-02-05";
 
   for (const [cardId, date, accepted] of [
-    [card.id, "2028-01-25", false],
+    [card.id, "2028-01-24", false],
+    [card.id, "2028-01-25", true],
     [card.id, "2028-01-26", true],
     [card.id, "2028-02-05", true],
     [card.id, "2028-02-26", true],

@@ -166,9 +166,9 @@ export function CreditCardStatementTransactions({
       </TransactionGroup>
       {statement.status === "Open" && (
         <TransactionGroup
-          title={`Expected through ${formatDateOnly(statement.closingDate)}`}
+          title={`Expected before ${formatDateOnly(statement.closingDate)}`}
           totalInCents={statement.forecast.totalInCents}
-          emptyMessage="No charges expected through closing."
+          emptyMessage="No charges expected before closing."
         >
           {statement.forecast.charges.length > 0
             ? statement.forecast.charges.map((charge, index, charges) => (

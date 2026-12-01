@@ -1,4 +1,8 @@
-import { getLocalDateKey } from "../../shared/finance/local-date";
+import { formatBrlAmountInput } from "../../shared/finance/format-brl-amount";
+import {
+  formatLocalDateInput,
+  getLocalDateKey,
+} from "../../shared/finance/local-date";
 import {
   reviewTransactionDraft,
   type TransactionDraft,
@@ -14,6 +18,18 @@ export const purchaseDateLabel = "Purchase date";
 export type CreditCardPurchaseErrors = Partial<
   Record<keyof CreditCardPurchaseDraft, string>
 >;
+
+export function createCreditCardPurchaseEditDraft(
+  purchase: CreditCardPurchaseInput,
+): CreditCardPurchaseDraft {
+  return {
+    cardId: purchase.cardId,
+    amount: formatBrlAmountInput(purchase.amountInCents),
+    description: purchase.description,
+    category: purchase.category ?? "",
+    date: formatLocalDateInput(purchase.purchaseDate),
+  };
+}
 
 export function getSelectedCreditCard(
   cards: readonly CreditCard[],

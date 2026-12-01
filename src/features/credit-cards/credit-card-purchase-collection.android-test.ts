@@ -6,14 +6,21 @@ import {
 } from "../categories/category-collection";
 import {
   createCreditCardPurchaseCollection,
+  deleteOneOffCreditCardPurchase,
   saveOneOffCreditCardPurchase,
+  updateOneOffCreditCardPurchase,
   updateOneOffCreditCardPurchaseCategory,
 } from "./credit-card-purchase-collection";
-import { reviewCreditCardPurchase } from "./credit-card-purchase-entry";
+import {
+  createCreditCardPurchaseEditDraft,
+  reviewCreditCardPurchase,
+} from "./credit-card-purchase-entry";
+import { getPostedCreditCardPurchases } from "./credit-card-purchase";
 import {
   getCreditCardStatement,
   type CreditCardStatementPayment,
 } from "./credit-card-statement";
+import { getAvailableCreditByCard } from "./credit-card";
 
 export function testCreditCardPurchaseDatabaseReopen() {
   const purchase = {
@@ -50,6 +57,128 @@ export function testCreditCardPurchaseDatabaseReopen() {
       ) {
         throw new Error(
           "The saved purchase was not recovered after reopening.",
+        );
+      }
+    },
+  );
+}
+
+export function testCreditCardPurchaseEditAndDeleteReopen() {
+  const card = {
+    id: "everyday-card",
+    name: "Everyday",
+    limitInCents: 50_000,
+    closingDay: 4,
+    dueDay: 15,
+    registrationOrder: 1,
+  };
+  const purchase = {
+    id: "groceries",
+    cardId: card.id,
+    amountInCents: 4_025,
+    description: "Groceries",
+    category: "groceries",
+    purchaseDate: "2028-02-03",
+  };
+  const otherPurchase = { ...purchase, id: "other-purchase" };
+  const today = "2028-02-05";
+
+  return testCollectionReopen(
+    "lastro-card-purchase-edits-test",
+    (persistence) => {
+      const purchases = createCreditCardPurchaseCollection(persistence);
+      return {
+        purchases,
+        preload: () => purchases.preload(),
+        async cleanup() {
+          await purchases.cleanup();
+          await purchases.utils.getCategories().cleanup();
+        },
+      };
+    },
+    async ({ purchases }) => {
+      await saveOneOffCreditCardPurchase(purchases, purchase);
+      await saveOneOffCreditCardPurchase(purchases, otherPurchase);
+
+      const saved = purchases.get(purchase.id);
+      if (!saved) throw new Error("The saved purchase was not found.");
+      const draft = createCreditCardPurchaseEditDraft(saved);
+      if (
+        draft.amount !== "40,25" ||
+        draft.description !== purchase.description ||
+        draft.date !== "03/02/2028" ||
+        draft.category !== purchase.category
+      ) {
+        throw new Error(
+          "The edit form must start with the saved purchase fields.",
+        );
+      }
+
+      const reviewed = reviewCreditCardPurchase(
+        {
+          ...draft,
+          amount: "25,50",
+          description: "Train ticket",
+          category: "transport",
+          date: "04/02/2028",
+        },
+        [card],
+        new Date(2028, 1, 5),
+      );
+      if ("errors" in reviewed)
+        throw new Error("The edited purchase must be valid.");
+      const { amountInCents, description, category, purchaseDate } =
+        reviewed.purchase;
+      await updateOneOffCreditCardPurchase(purchases, purchase.id, {
+        amountInCents,
+        description,
+        category,
+        purchaseDate,
+      });
+    },
+    async ({ purchases }) => {
+      const records = purchases.toArray;
+      const previous = getCreditCardStatement(card, today, records, "2028-02");
+      const current = getCreditCardStatement(card, today, records);
+      const [edited] = current.purchases;
+      if (
+        edited?.id !== purchase.id ||
+        edited.cardId !== card.id ||
+        edited.description !== "Train ticket" ||
+        edited.category !== "transport" ||
+        edited.purchaseDate !== "2028-02-04" ||
+        current.month !== "2028-03" ||
+        current.totalInCents !== 2_550n ||
+        previous.totalInCents !== 4_025n ||
+        previous.purchases[0]?.id !== otherPurchase.id ||
+        getAvailableCreditByCard(
+          [card],
+          getPostedCreditCardPurchases(records),
+        ).get(card.id) !== 43_425n
+      ) {
+        throw new Error(
+          "The saved edits must move only the selected purchase and update both statement totals and available credit.",
+        );
+      }
+
+      await deleteOneOffCreditCardPurchase(purchases, purchase.id);
+      await deleteOneOffCreditCardPurchase(purchases, purchase.id);
+    },
+    ({ purchases }) => {
+      const records = purchases.toArray;
+      const current = getCreditCardStatement(card, today, records);
+      if (
+        purchases.has(purchase.id) ||
+        records.length !== 1 ||
+        records[0]?.id !== otherPurchase.id ||
+        current.totalInCents !== 0n ||
+        getAvailableCreditByCard(
+          [card],
+          getPostedCreditCardPurchases(records),
+        ).get(card.id) !== 45_975n
+      ) {
+        throw new Error(
+          "Deleting the edited purchase must persist and restore its available credit.",
         );
       }
     },

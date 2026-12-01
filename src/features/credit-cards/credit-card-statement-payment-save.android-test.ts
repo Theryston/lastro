@@ -133,7 +133,7 @@ export function testCreditCardStatementPaymentSaveReopen() {
         amountInCents: 5_000,
       });
 
-      for (const movementDate of ["2028-01-10", "2028-02-11", "2028-02-30"]) {
+      for (const movementDate of ["2028-01-09", "2028-02-11", "2028-02-30"]) {
         try {
           await saveCreditCardStatementPayment(
             storage,
@@ -154,12 +154,12 @@ export function testCreditCardStatementPaymentSaveReopen() {
         sameDayPayment,
         "2028-02-10",
       );
-      const open = readStatement(storage, "2028-02-10");
+      const open = readStatement(storage, "2028-02-09");
       const due = readStatement(storage, "2028-02-15");
       const overdue = readStatement(storage, "2028-02-16");
       if (
         open.status !== "Open" ||
-        open.firstDate !== "2028-01-11" ||
+        open.firstDate !== "2028-01-10" ||
         open.paymentStatus !== "Partially paid" ||
         open.totalInCents !== 10_000n ||
         open.paidInCents !== 4_000n ||
@@ -262,7 +262,7 @@ export function testCreditCardStatementExcessReopen() {
   const olderPurchase = {
     ...purchase,
     id: "january-groceries",
-    purchaseDate: "2028-01-10",
+    purchaseDate: "2028-01-09",
     amountInCents: 4_000,
   };
   const excessPayment = { ...firstPayment, amountInCents: 35_000 };
@@ -502,7 +502,7 @@ export function testCreditCardStatementPaymentCorrectionsReopen() {
       await saveOneOffCreditCardPurchase(storage.purchases, {
         ...purchase,
         id: "older-groceries",
-        purchaseDate: "2028-01-10",
+        purchaseDate: "2028-01-09",
         amountInCents: 4_000,
       });
       await insertBankTransaction(storage.transactions, "opening-deposit", {
@@ -538,7 +538,7 @@ export function testCreditCardStatementPaymentCorrectionsReopen() {
         selected.purchases[0]?.purchaseDate !== "2028-01-11" ||
         selected.totalInCents !== 30_000n ||
         older.purchases.length !== 1 ||
-        older.purchases[0]?.purchaseDate !== "2028-01-10" ||
+        older.purchases[0]?.purchaseDate !== "2028-01-09" ||
         older.totalInCents !== 4_000n ||
         groceriesTotal !== 34_000n ||
         allocation?.appliedByMonth.get("2028-02") !== 30_000n ||
@@ -657,7 +657,7 @@ export function testCreditCardStatementPaymentEditDateAndAccountReopen() {
       }
 
       for (const invalid of [
-        { ...changes, movementDate: "2028-01-10" },
+        { ...changes, movementDate: "2028-01-09" },
         { ...changes, movementDate: "2028-02-10" },
         { ...changes, amountInCents: 0 },
         { ...changes, accountId: "missing-account" },
@@ -766,9 +766,9 @@ export function testCreditCardStatementPaymentEditDateAndAccountReopen() {
 }
 
 export function testCreditCardStatementPaymentInterruptedSaveReopen() {
+  const beforeClosing = "2028-02-09";
   const closingDay = "2028-02-10";
-  const nextDay = "2028-02-11";
-  const advance = { ...firstPayment, movementDate: closingDay };
+  const advance = { ...firstPayment, movementDate: beforeClosing };
 
   function readPending(storage: CreditCardStatementPaymentStorage) {
     const pending = getPendingStatementPayment(
@@ -778,8 +778,8 @@ export function testCreditCardStatementPaymentInterruptedSaveReopen() {
     if (
       pending?.id !== advance.id ||
       pending.accountId !== advance.accountId ||
-      pending.movementDate !== closingDay ||
-      pending.openedOn !== closingDay ||
+      pending.movementDate !== beforeClosing ||
+      pending.openedOn !== beforeClosing ||
       pending.amountInCents !== 3_000
     ) {
       throw new Error(
@@ -800,8 +800,8 @@ export function testCreditCardStatementPaymentInterruptedSaveReopen() {
       await stageCreditCardStatementPayment(
         storage,
         advance,
-        nextDay,
         closingDay,
+        beforeClosing,
       );
     },
     async (storage) => {
@@ -811,7 +811,7 @@ export function testCreditCardStatementPaymentInterruptedSaveReopen() {
       }
       const target = getCreditCardStatement(
         card,
-        nextDay,
+        closingDay,
         [],
         advance.statementMonth,
         [],
@@ -830,16 +830,16 @@ export function testCreditCardStatementPaymentInterruptedSaveReopen() {
       await submitPendingCreditCardStatementPayment(
         storage,
         recovered,
-        nextDay,
+        closingDay,
       );
     },
     async (storage) => {
       const recovered = readPending(storage);
       await Promise.all([
-        submitPendingCreditCardStatementPayment(storage, recovered, nextDay),
-        submitPendingCreditCardStatementPayment(storage, recovered, nextDay),
+        submitPendingCreditCardStatementPayment(storage, recovered, closingDay),
+        submitPendingCreditCardStatementPayment(storage, recovered, closingDay),
       ]);
-      const statement = readStatement(storage, nextDay);
+      const statement = readStatement(storage, closingDay);
       if (
         storage.transactions.toArray.length !== 1 ||
         statement.month !== advance.statementMonth ||
@@ -860,9 +860,13 @@ export function testCreditCardStatementPaymentInterruptedSaveReopen() {
         );
       }
       const second = { ...advance, id: "intentional-second-advance" };
-      await stageCreditCardStatementPayment(storage, second, nextDay);
-      await submitPendingCreditCardStatementPayment(storage, second, nextDay);
-      const statement = readStatement(storage, nextDay);
+      await stageCreditCardStatementPayment(storage, second, closingDay);
+      await submitPendingCreditCardStatementPayment(
+        storage,
+        second,
+        closingDay,
+      );
+      const statement = readStatement(storage, closingDay);
       if (
         storage.transactions.toArray.length !== 2 ||
         statement.paymentHistory.length !== 2 ||
@@ -874,7 +878,7 @@ export function testCreditCardStatementPaymentInterruptedSaveReopen() {
       }
       await acknowledgeCreditCardStatementPayment(storage, second);
       const draft = { ...advance, id: "uncommitted-edit" };
-      await stageCreditCardStatementPayment(storage, draft, nextDay);
+      await stageCreditCardStatementPayment(storage, draft, closingDay);
       await reopenUnrecordedStatementPayment(storage, draft);
     },
     (storage) => {

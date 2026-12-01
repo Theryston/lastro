@@ -357,10 +357,7 @@ export function reopenUnrecordedStatementPayment(
   return finishPendingStatementPayment(storage, payment, "edit");
 }
 
-export function formatStatementPaymentAmountInput(amountInCents: number) {
-  const cents = String(amountInCents).padStart(3, "0");
-  return `${cents.slice(0, -2)},${cents.slice(-2)}`;
-}
+export { formatBrlAmountInput as formatStatementPaymentAmountInput } from "../../shared/finance/format-brl-amount";
 
 export async function updateCreditCardStatementPayment(
   storage: CreditCardStatementPaymentStorage,

@@ -158,7 +158,7 @@ export function testCreditCardRecurrenceSaveAfterInterruptedPosting() {
 
 export function testCreditCardRecurrenceSaveReopen() {
   const today = "2028-02-05";
-  const firstDate = "2028-01-26";
+  const firstDate = "2028-01-25";
   const recurrenceId = "swimming";
   const reviewed = reviewCreditCardRecurrence(
     {
@@ -186,7 +186,7 @@ export function testCreditCardRecurrenceSaveReopen() {
       await registerCreditCardRecurrence(
         storage,
         recurrenceId,
-        { ...reviewed.recurrence, firstScheduledDate: "2028-01-25" },
+        { ...reviewed.recurrence, firstScheduledDate: "2028-01-24" },
         today,
       ).then(
         () => {
@@ -469,12 +469,6 @@ export function testCreditCardRecurrenceCatchUpReopen() {
         );
       }
 
-      const january = getCreditCardStatement(
-        card,
-        reopenedOn,
-        posted,
-        "2028-01",
-      );
       const february = getCreditCardStatement(
         card,
         reopenedOn,
@@ -484,17 +478,16 @@ export function testCreditCardRecurrenceCatchUpReopen() {
       const march = getCreditCardStatement(card, reopenedOn, posted, "2028-03");
       const april = getCreditCardStatement(card, reopenedOn, posted);
       if (
-        january.status !== "Overdue" ||
-        january.totalInCents !== 4_000n ||
         february.status !== "Overdue" ||
+        february.previousMonth !== undefined ||
         february.totalInCents !== 6_500n ||
         march.status !== "Closed" ||
         march.totalInCents !== 6_500n ||
         april.month !== "2028-04" ||
-        april.totalInCents !== 2_500n
+        april.totalInCents !== 6_500n
       ) {
         throw new Error(
-          "Recovered purchases must follow the inclusive statement closing day.",
+          "Recovered purchases on closing day and the following day must appear in the next statement.",
         );
       }
 
@@ -586,11 +579,13 @@ export function testCreditCardRecurrenceCategoryChangeReopen() {
     ({ purchases }) => {
       const posted = getPostedCreditCardPurchases(purchases.toArray);
       const statement = getCreditCardStatement(card, nextDate, posted);
+      const nextPurchase = statement.purchases.find(
+        ({ purchaseDate }) => purchaseDate === nextDate,
+      );
       if (
         posted.length !== 3 ||
-        statement.totalInCents !== 1_200n ||
-        statement.purchases[0]?.purchaseDate !== nextDate ||
-        statement.purchases[0]?.category !== "physical-activity"
+        statement.totalInCents !== 2_400n ||
+        nextPurchase?.category !== "physical-activity"
       ) {
         throw new Error(
           "Automatic posting must use the new category on the next charge, and the statement must recover it.",
@@ -784,13 +779,18 @@ export function testCreditCardRecurrenceEndReopen() {
         posted,
         "2028-01",
       );
+      const nextStatement = getCreditCardStatement(card, cancelledDate, posted);
       if (
         posted.length !== 2 ||
         statement.status !== "Closed" ||
-        statement.totalInCents !== 2_400n
+        statement.purchases[0]?.purchaseDate !== firstDate ||
+        statement.totalInCents !== 1_200n ||
+        nextStatement.month !== "2028-02" ||
+        nextStatement.purchases[0]?.purchaseDate !== endedOn ||
+        nextStatement.totalInCents !== 1_200n
       ) {
         throw new Error(
-          "Ending must keep history in the original statement and stop automatic posting.",
+          "Ending must preserve the purchases in their respective statements and stop automatic posting.",
         );
       }
     },

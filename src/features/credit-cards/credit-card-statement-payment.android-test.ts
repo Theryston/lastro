@@ -143,12 +143,12 @@ export function testCreditCardStatementBalance() {
 
   const current = getFebruaryStatement("2028-02-10", fullPayments);
   if (
-    current.status !== "Open" ||
+    current.status !== "Closed" ||
     current.paymentStatus !== "Paid" ||
     current.totalInCents !== 10_000n
   ) {
     throw new Error(
-      "The current statement must stay Open through closing even after it is paid.",
+      "The previous statement must be Closed on the closing date and retain its payments.",
     );
   }
 
@@ -156,7 +156,7 @@ export function testCreditCardStatementBalance() {
     ...purchase,
     id: "forgotten-purchase",
     description: "Forgotten purchase",
-    purchaseDate: "2028-02-10",
+    purchaseDate: "2028-02-09",
     amountInCents: 2_000,
   };
   const revisedRecords = [...records, correction];
@@ -209,13 +209,13 @@ export function testCreditCardStatementBalance() {
     {
       ...purchase,
       id: "earlier-statement-purchase",
-      purchaseDate: "2028-01-10",
+      purchaseDate: "2028-01-09",
       amountInCents: 5_000,
     },
   ];
   const withExpectedCharge = getCreditCardStatement(
     card,
-    "2028-02-10",
+    "2028-02-09",
     purchasesAroundPayment,
     "2028-02",
     [recurrence],
@@ -246,7 +246,7 @@ export function testCreditCardStatementBalance() {
   };
   const afterPayment = getCreditCardStatement(
     card,
-    "2028-02-10",
+    "2028-02-09",
     [...purchasesAroundPayment, postedCharge],
     "2028-02",
     [recurrence],
