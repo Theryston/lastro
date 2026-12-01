@@ -112,6 +112,13 @@ const cases = [
       ).testCreditCardStatementForecastReopen(),
   },
   {
+    name: "credit card statement closing test",
+    run: async () =>
+      (
+        await import("../features/credit-cards/credit-card-statement.android-test")
+      ).testCreditCardStatementClosingReopen(),
+  },
+  {
     name: "bank transaction deletion test",
     run: async () =>
       (
