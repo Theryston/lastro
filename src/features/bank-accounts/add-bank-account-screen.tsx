@@ -1,5 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import {
+  useCallback,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { BackHandler, Image, Pressable, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
@@ -31,6 +37,24 @@ export default function AddBankAccountScreen() {
             label: "payment",
           } as const)
         : undefined;
+
+  return (
+    <BankAccountRegistrationForm
+      backLink={backLink}
+      onSaved={() => router.dismissTo(backLink?.href ?? "/")}
+    />
+  );
+}
+
+export function BankAccountRegistrationForm({
+  backLink,
+  navigation,
+  onSaved,
+}: {
+  backLink?: ComponentProps<typeof BankAccountPage>["backLink"];
+  navigation?: ReactNode;
+  onSaved: () => void;
+}) {
   const [name, setName] = useState("");
   const [type, setType] = useState(bankAccountTypes[0]);
   const [typesOpen, setTypesOpen] = useState(false);
@@ -63,7 +87,7 @@ export default function AddBankAccountScreen() {
 
     try {
       await registerBankAccount({ name, type });
-      if (focused.current) router.dismissTo(backLink?.href ?? "/");
+      if (focused.current) onSaved();
     } catch (error) {
       if (error instanceof BankAccountNameRequiredError) {
         setNameError(error.message);
@@ -82,6 +106,7 @@ export default function AddBankAccountScreen() {
       title="Add account"
       backDisabled={isSaving}
       backLink={backLink}
+      navigation={navigation}
     >
       <View className="gap-4">
         <View className="gap-1.5">

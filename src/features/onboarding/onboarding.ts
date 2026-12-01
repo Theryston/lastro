@@ -7,7 +7,8 @@ type OnboardingStorage = {
   cards: Awaited<ReturnType<typeof getCreditCardCollection>>;
 };
 
-export type OnboardingStep = "credit-card" | "complete";
+export type OnboardingStep =
+  "bank-account" | "bank-account-with-card" | "credit-card" | "complete";
 
 export async function readOnboardingStep({
   accounts,
@@ -17,7 +18,10 @@ export async function readOnboardingStep({
     preloadRecoverableCollection(accounts),
     preloadRecoverableCollection(cards),
   ]);
-  return accounts.size > 0 && cards.size === 0 ? "credit-card" : "complete";
+  if (accounts.size === 0) {
+    return cards.size === 0 ? "bank-account" : "bank-account-with-card";
+  }
+  return cards.size === 0 ? "credit-card" : "complete";
 }
 
 let appOnboardingStep: Promise<OnboardingStep> | undefined;

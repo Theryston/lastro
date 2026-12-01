@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { Text } from "react-native";
 
+import { BankAccountRegistrationForm } from "../bank-accounts/add-bank-account-screen";
 import { CreditCardRegistrationForm } from "../credit-cards/add-credit-card-screen";
 import type { OnboardingStep } from "./onboarding";
 
@@ -11,12 +12,22 @@ export const OnboardingContext = createContext<{
 
 export default function OnboardingScreen() {
   const onboarding = useContext(OnboardingContext);
-  if (onboarding?.step !== "credit-card") return null;
+  if (!onboarding || onboarding.step === "complete") return null;
 
+  if (onboarding.step === "credit-card") {
+    return (
+      <CreditCardRegistrationForm
+        navigation={<OnboardingProgress step={2} />}
+        onSaved={() => onboarding.advance("complete")}
+      />
+    );
+  }
+
+  const hasCard = onboarding.step === "bank-account-with-card";
   return (
-    <CreditCardRegistrationForm
-      navigation={<OnboardingProgress step={2} />}
-      onSaved={() => onboarding.advance("complete")}
+    <BankAccountRegistrationForm
+      navigation={<OnboardingProgress step={hasCard ? 2 : 1} />}
+      onSaved={() => onboarding.advance(hasCard ? "complete" : "credit-card")}
     />
   );
 }

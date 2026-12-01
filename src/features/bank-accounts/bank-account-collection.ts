@@ -3,6 +3,7 @@ import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence
 import { randomUUID } from "expo-crypto";
 
 import { getAppPersistence } from "../../shared/persistence/local-database";
+import { runCollectionCommand } from "../../shared/persistence/run-collection-command";
 import type { BankAccount } from "./bank-account";
 
 export function createBankAccountCollection(
@@ -44,19 +45,23 @@ export async function registerBankAccount(
   }
 
   const accounts = collection ?? (await getBankAccountCollection());
-  await accounts.preload();
 
-  const lastRegistrationOrder = accounts.toArray.reduce(
-    (latest, account) => Math.max(latest, account.registrationOrder),
-    0,
-  );
+  return runCollectionCommand(accounts, async () => {
+    const lastRegistrationOrder = accounts.toArray.reduce(
+      (latest, account) => Math.max(latest, account.registrationOrder),
+      0,
+    );
 
-  await accounts
-    .insert({
-      id: randomUUID(),
-      name: trimmedName,
-      type,
-      registrationOrder: lastRegistrationOrder + 1,
-    })
-    .when("settled");
+    await accounts
+      .insert(
+        {
+          id: randomUUID(),
+          name: trimmedName,
+          type,
+          registrationOrder: lastRegistrationOrder + 1,
+        },
+        { optimistic: false },
+      )
+      .when("settled");
+  });
 }
