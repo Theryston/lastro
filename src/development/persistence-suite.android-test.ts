@@ -49,6 +49,13 @@ const cases = [
       ).testBankRecurrenceCategoryReopen(),
   },
   {
+    name: "optional bank recurrence category test",
+    run: async () =>
+      (
+        await import("../features/bank-recurrences/bank-recurrence-management.android-test")
+      ).testOptionalBankRecurrenceCategoryReopen(),
+  },
+  {
     name: "bank recurrence skip test",
     run: async () =>
       (

@@ -2,6 +2,7 @@ import { preloadRecoverableCollection } from "../../shared/persistence/preload-r
 import { createCollection } from "@tanstack/db";
 import { persistedCollectionOptions } from "@tanstack/expo-db-sqlite-persistence";
 
+import { isExpenseCategory } from "../../shared/finance/expense-category";
 import {
   getLocalDateKey,
   isLocalDateKey,
@@ -83,7 +84,7 @@ export function registerCreditCardRecurrence(
     let recurrence: CreditCardRecurrence | undefined = recurrences.get(id);
     if (!recurrence) {
       await cards.preload();
-      if (!cards.has(input.cardId)) {
+      if (!cards.has(input.cardId) || !isExpenseCategory(input.category)) {
         throw new Error("Enter valid fixed cost details.");
       }
       validateRecurrenceTerms(input, today);

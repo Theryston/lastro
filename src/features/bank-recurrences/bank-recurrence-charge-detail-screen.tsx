@@ -1,12 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 
-import { getExpenseCategoryLabel } from "../../shared/finance/expense-category";
 import { Button } from "../../shared/ui/button";
 import { formatDateOnly } from "../../shared/ui/local-date";
 import {
   TransactionFields,
   TransactionPage,
 } from "../../shared/ui/transaction-panels";
+import { CategoryValue } from "../categories/category-value";
 import {
   bankRecurrenceStatusLabels,
   canReopenBankRecurrenceCharge,
@@ -70,7 +70,7 @@ export default function BankRecurrenceChargeDetailScreen() {
           { label: "Source account", value: state.accountName },
           {
             label: "Category",
-            value: getExpenseCategoryLabel(charge.category),
+            value: <CategoryValue categoryId={charge.category} />,
           },
           {
             label: "Frequency",

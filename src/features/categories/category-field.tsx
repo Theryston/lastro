@@ -62,10 +62,12 @@ export function CategoryField({
   value,
   onSelect,
   error,
+  disabled,
 }: {
   value?: CategoryId;
   onSelect: (value: CategoryId | undefined) => void;
   error?: string;
+  disabled?: boolean;
 }) {
   const [page, setPage] = useState<"selector" | "management" | "create">();
   const saving = useRef(false);
@@ -110,7 +112,8 @@ export function CategoryField({
         accessibilityRole="combobox"
         accessibilityLabel="Category"
         accessibilityValue={{ text: valueLabel }}
-        accessibilityState={{ expanded: !!page }}
+        accessibilityState={{ expanded: !!page, disabled }}
+        disabled={disabled}
         onPress={() => {
           Keyboard.dismiss();
           setPage("selector");
