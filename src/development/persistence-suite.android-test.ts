@@ -132,6 +132,20 @@ const cases = [
         await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
       ).testCreditCardRecurrenceCatchUpReopen(),
   },
+  {
+    name: "credit card recurrence category change test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceCategoryChangeReopen(),
+  },
+  {
+    name: "credit card recurrence end test",
+    run: async () =>
+      (
+        await import("../features/credit-card-recurrences/credit-card-recurrence.android-test")
+      ).testCreditCardRecurrenceEndReopen(),
+  },
 ];
 
 export async function runPersistenceSuite() {

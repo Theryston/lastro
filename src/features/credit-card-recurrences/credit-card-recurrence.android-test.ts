@@ -16,6 +16,10 @@ import {
   registerCreditCardRecurrence,
 } from "./credit-card-recurrence-collection";
 import { reviewCreditCardRecurrence } from "./credit-card-recurrence-entry";
+import {
+  changeCreditCardRecurrenceCategory,
+  endCreditCardRecurrence,
+} from "./credit-card-recurrence-management";
 import { processDueCreditCardRecurrences } from "./credit-card-recurrence-posting";
 
 const card = {
@@ -356,6 +360,156 @@ export function testCreditCardRecurrenceCatchUpReopen() {
       ) {
         throw new Error(
           "Retrying catch-up after a restart must leave one purchase per occurrence.",
+        );
+      }
+    },
+  );
+}
+
+export function testCreditCardRecurrenceCategoryChangeReopen() {
+  const createdOn = "2028-01-17";
+  const changedOn = "2028-01-25";
+  const nextDate = "2028-02-01";
+  const recurrenceId = "class-subscription";
+
+  return testCollectionReopen(
+    "lastro-card-recurrence-category-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        recurrenceId,
+        {
+          cardId: card.id,
+          description: "Class subscription",
+          category: "other",
+          amountInCents: 1_200,
+          frequency: "weekly",
+          firstScheduledDate: "2028-01-18",
+        },
+        createdOn,
+      );
+    },
+    (storage) =>
+      changeCreditCardRecurrenceCategory(
+        storage,
+        recurrenceId,
+        "physical-activity",
+        changedOn,
+      ),
+    async (storage) => {
+      const recurrence = storage.recurrences.get(recurrenceId);
+      if (!recurrence || recurrence.category !== "physical-activity") {
+        throw new Error("The new future category must survive reopening.");
+      }
+
+      const records = storage.purchases.toArray;
+      const history = getCreditCardRecurrenceHistory(recurrence, records);
+      const nextCharge = getNextCreditCardRecurrenceCharge(
+        recurrence,
+        changedOn,
+        records,
+      );
+      if (
+        history.length !== 2 ||
+        history[0]?.scheduledDate !== changedOn ||
+        history[1]?.scheduledDate !== "2028-01-18" ||
+        history.some(
+          (charge) => charge.status !== "posted" || charge.category !== "other",
+        ) ||
+        nextCharge?.scheduledDate !== nextDate ||
+        nextCharge.category !== "physical-activity"
+      ) {
+        throw new Error(
+          "A category change must preserve the category of past and today's charges and update future charges.",
+        );
+      }
+
+      await processDueCreditCardRecurrences(storage, nextDate);
+    },
+    ({ purchases }) => {
+      const posted = getPostedCreditCardPurchases(purchases.toArray);
+      const statement = getCreditCardStatement(card, nextDate, posted);
+      if (
+        posted.length !== 3 ||
+        statement.totalInCents !== 1_200n ||
+        statement.purchases[0]?.purchaseDate !== nextDate ||
+        statement.purchases[0]?.category !== "physical-activity"
+      ) {
+        throw new Error(
+          "Automatic posting must use the new category on the next charge, and the statement must recover it.",
+        );
+      }
+    },
+  );
+}
+
+export function testCreditCardRecurrenceEndReopen() {
+  const firstDate = "2028-01-18";
+  const endedOn = "2028-01-25";
+  const cancelledDate = "2028-02-01";
+  const recurrenceId = "class-subscription";
+
+  return testCollectionReopen(
+    "lastro-card-recurrence-end-test",
+    createTestStorage,
+    async (storage) => {
+      await storage.cards.insert(card, { optimistic: false }).when("settled");
+      await registerCreditCardRecurrence(
+        storage,
+        recurrenceId,
+        {
+          cardId: card.id,
+          description: "Class subscription",
+          category: "physical-activity",
+          amountInCents: 1_200,
+          frequency: "weekly",
+          firstScheduledDate: firstDate,
+        },
+        firstDate,
+      );
+    },
+    (storage) => endCreditCardRecurrence(storage, recurrenceId, endedOn),
+    async (storage) => {
+      await endCreditCardRecurrence(storage, recurrenceId, cancelledDate);
+      await processDueCreditCardRecurrences(storage, cancelledDate);
+      const recurrence = storage.recurrences.get(recurrenceId);
+      if (recurrence?.endedOn !== endedOn) {
+        throw new Error(
+          "The original end date must survive a reopen and retry.",
+        );
+      }
+      const records = storage.purchases.toArray;
+      const history = getCreditCardRecurrenceHistory(recurrence, records);
+      if (
+        history.length !== 2 ||
+        history[0]?.scheduledDate !== endedOn ||
+        history[1]?.scheduledDate !== firstDate ||
+        history.some(({ status }) => status !== "posted") ||
+        getCreditCardRecurrenceCharge(recurrence, cancelledDate, records)
+          ?.status !== "cancelled" ||
+        getNextCreditCardRecurrenceCharge(recurrence, endedOn, records)
+      ) {
+        throw new Error(
+          "Ending must preserve both earlier and today's charges and cancel later charges.",
+        );
+      }
+
+      const posted = getPostedCreditCardPurchases(records);
+      const statement = getCreditCardStatement(
+        card,
+        cancelledDate,
+        posted,
+        "2028-01",
+      );
+      if (
+        posted.length !== 2 ||
+        statement.status !== "Closed" ||
+        statement.totalInCents !== 2_400n
+      ) {
+        throw new Error(
+          "Ending must keep history in the original statement and stop automatic posting.",
         );
       }
     },

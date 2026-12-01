@@ -19,6 +19,7 @@ import {
   getCreditCardRecurrenceHistory,
   getNextCreditCardRecurrenceCharge,
 } from "./credit-card-recurrence";
+import { CreditCardRecurrenceManagement } from "./credit-card-recurrence-management-panel";
 import { getCreditCardRecurrenceChargeHref } from "./credit-card-recurrence-routes";
 import { useCreditCardRecurrenceDetail } from "./use-credit-card-recurrence-detail";
 
@@ -64,6 +65,7 @@ export default function CreditCardRecurrenceDetailScreen() {
             value: cardName,
           }),
           { label: "Type", value: "Recurring card charge" },
+          { label: "Status", value: endedOn ? "Ended" : "Active" },
           {
             label: "Next charge",
             value: nextCharge
@@ -82,6 +84,12 @@ export default function CreditCardRecurrenceDetailScreen() {
           onPress={() =>
             router.push(getCreditCardRecurrenceChargeHref(nextCharge))
           }
+        />
+      )}
+      {!endedOn && (
+        <CreditCardRecurrenceManagement
+          key={recurrence.id}
+          recurrence={recurrence}
         />
       )}
       {history.length > 0 && (
