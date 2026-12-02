@@ -75,7 +75,7 @@ export default function CreditCardPurchaseDetailScreen() {
     if (router.canGoBack()) router.back();
     else
       router.replace({
-        pathname: "/statement/[cardId]/transactions",
+        pathname: "/statement/[cardId]",
         params: { cardId, month },
       });
   }

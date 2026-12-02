@@ -7,6 +7,7 @@ import {
 } from "./credit-card-purchase";
 import {
   getCreditCardStatement,
+  getEstimatedRemainingBalanceInCents,
   type CreditCardStatementPayment,
 } from "./credit-card-statement";
 
@@ -225,10 +226,32 @@ export function testCreditCardStatementBalance() {
     withExpectedCharge.status !== "Open" ||
     withExpectedCharge.forecast.totalInCents !== 2_000n ||
     withExpectedCharge.paidInCents !== 0n ||
-    withExpectedCharge.remainingBalanceInCents !== 10_000n
+    withExpectedCharge.remainingBalanceInCents !== 10_000n ||
+    getEstimatedRemainingBalanceInCents(withExpectedCharge) !== 12_000n
   ) {
     throw new Error(
-      "An expected charge must remain in the forecast until it posts.",
+      "An expected charge must count toward the estimated balance until it posts.",
+    );
+  }
+
+  const estimatedBalanceAfterPayment = getRemainingBalanceAfterPayment(
+    card,
+    "2028-02-09",
+    purchasesAroundPayment,
+    [earlyPayment],
+    {
+      id: "payment-preview",
+      accountId: payment.accountId,
+      cardId: card.id,
+      statementMonth: "2028-02",
+      movementDate: "2028-02-09",
+      amountInCents: 4_000,
+    },
+    [recurrence],
+  );
+  if (estimatedBalanceAfterPayment !== 8_000n) {
+    throw new Error(
+      "The remaining balance after a partial payment must include expected charges.",
     );
   }
 

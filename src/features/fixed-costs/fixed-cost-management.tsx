@@ -72,7 +72,7 @@ export function FixedCostManagement({
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "End recurrence",
+          text: "Delete recurrence",
           style: "destructive",
           onPress: () => void save("end"),
         },
@@ -93,7 +93,7 @@ export function FixedCostManagement({
             onPress={openCategoryEditor}
           />
           <Button
-            label={isSaving ? "Ending recurrence…" : "End recurrence"}
+            label={isSaving ? "Deleting recurrence…" : "Delete recurrence"}
             variant="secondary"
             disabled={isSaving}
             onPress={confirmEnd}

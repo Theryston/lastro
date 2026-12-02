@@ -21,7 +21,7 @@ const purchaseIcon = (
   <Image
     accessible={false}
     source={require("../../shared/ui/assets/statement.png")}
-    tintColor={colors.positive}
+    tintColor={colors.negative}
     className="size-5"
   />
 );
@@ -30,7 +30,7 @@ const recurrenceIcon = (
   <Image
     accessible={false}
     source={require("../../shared/ui/assets/fixed-costs.png")}
-    tintColor={colors.positive}
+    tintColor={colors.negative}
     className="size-5"
   />
 );
@@ -106,7 +106,12 @@ export function CreditCardStatementTransactions({
                 detail={formatDateOnly(payment.movementDate)}
                 amount={formatCreditCardAmount(payment.amountInCents)}
                 showSeparator={index < paymentHistory.length - 1}
-                icon={purchaseIcon}
+                tone="positive"
+                icon={
+                  <Text className="font-emphasis text-section text-positive">
+                    ↙
+                  </Text>
+                }
                 onPress={() =>
                   router.push({
                     pathname: "/statement-payment-details/[paymentId]",
@@ -149,6 +154,7 @@ export function CreditCardStatementTransactions({
                     .join(" · ")}
                   amount={formatCreditCardAmount(purchase.amountInCents)}
                   showSeparator={index < purchases.length - 1}
+                  tone="negative"
                   icon={
                     category ? (
                       <CategoryIcon icon={category.icon} />
@@ -181,6 +187,7 @@ export function CreditCardStatementTransactions({
                   )}
                   amount={formatCreditCardAmount(charge.amountInCents)}
                   showSeparator={index < charges.length - 1}
+                  tone="negative"
                   icon={recurrenceIcon}
                   onPress={() =>
                     router.push(getCreditCardRecurrenceChargeHref(charge))

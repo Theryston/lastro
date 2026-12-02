@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Image, Text, View } from "react-native";
 
 import { Card } from "../../shared/ui/card";
@@ -6,25 +5,20 @@ import colors from "../../shared/ui/colors.json";
 import { formatDateOnly } from "../../shared/ui/local-date";
 import { TransactionFields } from "../../shared/ui/transaction-panels";
 import { formatCreditCardAmount } from "./credit-card";
-import type { CreditCardStatement } from "./credit-card-statement";
+import {
+  getEstimatedRemainingBalanceInCents,
+  type CreditCardStatement,
+} from "./credit-card-statement";
 
 export function CreditCardStatementSummary({
   title,
   statement,
-  footer,
-  showRemainingBalance = false,
 }: {
   title: string;
   statement: CreditCardStatement;
-  footer?: ReactNode;
-  showRemainingBalance?: boolean;
 }) {
-  const amount = showRemainingBalance
-    ? { label: "Remaining balance", cents: statement.remainingBalanceInCents }
-    : { label: "Purchase total", cents: statement.totalInCents };
-
   return (
-    <Card tone="summary" footer={footer}>
+    <Card tone="summary">
       <View className="flex-row items-center justify-between gap-2">
         <View className="min-w-0 flex-1 flex-row items-center gap-2">
           <Image
@@ -40,10 +34,10 @@ export function CreditCardStatementSummary({
         <CreditCardStatementBadges statement={statement} />
       </View>
       <Text className="mt-2 font-body text-body text-light">
-        {amount.label}
+        Remaining balance
       </Text>
       <Text className="mt-2 font-emphasis text-title text-surface">
-        {formatCreditCardAmount(amount.cents)}
+        {formatCreditCardAmount(getEstimatedRemainingBalanceInCents(statement))}
       </Text>
     </Card>
   );

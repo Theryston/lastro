@@ -193,9 +193,7 @@ export function EditCreditCardStatementPayment({
               <Text className="font-body text-body text-muted">
                 Bank balance after payment
               </Text>
-              <Text
-                className={`font-strong text-body ${bankBalance < 0n ? "text-negative" : "text-ink"}`}
-              >
+              <Text className="font-strong text-body text-ink">
                 {formatAccountBalance(bankBalance)}
               </Text>
             </View>

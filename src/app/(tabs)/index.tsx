@@ -3,12 +3,13 @@ import { Pressable, Text, View } from "react-native";
 
 import { BankAccountOverview } from "../../features/bank-accounts/bank-account-overview";
 import { RecentBankTransactions } from "../../features/bank-transactions/recent-bank-transactions";
+import CreditCardList from "../../features/credit-cards/credit-card-list";
 import { Page } from "../../shared/ui/page";
 
-export default function OverviewScreen() {
+export default function HomeScreen() {
   return (
     <Page>
-      <BankAccountOverview />
+      <BankAccountOverview afterSummary={<CreditCardList />} />
       <View className="gap-2">
         <View className="flex-row items-center justify-between gap-2">
           <Text

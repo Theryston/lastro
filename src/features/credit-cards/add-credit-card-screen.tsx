@@ -57,7 +57,7 @@ export default function AddCreditCardScreen() {
         router.dismissTo(
           backLink
             ? { pathname: backLink.href, params: { registeredCardId } }
-            : "/statement",
+            : "/",
         )
       }
     />

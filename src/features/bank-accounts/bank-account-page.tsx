@@ -8,7 +8,7 @@ export function BankAccountPage({
   children,
   navigation,
   backDisabled = false,
-  backLink = { href: "/", label: "Overview" },
+  backLink = { href: "/", label: "Home" },
 }: PropsWithChildren<{
   navigation?: ReactNode;
   backDisabled?: boolean;

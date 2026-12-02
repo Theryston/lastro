@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Image, Pressable, Text } from "react-native";
+import { Text } from "react-native";
 
+import { BackLink } from "../../shared/ui/back-link";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
-import colors from "../../shared/ui/colors.json";
 import { MonthSelector } from "../../shared/ui/month-selector";
 import { Page } from "../../shared/ui/page";
 import {
@@ -12,6 +12,7 @@ import {
   CreditCardStatementForecast,
   CreditCardStatementSummary,
 } from "./credit-card-statement-panels";
+import { CreditCardStatementTransactions } from "./credit-card-statement-transactions";
 import {
   creditCardStatementMessages,
   useCreditCardStatement,
@@ -25,8 +26,18 @@ export default function CreditCardStatementScreen() {
   const router = useRouter();
   const state = useCreditCardStatement(cardId, month);
 
+  function goBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  }
+
   return (
-    <Page>
+    <Page
+      includeBottomInset
+      navigation={
+        <BackLink label="Back" accessibilityLabel="Go back" onPress={goBack} />
+      }
+    >
       {state.status === "ready" ? (
         <>
           <MonthSelector
@@ -39,30 +50,6 @@ export default function CreditCardStatementScreen() {
           <CreditCardStatementSummary
             title={state.cardName}
             statement={state.statement}
-            showRemainingBalance
-            footer={
-              <Pressable
-                accessibilityRole="link"
-                onPress={() =>
-                  router.push({
-                    pathname: "/statement/[cardId]/transactions",
-                    params: { cardId, month: state.statement.month },
-                  })
-                }
-                className="min-h-12 flex-row items-center justify-between gap-2 bg-deep px-screen active:opacity-75"
-              >
-                <Text className="shrink font-emphasis text-body text-lime">
-                  {state.statement.paymentHistory.length > 0
-                    ? "View transactions and payments"
-                    : "View card transactions"}
-                </Text>
-                <Image
-                  accessible={false}
-                  source={require("../../shared/ui/assets/chevron-right.png")}
-                  tintColor={colors.lime}
-                />
-              </Pressable>
-            }
           />
           <CreditCardStatementBalance statement={state.statement} />
           {(state.pendingPayment ||
@@ -90,6 +77,10 @@ export default function CreditCardStatementScreen() {
             <CreditCardStatementForecast statement={state.statement} />
           )}
           <CreditCardStatementDates statement={state.statement} />
+          <CreditCardStatementTransactions
+            statement={state.statement}
+            recurrences={state.recurrences}
+          />
         </>
       ) : (
         <Card>
@@ -101,14 +92,6 @@ export default function CreditCardStatementScreen() {
           </Text>
         </Card>
       )}
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="My cards"
-        onPress={() => router.dismissTo("/statement")}
-        className="min-h-11 items-center justify-center active:opacity-75"
-      >
-        <Text className="font-emphasis text-body text-positive">My cards</Text>
-      </Pressable>
     </Page>
   );
 }

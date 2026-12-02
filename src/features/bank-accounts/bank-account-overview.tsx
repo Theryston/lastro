@@ -1,4 +1,5 @@
 import { Link, useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
@@ -6,6 +7,7 @@ import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import { useLocalToday } from "../../shared/ui/use-local-today";
 import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
+import { CategoryIcon } from "../categories/category-icon";
 import {
   bankAccountTypeLabels,
   formatAccountBalance,
@@ -46,26 +48,38 @@ function BankAccountCard({
         className="active:opacity-75"
       >
         <Card>
-          <View className="flex-row items-center justify-between gap-2">
-            <Text className="shrink font-emphasis text-body text-ink">
-              {name}
-            </Text>
-            <Image
-              accessible={false}
-              source={require("../../shared/ui/assets/chevron-right.png")}
-              tintColor={colors.positive}
-            />
+          <View className="gap-2.5">
+            <View className="min-h-9 flex-row items-center gap-1">
+              <View className="size-6 items-center justify-center rounded-lg bg-mint">
+                <CategoryIcon icon="wallet" size={16} />
+              </View>
+              <Text className="min-w-0 flex-1 font-emphasis text-body text-ink">
+                {name}
+              </Text>
+              <Image
+                accessible={false}
+                source={require("../../shared/ui/assets/chevron-right.png")}
+                tintColor={colors.muted}
+              />
+            </View>
+            <View className="gap-0.5 rounded-field bg-paper px-2.5 py-1.5">
+              <Text className="font-body text-caption text-muted">Balance</Text>
+              <Text className="font-strong text-[18px] leading-[24px] text-forest">
+                {balance}
+              </Text>
+            </View>
           </View>
-          <Text className="mt-1 font-emphasis text-section text-ink">
-            {balance}
-          </Text>
         </Card>
       </Pressable>
     </Link>
   );
 }
 
-export function BankAccountOverview() {
+export function BankAccountOverview({
+  afterSummary,
+}: {
+  afterSummary: ReactNode;
+}) {
   const router = useRouter();
   const today = useLocalToday();
   const state = useBankAccounts();
@@ -112,6 +126,7 @@ export function BankAccountOverview() {
           />
         )}
       </Card>
+      {afterSummary}
       <View className="gap-2">
         <View className="flex-row items-center justify-between gap-2">
           <Text

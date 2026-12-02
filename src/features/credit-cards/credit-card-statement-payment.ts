@@ -19,12 +19,14 @@ import {
   insertStatementPaymentDebit,
   updateStatementPaymentDebit,
 } from "../bank-transactions/bank-transaction-collection";
+import type { CreditCardRecurrence } from "../credit-card-recurrences/credit-card-recurrence";
 import { getCreditCardCollection } from "./credit-card-collection";
 import { getCreditCardPurchaseCollection } from "./credit-card-purchase-collection";
 import type { CreditCardPurchaseRecord } from "./credit-card-purchase";
 import {
   getCreditCardStatement,
   getCreditCardStatementForDate,
+  getEstimatedRemainingBalanceInCents,
   type CreditCardStatementPayment,
 } from "./credit-card-statement";
 import {
@@ -119,13 +121,14 @@ export function getRemainingBalanceAfterPayment(
   purchases: readonly CreditCardPurchaseRecord[],
   payments: readonly CreditCardStatementPayment[],
   { cardId, statementMonth, ...payment }: CreditCardStatementPaymentInput,
+  recurrences: readonly CreditCardRecurrence[] = [],
 ) {
-  return getCreditCardStatement(
+  const statement = getCreditCardStatement(
     card,
     today,
     purchases,
     statementMonth,
-    [],
+    recurrences,
     [
       ...payments,
       {
@@ -136,7 +139,8 @@ export function getRemainingBalanceAfterPayment(
         statementPayment: { cardId, statementMonth },
       },
     ],
-  ).remainingBalanceInCents;
+  );
+  return getEstimatedRemainingBalanceInCents(statement);
 }
 
 async function preloadStatementPaymentContext({

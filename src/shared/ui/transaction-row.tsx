@@ -7,7 +7,7 @@ type TransactionRowProps = {
   amount: string;
   icon: ReactNode;
   showSeparator: boolean;
-  tone?: "neutral" | "positive" | "negative";
+  tone: "neutral" | "positive" | "negative";
   onPress?: () => void;
 };
 
@@ -17,15 +17,15 @@ export function TransactionRow({
   amount,
   icon,
   showSeparator,
-  tone = "neutral",
+  tone,
   onPress,
 }: TransactionRowProps) {
-  const iconBackground = tone === "negative" ? "bg-rose" : "bg-mint";
-  const amountColor = {
-    neutral: "text-ink",
-    positive: "text-positive",
-    negative: "text-negative",
+  const iconBackground = {
+    neutral: "bg-paper",
+    positive: "bg-mint",
+    negative: "bg-rose",
   }[tone];
+  const amountColor = tone === "positive" ? "text-positive" : "text-ink";
   const content = (
     <>
       <View

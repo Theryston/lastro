@@ -180,9 +180,11 @@ export default function AddTransactionScreen() {
                 <View className="flex-row items-center gap-3">
                   <View
                     importantForAccessibility="no-hide-descendants"
-                    className="size-[38px] items-center justify-center rounded-field bg-mint"
+                    className={`size-[38px] items-center justify-center rounded-field ${kind === "income" ? "bg-mint" : "bg-rose"}`}
                   >
-                    <Text className="font-emphasis text-section text-positive">
+                    <Text
+                      className={`font-emphasis text-section ${kind === "income" ? "text-positive" : "text-negative"}`}
+                    >
                       {icon}
                     </Text>
                   </View>

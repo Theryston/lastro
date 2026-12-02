@@ -9,9 +9,9 @@ export function CreditCardPage({
   navigation,
   backDisabled = false,
   backLink = {
-    href: "/statement",
-    label: "My cards",
-    accessibilityLabel: "Back to credit cards",
+    href: "/",
+    label: "Home",
+    accessibilityLabel: "Back to Home",
   },
 }: PropsWithChildren<{
   navigation?: ReactNode;

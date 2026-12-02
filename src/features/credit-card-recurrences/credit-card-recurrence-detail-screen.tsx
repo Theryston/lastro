@@ -126,6 +126,7 @@ export default function CreditCardRecurrenceDetailScreen() {
             {history.map((charge, index) => {
               const category = resolveCategory(charge.category);
               const status = creditCardRecurrenceStatusLabels[charge.status];
+              const posted = charge.status === "posted";
               return (
                 <TransactionRow
                   key={charge.scheduledDate}
@@ -133,11 +134,14 @@ export default function CreditCardRecurrenceDetailScreen() {
                   detail={category ? `${status} · ${category.name}` : status}
                   amount={formatBrlAmount(charge.amountInCents)}
                   showSeparator={index < history.length - 1}
+                  tone={posted ? "negative" : "neutral"}
                   icon={
                     category ? (
                       <CategoryIcon icon={category.icon} />
                     ) : (
-                      <Text className="font-emphasis text-body text-positive">
+                      <Text
+                        className={`font-emphasis text-body ${posted ? "text-negative" : "text-muted"}`}
+                      >
                         ↻
                       </Text>
                     )

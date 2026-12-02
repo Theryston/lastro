@@ -47,7 +47,10 @@ import {
   StatementPaymentInputError,
   type CreditCardStatementPaymentInput,
 } from "./credit-card-statement-payment";
-import { getCreditCardStatement } from "./credit-card-statement";
+import {
+  getCreditCardStatement,
+  getEstimatedRemainingBalanceInCents,
+} from "./credit-card-statement";
 import {
   creditCardStatementMessages,
   useCreditCardStatement,
@@ -109,6 +112,8 @@ function StatementPaymentForm({
           [month],
         )
       : state.statement;
+  const remainingBalanceInCents =
+    getEstimatedRemainingBalanceInCents(statement);
   const pending =
     state.pendingPayment?.statementMonth === month
       ? state.pendingPayment
@@ -317,13 +322,14 @@ function StatementPaymentForm({
       ({ id }) => id === displayedPayment.accountId,
     );
     const remainingInCents = recorded
-      ? statement.remainingBalanceInCents
+      ? remainingBalanceInCents
       : getRemainingBalanceAfterPayment(
           card,
           todayKey,
           purchaseRecords,
           payments,
           result,
+          state.recurrences,
         );
     const bankBalanceInCents = getBankBalanceAfterStatementPayment(
       accounts,
@@ -417,7 +423,7 @@ function StatementPaymentForm({
           Remaining balance
         </Text>
         <Text className="font-emphasis text-title text-surface">
-          {formatCreditCardAmount(statement.remainingBalanceInCents)}
+          {formatCreditCardAmount(remainingBalanceInCents)}
         </Text>
       </Card>
       <Card>
@@ -449,7 +455,7 @@ function StatementPaymentForm({
             </View>
           )}
           {amountMode === "full" &&
-            defaultAmount !== statement.remainingBalanceInCents && (
+            defaultAmount !== remainingBalanceInCents && (
               <View className="flex-row flex-wrap items-center justify-between gap-2">
                 <Text className="font-body text-body text-muted">
                   Payment amount
@@ -522,9 +528,7 @@ function StatementPaymentForm({
               <Text className="font-body text-body text-muted">
                 Bank balance after payment
               </Text>
-              <Text
-                className={`font-strong text-body ${newBalance < 0n ? "text-negative" : "text-ink"}`}
-              >
+              <Text className="font-strong text-body text-ink">
                 {formatAccountBalance(newBalance)}
               </Text>
             </View>

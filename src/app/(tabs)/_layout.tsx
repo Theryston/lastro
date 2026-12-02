@@ -28,16 +28,9 @@ export default function TabsLayout() {
       )}
     >
       <Tabs.Screen
-        name="statement"
-        options={{
-          title: "Statement",
-          tabBarIcon: tabIcon(require("../../shared/ui/assets/statement.png")),
-        }}
-      />
-      <Tabs.Screen
         name="index"
         options={{
-          title: "Overview",
+          title: "Home",
           tabBarIcon: tabIcon(require("../../shared/ui/assets/overview.png")),
         }}
       />

@@ -141,19 +141,28 @@ function BankRecurrenceChargeList({
         <BankRecurrenceMessage>{emptyMessage}</BankRecurrenceMessage>
       ) : (
         <Card>
-          {charges.map((charge, index) => (
-            <TransactionRow
-              key={charge.scheduledDate}
-              title={formatDateOnly(charge.scheduledDate)}
-              detail={bankRecurrenceStatusLabels[charge.status]}
-              amount={formatBrlAmount(charge.amountInCents)}
-              showSeparator={index < charges.length - 1}
-              icon={
-                <Text className="font-emphasis text-body text-positive">↻</Text>
-              }
-              onPress={() => onOpenCharge(charge)}
-            />
-          ))}
+          {charges.map((charge, index) => {
+            const inactive =
+              charge.status === "skipped" || charge.status === "cancelled";
+            return (
+              <TransactionRow
+                key={charge.scheduledDate}
+                title={formatDateOnly(charge.scheduledDate)}
+                detail={bankRecurrenceStatusLabels[charge.status]}
+                amount={formatBrlAmount(charge.amountInCents)}
+                showSeparator={index < charges.length - 1}
+                tone={inactive ? "neutral" : "negative"}
+                icon={
+                  <Text
+                    className={`font-emphasis text-body ${inactive ? "text-muted" : "text-negative"}`}
+                  >
+                    ↻
+                  </Text>
+                }
+                onPress={() => onOpenCharge(charge)}
+              />
+            );
+          })}
         </Card>
       )}
     </View>

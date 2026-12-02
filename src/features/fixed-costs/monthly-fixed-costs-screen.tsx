@@ -3,7 +3,6 @@ import { useState, type ReactElement } from "react";
 import { Image, Text, View } from "react-native";
 
 import { formatBrlAmount } from "../../shared/finance/format-brl-amount";
-import { getCurrentSchedule } from "../../shared/finance/recurrence-schedule";
 import { getRecurrenceFrequencyLabel } from "../../shared/finance/recurrence-calendar";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
@@ -19,17 +18,11 @@ import {
   getBankRecurrenceFrequencyLabel,
 } from "../bank-recurrences/bank-recurrence";
 import { BankRecurrenceMessage } from "../bank-recurrences/bank-recurrence-panels";
-import {
-  getBankRecurrenceChargeHref,
-  getBankRecurrenceHref,
-} from "../bank-recurrences/bank-recurrence-routes";
+import { getBankRecurrenceChargeHref } from "../bank-recurrences/bank-recurrence-routes";
 import { useBankRecurrences } from "../bank-recurrences/use-bank-recurrences";
 import { useBankTransactions } from "../bank-transactions/use-bank-transactions";
 import { creditCardRecurrenceStatusLabels } from "../credit-card-recurrences/credit-card-recurrence";
-import {
-  getCreditCardRecurrenceChargeHref,
-  getCreditCardRecurrenceHref,
-} from "../credit-card-recurrences/credit-card-recurrence-routes";
+import { getCreditCardRecurrenceChargeHref } from "../credit-card-recurrences/credit-card-recurrence-routes";
 import { useCreditCardRecurrences } from "../credit-card-recurrences/use-credit-card-recurrences";
 import { getCreditCardNames } from "../credit-cards/credit-card";
 import { useCreditCardPurchaseRecords } from "../credit-cards/use-credit-card-purchases";
@@ -40,7 +33,7 @@ const fixedCostIcon = (
   <Image
     accessible={false}
     source={require("../../shared/ui/assets/fixed-costs.png")}
-    tintColor={colors.positive}
+    tintColor={colors.negative}
   />
 );
 
@@ -89,7 +82,6 @@ export default function MonthlyFixedCostsScreen() {
     nextMonth,
     bank,
     creditCard,
-    endedRecurrences,
     chargeCount,
     totalInCents,
   } = getMonthlyFixedCosts({
@@ -153,6 +145,7 @@ export default function MonthlyFixedCostsScreen() {
               detail={`${date} · ${status}\n${frequency} · ${cardName}`}
               amount={formatBrlAmount(charge.amountInCents)}
               showSeparator={index < charges.length - 1}
+              tone="negative"
               icon={fixedCostIcon}
               onPress={() =>
                 router.push(getCreditCardRecurrenceChargeHref(charge))
@@ -179,48 +172,13 @@ export default function MonthlyFixedCostsScreen() {
               detail={`${date} · ${status}\n${frequency} · ${accountName}`}
               amount={formatBrlAmount(charge.amountInCents)}
               showSeparator={index < charges.length - 1}
+              tone="negative"
               icon={fixedCostIcon}
               onPress={() => router.push(getBankRecurrenceChargeHref(charge))}
             />
           );
         })}
       </MonthlyFixedCostGroup>
-      {endedRecurrences.length > 0 && (
-        <View className="gap-2">
-          <Text
-            accessibilityRole="header"
-            className="font-emphasis text-section text-ink"
-          >
-            Ended recurrences
-          </Text>
-          <Card>
-            {endedRecurrences.map((entry, index) => {
-              const { recurrence } = entry;
-              const terms = getCurrentSchedule(recurrence);
-              const source =
-                entry.method === "bank"
-                  ? getSourceAccountName(entry.recurrence.accountId)
-                  : getSourceCardName(entry.recurrence.cardId);
-              const href =
-                entry.method === "bank"
-                  ? getBankRecurrenceHref(recurrence.id)
-                  : getCreditCardRecurrenceHref(recurrence.id);
-
-              return (
-                <TransactionRow
-                  key={`${entry.method}:${recurrence.id}`}
-                  title={terms.description}
-                  detail={`Ended ${formatDateOnly(recurrence.endedOn)} · ${source}`}
-                  amount={formatBrlAmount(terms.amountInCents)}
-                  showSeparator={index < endedRecurrences.length - 1}
-                  icon={fixedCostIcon}
-                  onPress={() => router.push(href)}
-                />
-              );
-            })}
-          </Card>
-        </View>
-      )}
     </Page>
   );
 }

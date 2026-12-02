@@ -119,7 +119,7 @@ removes its test database.
 ## App shell
 
 Lastro opens the pending registration until a bank account and a credit card have
-been saved. It then opens **Overview**. The tab routes live in `src/app/(tabs)`,
+been saved. It then opens **Home**. The tab routes live in `src/app/(tabs)`,
 and the **+** action opens transaction entry. Shared controls, the page header,
 and the bottom navigation live in `src/shared/ui`. Use the NativeWind tokens in
 `tailwind.config.js` when building new screens.

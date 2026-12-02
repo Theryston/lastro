@@ -192,6 +192,14 @@ export type CreditCardStatement = ReturnType<
     | { status: "Closed" | "Overdue" }
   );
 
+export function getEstimatedRemainingBalanceInCents(
+  statement: CreditCardStatement,
+) {
+  return statement.status === "Open"
+    ? statement.forecast.estimatedClosingTotalInCents - statement.paidInCents
+    : statement.remainingBalanceInCents;
+}
+
 export function getCreditCardStatement(
   card: CreditCard,
   today: string,
