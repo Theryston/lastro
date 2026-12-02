@@ -10,7 +10,10 @@ import {
   TransactionFields,
   TransactionPage,
 } from "../../shared/ui/transaction-panels";
-import { TransactionRow } from "../../shared/ui/transaction-row";
+import {
+  TransactionRow,
+  transactionIconColors,
+} from "../../shared/ui/transaction-row";
 import { CategoryIcon } from "../categories/category-icon";
 import { useCategoryResolver } from "../categories/category-storage";
 import {
@@ -127,6 +130,7 @@ export default function CreditCardRecurrenceDetailScreen() {
               const category = resolveCategory(charge.category);
               const status = creditCardRecurrenceStatusLabels[charge.status];
               const posted = charge.status === "posted";
+              const tone = posted ? "negative" : "neutral";
               return (
                 <TransactionRow
                   key={charge.scheduledDate}
@@ -134,10 +138,13 @@ export default function CreditCardRecurrenceDetailScreen() {
                   detail={category ? `${status} · ${category.name}` : status}
                   amount={formatBrlAmount(charge.amountInCents)}
                   showSeparator={index < history.length - 1}
-                  tone={posted ? "negative" : "neutral"}
+                  tone={tone}
                   icon={
                     category ? (
-                      <CategoryIcon icon={category.icon} />
+                      <CategoryIcon
+                        icon={category.icon}
+                        color={transactionIconColors[tone]}
+                      />
                     ) : (
                       <Text
                         className={`font-emphasis text-body ${posted ? "text-negative" : "text-muted"}`}

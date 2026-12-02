@@ -1,6 +1,9 @@
 import { Text } from "react-native";
 
-import { TransactionRow } from "../../shared/ui/transaction-row";
+import {
+  TransactionRow,
+  transactionIconColors,
+} from "../../shared/ui/transaction-row";
 import { formatAccountBalance } from "../bank-accounts/bank-account";
 import type { Category } from "../categories/category";
 import { CategoryIcon } from "../categories/category-icon";
@@ -23,6 +26,7 @@ export function BankTransactionRow({
   onPress: () => void;
 }) {
   const isCredit = transaction.direction === "credit";
+  const tone = isCredit ? "positive" : "negative";
   const amount = formatAccountBalance(getSignedAmountInCents(transaction));
 
   return (
@@ -31,10 +35,13 @@ export function BankTransactionRow({
       detail={[...details, category?.name].filter(Boolean).join(" · ")}
       amount={isCredit ? `+${amount}` : amount}
       showSeparator={showSeparator}
-      tone={isCredit ? "positive" : "negative"}
+      tone={tone}
       icon={
         category ? (
-          <CategoryIcon icon={category.icon} />
+          <CategoryIcon
+            icon={category.icon}
+            color={transactionIconColors[tone]}
+          />
         ) : (
           <Text
             className={`font-emphasis text-section ${isCredit ? "text-positive" : "text-negative"}`}

@@ -9,7 +9,10 @@ import {
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
 import { formatDateOnly } from "../../shared/ui/local-date";
-import { TransactionRow } from "../../shared/ui/transaction-row";
+import {
+  TransactionRow,
+  transactionIconColors,
+} from "../../shared/ui/transaction-row";
 import { CategoryIcon } from "../categories/category-icon";
 import { useCategoryResolver } from "../categories/category-storage";
 import type { CreditCardRecurrence } from "../credit-card-recurrences/credit-card-recurrence";
@@ -157,7 +160,10 @@ export function CreditCardStatementTransactions({
                   tone="negative"
                   icon={
                     category ? (
-                      <CategoryIcon icon={category.icon} />
+                      <CategoryIcon
+                        icon={category.icon}
+                        color={transactionIconColors.negative}
+                      />
                     ) : recurrenceCharge ? (
                       recurrenceIcon
                     ) : (

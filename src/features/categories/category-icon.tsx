@@ -1,35 +1,33 @@
-import { Image } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
-const uncategorizedIcon = require("./assets/uncategorized.png");
+import colors from "../../shared/ui/colors.json";
+import { categoryIconPaths } from "./category-icon-paths";
 
 export const categoryIcons = {
-  bag: { label: "Shopping bag", source: require("./assets/bag.png") },
-  home: { label: "Home", source: require("./assets/home.png") },
-  food: { label: "Fork and knife", source: require("./assets/food.png") },
-  wifi: { label: "Wi-Fi", source: require("./assets/wifi.png") },
-  phone: { label: "Phone", source: require("./assets/phone.png") },
-  music: { label: "Music", source: require("./assets/music.png") },
-  dumbbell: { label: "Dumbbell", source: require("./assets/dumbbell.png") },
-  shield: { label: "Shield", source: require("./assets/shield.png") },
-  heart: { label: "Heart", source: require("./assets/heart.png") },
-  car: { label: "Car", source: require("./assets/car.png") },
-  bus: { label: "Bus", source: require("./assets/bus.png") },
-  plane: { label: "Plane", source: require("./assets/plane.png") },
-  book: { label: "Book", source: require("./assets/book.png") },
-  briefcase: { label: "Briefcase", source: require("./assets/briefcase.png") },
-  wallet: { label: "Wallet", source: require("./assets/wallet.png") },
-  gift: { label: "Gift", source: require("./assets/gift.png") },
-  film: { label: "Film", source: require("./assets/film.png") },
-  paw: { label: "Paw", source: require("./assets/paw.png") },
-  lightbulb: { label: "Light bulb", source: require("./assets/lightbulb.png") },
-  repeat: { label: "Repeat", source: require("./assets/repeat.png") },
-  transfer: {
-    label: "Transfer arrows",
-    source: require("./assets/transfer.png"),
-  },
-  tag: { label: "Tag", source: require("./assets/tag.png") },
-  leaf: { label: "Leaf", source: require("./assets/leaf.png") },
-  cup: { label: "Cup", source: require("./assets/cup.png") },
+  bag: { label: "Shopping bag" },
+  home: { label: "Home" },
+  food: { label: "Fork and knife" },
+  wifi: { label: "Wi-Fi" },
+  phone: { label: "Phone" },
+  music: { label: "Music" },
+  dumbbell: { label: "Dumbbell" },
+  shield: { label: "Shield" },
+  heart: { label: "Heart" },
+  car: { label: "Car" },
+  bus: { label: "Bus" },
+  plane: { label: "Plane" },
+  book: { label: "Book" },
+  briefcase: { label: "Briefcase" },
+  wallet: { label: "Wallet" },
+  gift: { label: "Gift" },
+  film: { label: "Film" },
+  paw: { label: "Paw" },
+  lightbulb: { label: "Light bulb" },
+  repeat: { label: "Repeat" },
+  transfer: { label: "Transfer arrows" },
+  tag: { label: "Tag" },
+  leaf: { label: "Leaf" },
+  cup: { label: "Cup" },
 } as const;
 
 export type CategoryIconName = keyof typeof categoryIcons;
@@ -41,16 +39,19 @@ export const categoryIconNames = Object.keys(
 export function CategoryIcon({
   icon,
   size = 20,
+  color = colors.forest,
 }: {
   icon?: CategoryIconName;
   size?: number;
+  color?: string;
 }) {
-  const source = icon ? categoryIcons[icon].source : uncategorizedIcon;
   return (
-    <Image
-      accessible={false}
-      source={source}
-      style={{ width: size, height: size }}
-    />
+    <Svg accessible={false} width={size} height={size} viewBox="0 0 72 72">
+      <Path
+        d={categoryIconPaths[icon ?? "uncategorized"]}
+        fill={color}
+        transform="translate(0 72) scale(0.025 -0.025)"
+      />
+    </Svg>
   );
 }

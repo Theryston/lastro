@@ -1,13 +1,21 @@
 import type { ReactNode } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
+import colors from "./colors.json";
+
+export const transactionIconColors = {
+  neutral: colors.muted,
+  positive: colors.positive,
+  negative: colors.negative,
+};
+
 type TransactionRowProps = {
   title: string;
   detail: string;
   amount: string;
   icon: ReactNode;
   showSeparator: boolean;
-  tone: "neutral" | "positive" | "negative";
+  tone: keyof typeof transactionIconColors;
   onPress?: () => void;
 };
 
