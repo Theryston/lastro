@@ -3,6 +3,8 @@ import { randomUUID } from "expo-crypto";
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
 
 import { initializeCategoryCatalog } from "../../features/categories/initialize-category-catalog";
+import { backupFiles } from "./backup-files";
+import { verifyDatabaseBackup } from "./database-backup-format";
 
 const migrations: readonly {
   version: number;
@@ -15,6 +17,9 @@ const migrations: readonly {
   { version: 3 },
   { version: 4, run: initializeCategoryCatalog },
 ];
+export const localDatabaseVersion = Math.max(
+  ...migrations.map(({ version }) => version),
+);
 
 function ensureSecureUuidAvailable() {
   // TanStack DB needs secure UUIDs on Android runtimes without Web Crypto.
@@ -32,13 +37,21 @@ function ensureSecureUuidAvailable() {
   }
 }
 
-export async function openLocalDatabase(databaseName: string) {
+export async function openLocalDatabase(
+  databaseName: string,
+  { fromBackup = false }: { fromBackup?: boolean } = {},
+) {
   ensureSecureUuidAvailable();
   const database = await openDatabaseAsync(databaseName, {
     useNewConnection: true,
   });
 
   try {
+    if (fromBackup) {
+      await verifyDatabaseBackup(database, localDatabaseVersion);
+      // A staged backup must be installable as a single file.
+      await database.execAsync("PRAGMA journal_mode = DELETE");
+    }
     await database.withExclusiveTransactionAsync(async (transaction) => {
       const version = await transaction.getFirstAsync<{ user_version: number }>(
         "PRAGMA user_version",
@@ -57,6 +70,7 @@ export async function openLocalDatabase(databaseName: string) {
     });
 
     return {
+      databaseName,
       persistence: createExpoSQLitePersistence({ database }),
       close: () => database.closeAsync(),
     };
@@ -66,18 +80,62 @@ export async function openLocalDatabase(databaseName: string) {
   }
 }
 
-let appPersistence:
-  Promise<ReturnType<typeof createExpoSQLitePersistence>> | undefined;
+const appDatabaseName = __DEV__ ? "lastro.db" : "lastro-production.db";
 
-export function getAppPersistence() {
-  appPersistence ??= openLocalDatabase(
-    __DEV__ ? "lastro.db" : "lastro-production.db",
-  )
-    .then(({ persistence }) => persistence)
+type RestoreOutcome = "restored" | "failed";
+let restoreOutcome: RestoreOutcome | undefined;
+let appDatabase: ReturnType<typeof openLocalDatabase> | undefined;
+
+export async function openSelectedDatabase(baseName: string) {
+  const { active, pending } = await backupFiles.getDatabaseSelection(baseName);
+  if (!pending) return { storage: await openLocalDatabase(active) };
+
+  let storage: Awaited<ReturnType<typeof openLocalDatabase>> | undefined;
+  try {
+    storage = await openLocalDatabase(pending, { fromBackup: true });
+    await backupFiles.finishRestore(baseName, true);
+    return { storage, outcome: "restored" as const };
+  } catch {
+    try {
+      await storage?.close();
+    } finally {
+      await backupFiles.finishRestore(baseName, false);
+    }
+    return {
+      storage: await openLocalDatabase(active),
+      outcome: "failed" as const,
+    };
+  }
+}
+
+export function getAppDatabase() {
+  appDatabase ??= openSelectedDatabase(appDatabaseName)
+    .then(({ storage, outcome }) => {
+      restoreOutcome = outcome;
+      return storage;
+    })
     .catch((error: unknown) => {
-      appPersistence = undefined;
+      appDatabase = undefined;
       throw error;
     });
 
-  return appPersistence;
+  return appDatabase;
+}
+
+export async function getAppPersistence() {
+  return (await getAppDatabase()).persistence;
+}
+
+export async function scheduleAppDatabaseRestore(stagedName: string) {
+  await backupFiles.scheduleRestore(appDatabaseName, stagedName);
+}
+
+export async function cancelAppDatabaseRestore() {
+  await backupFiles.finishRestore(appDatabaseName, false);
+}
+
+export function consumeDatabaseRestoreOutcome() {
+  const outcome = restoreOutcome;
+  restoreOutcome = undefined;
+  return outcome;
 }

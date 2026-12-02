@@ -1,15 +1,10 @@
+import { Link } from "expo-router";
 import type { ReactNode } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 
-import { formatLocalDate } from "./local-date";
+import colors from "./colors.json";
 
-export function PageHeader({
-  date,
-  navigation,
-}: {
-  date?: Date;
-  navigation?: ReactNode;
-}) {
+export function PageHeader({ navigation }: { navigation?: ReactNode }) {
   return (
     <View className="flex-row items-center justify-between gap-3">
       <View className="shrink flex-row items-center gap-1.5">
@@ -22,11 +17,19 @@ export function PageHeader({
       {navigation ? (
         <View className="gap-2">{navigation}</View>
       ) : (
-        date && (
-          <Text className="shrink text-right font-emphasis text-body text-ink">
-            {formatLocalDate(date)}
-          </Text>
-        )
+        <Link href="/backup" push asChild>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Backup & Restore"
+            className="size-11 items-center justify-center rounded-field active:opacity-75"
+          >
+            <Image
+              accessible={false}
+              source={require("./assets/settings.png")}
+              tintColor={colors.ink}
+            />
+          </Pressable>
+        </Link>
       )}
     </View>
   );

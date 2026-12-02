@@ -89,9 +89,10 @@ dependencies.
 
 ## Local persistence
 
-Development mode opens `lastro.db`, where existing development data lives.
-Production mode opens `lastro-production.db`. Each database applies pending
-SQLite migrations on startup.
+Development mode starts with `lastro.db` and production mode starts with
+`lastro-production.db`. Restoring a backup switches between that filename and
+its `.restored` counterpart. Each database applies pending SQLite migrations
+on startup.
 The initial migration records the database version. Features can get the shared
 adapter with `getAppPersistence()` and pass it to `persistedCollectionOptions`
 with a stable collection ID, a key function, and a schema version. Omit the

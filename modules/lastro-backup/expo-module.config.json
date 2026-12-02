@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["dev.theryston.lastro.backup.LastroBackupModule"]
+  }
+}

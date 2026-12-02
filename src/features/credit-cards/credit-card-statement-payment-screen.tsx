@@ -333,7 +333,7 @@ function StatementPaymentForm({
       recorded?.id,
     );
     return (
-      <Page date={today} includeBottomInset navigation={navigation}>
+      <Page includeBottomInset navigation={navigation}>
         <TransactionSummary
           label={recorded ? cycleLabel : "Payment amount"}
           amountLabel={formatCreditCardAmount(displayedPayment.amountInCents)}
@@ -405,7 +405,7 @@ function StatementPaymentForm({
   }
 
   return (
-    <Page date={today} includeBottomInset navigation={navigation}>
+    <Page includeBottomInset navigation={navigation}>
       <Card tone="summary">
         <View className="flex-row items-start justify-between gap-2">
           <Text className="min-w-0 flex-1 font-emphasis text-body text-light">
@@ -599,7 +599,6 @@ function StatementPaymentUnavailable({
 }) {
   return (
     <Page
-      date={today}
       includeBottomInset
       navigation={
         <BackLink

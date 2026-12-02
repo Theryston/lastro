@@ -7,11 +7,9 @@ import { PageHeader } from "./page-header";
 
 export function Page({
   children,
-  date = new Date(),
   includeBottomInset = false,
   navigation,
 }: PropsWithChildren<{
-  date?: Date;
   includeBottomInset?: boolean;
   navigation?: ReactNode;
 }>) {
@@ -27,7 +25,7 @@ export function Page({
       <SafeAreaView edges={edges} style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled">
           <View className="gap-4 px-screen pb-section pt-screen">
-            <PageHeader date={date} navigation={navigation} />
+            <PageHeader navigation={navigation} />
             {children}
           </View>
         </ScrollView>

@@ -34,7 +34,6 @@ export default function CreditCardTransactionsScreen() {
 
   return (
     <Page
-      date={state.today}
       navigation={
         <BackLink label="Back" accessibilityLabel="Go back" onPress={goBack} />
       }

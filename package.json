@@ -1,6 +1,6 @@
 {
   "name": "lastro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "packageManager": "nub@0.10.0",
   "main": "expo-router/entry",

@@ -1,5 +1,12 @@
 const cases = [
   {
+    name: "SQLite backup and restore test",
+    run: async () =>
+      (
+        await import("../features/backup/database-backup.android-test")
+      ).testDatabaseBackupAndRestore(),
+  },
+  {
     name: "credit card first charge date statement boundary test",
     run: async () =>
       (

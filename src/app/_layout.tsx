@@ -4,9 +4,14 @@ import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
 import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
-import { useEffect, useState } from "react";
-import { AppState, StatusBar, Text, View } from "react-native";
+import {
+  Stack,
+  usePathname,
+  useRootNavigationState,
+  useRouter,
+} from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Alert, AppState, StatusBar, Text, View } from "react-native";
 
 import { recoverPendingCategoryDeletion } from "../features/categories/category-deletion";
 import { useCategoryDeletionPending } from "../features/categories/category-storage";
@@ -19,7 +24,10 @@ import {
   recordOnboardingRegistration,
   type OnboardingStep,
 } from "../features/onboarding/onboarding";
-import { getAppPersistence } from "../shared/persistence/local-database";
+import {
+  consumeDatabaseRestoreOutcome,
+  getAppPersistence,
+} from "../shared/persistence/local-database";
 import { Button } from "../shared/ui/button";
 import colors from "../shared/ui/colors.json";
 import { useLocalToday } from "../shared/ui/use-local-today";
@@ -111,6 +119,7 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={startupStatus === "complete"}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="backup" />
             <Stack.Screen name="add-account" />
             <Stack.Screen name="add-credit-card" />
             <Stack.Screen name="add-transaction" />
@@ -128,9 +137,38 @@ export default function RootLayout() {
             <Stack.Screen name="credit-card-recurrences/[recurrenceId]/charges/[scheduledDate]" />
           </Stack.Protected>
         </Stack>
+        <DatabaseRestoreNotice />
       </OnboardingContext>
     </>
   );
+}
+
+function DatabaseRestoreNotice() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const navigationKey = useRootNavigationState()?.key;
+  const outcome =
+    useRef<ReturnType<typeof consumeDatabaseRestoreOutcome>>(undefined);
+
+  useEffect(() => {
+    if (!navigationKey) return;
+    outcome.current ??= consumeDatabaseRestoreOutcome();
+    if (outcome.current === "restored" && pathname !== "/") {
+      router.replace("/");
+      return;
+    }
+    if (outcome.current === "restored") {
+      Alert.alert("Backup restored", "Your restored data is ready.");
+    } else if (outcome.current === "failed") {
+      Alert.alert(
+        "Could not restore the backup",
+        "Your current data is still on this device.",
+      );
+    }
+    outcome.current = undefined;
+  }, [navigationKey, pathname, router]);
+
+  return null;
 }
 
 function ScheduledCardPosting() {

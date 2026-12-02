@@ -6,12 +6,10 @@ import { Page } from "../../shared/ui/page";
 
 export function BankAccountPage({
   children,
-  date,
   navigation,
   backDisabled = false,
   backLink = { href: "/", label: "Overview" },
 }: PropsWithChildren<{
-  date?: Date;
   navigation?: ReactNode;
   backDisabled?: boolean;
   backLink?: { href: Href; label: string };
@@ -20,7 +18,6 @@ export function BankAccountPage({
 
   return (
     <Page
-      date={date}
       includeBottomInset
       navigation={
         navigation ?? (

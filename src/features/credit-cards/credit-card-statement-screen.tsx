@@ -26,7 +26,7 @@ export default function CreditCardStatementScreen() {
   const state = useCreditCardStatement(cardId, month);
 
   return (
-    <Page date={state.today}>
+    <Page>
       {state.status === "ready" ? (
         <>
           <MonthSelector

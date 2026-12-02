@@ -72,7 +72,7 @@ export default function MonthlyFixedCostsScreen() {
     ].some(({ status }) => status === "failed");
 
     return (
-      <Page date={today}>
+      <Page>
         <Card>
           <BankRecurrenceMessage>
             {failed ? "Could not load fixed costs." : "Loading fixed costs…"}
@@ -119,7 +119,7 @@ export default function MonthlyFixedCostsScreen() {
   }
 
   return (
-    <Page date={today}>
+    <Page>
       <MonthSelector
         date={firstDate}
         previousMonth={previousMonth}

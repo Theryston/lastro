@@ -72,7 +72,7 @@ export function BankStatementScreen({
   }
 
   return (
-    <BankAccountPage date={today}>
+    <BankAccountPage>
       {statement ? (
         <>
           <MonthSelector

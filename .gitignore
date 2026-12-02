@@ -2,6 +2,7 @@ node_modules/
 .expo/
 dist/
 /android/
+/modules/lastro-backup/android/build/
 /ios/
 expo-env.d.ts
 *.log
