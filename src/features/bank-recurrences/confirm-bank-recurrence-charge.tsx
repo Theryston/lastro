@@ -77,6 +77,7 @@ export function ConfirmBankRecurrenceCharge({
         label="Actual debit date"
         value={date}
         error={dateError}
+        disabled={isSaving}
         onChange={changeDate}
       />
       {saveError && (

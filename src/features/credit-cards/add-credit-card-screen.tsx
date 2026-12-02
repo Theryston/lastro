@@ -9,6 +9,8 @@ import {
 import { BackHandler, Text, View } from "react-native";
 
 import { Button } from "../../shared/ui/button";
+import { CurrencyField } from "../../shared/ui/currency-field";
+import { FieldError, SelectField } from "../../shared/ui/select-field";
 import { TextField } from "../../shared/ui/text-field";
 import { registerCreditCard } from "./credit-card-collection";
 import { CreditCardPage } from "./credit-card-page";
@@ -18,32 +20,15 @@ import {
   type CreditCardRegistrationErrors,
 } from "./credit-card-registration";
 
-const fields = [
-  {
-    key: "name",
-    label: "Name",
-    placeholder: "Enter a card name",
-    inputMode: "text",
-  },
-  {
-    key: "limit",
-    label: "Credit limit (R$)",
-    placeholder: "0,00",
-    inputMode: "decimal",
-  },
-  {
-    key: "closingDay",
-    label: "Closing day",
-    placeholder: "e.g. 25",
-    inputMode: "numeric",
-  },
-  {
-    key: "dueDay",
-    label: "Due day",
-    placeholder: "e.g. 2",
-    inputMode: "numeric",
-  },
+const dayFields = [
+  { key: "closingDay", label: "Closing day" },
+  { key: "dueDay", label: "Due day" },
 ] as const;
+
+const daysOfMonth = Array.from({ length: 31 }, (_, index) => {
+  const day = String(index + 1);
+  return { value: day, label: day };
+});
 
 const purchaseBackLink = {
   href: "/add-transaction",
@@ -99,6 +84,8 @@ export function CreditCardRegistrationForm({
   const [fieldErrors, setFieldErrors] = useState<CreditCardRegistrationErrors>(
     {},
   );
+  const [openDayField, setOpenDayField] =
+    useState<(typeof dayFields)[number]["key"]>();
   const [saveError, setSaveError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
@@ -118,6 +105,11 @@ export function CreditCardRegistrationForm({
       };
     }, [onboarding]),
   );
+
+  function changeField(key: keyof CreditCardRegistration, value: string) {
+    setValues((current) => ({ ...current, [key]: value }));
+    setFieldErrors((current) => ({ ...current, [key]: undefined }));
+  }
 
   async function saveCard() {
     if (saving.current) return;
@@ -149,28 +141,41 @@ export function CreditCardRegistrationForm({
       navigation={navigation}
     >
       <View className="gap-4">
-        {fields.map(({ key, label, placeholder, inputMode }) => (
-          <View key={key} className="gap-1.5">
-            <TextField
-              label={label}
-              placeholder={placeholder}
-              inputMode={inputMode}
-              value={values[key]}
-              onChangeText={(value) => {
-                setValues((current) => ({ ...current, [key]: value }));
-                setFieldErrors((current) => ({ ...current, [key]: undefined }));
-              }}
-              editable={!isSaving}
-            />
-            {fieldErrors[key] && (
-              <Text
-                accessibilityRole="alert"
-                className="font-body text-body text-negative"
-              >
-                {fieldErrors[key]}
-              </Text>
-            )}
-          </View>
+        <View className="gap-1.5">
+          <TextField
+            label="Name"
+            placeholder="Enter a card name"
+            value={values.name}
+            onChangeText={(value) => changeField("name", value)}
+            editable={!isSaving}
+          />
+          <FieldError message={fieldErrors.name} />
+        </View>
+        <CurrencyField
+          label="Credit limit (R$)"
+          value={values.limit}
+          error={fieldErrors.limit}
+          onChangeText={(value) => changeField("limit", value)}
+          editable={!isSaving}
+        />
+        {dayFields.map(({ key, label }) => (
+          <SelectField
+            key={key}
+            label={label}
+            placeholder="Select a day of the month"
+            options={daysOfMonth}
+            value={values[key]}
+            open={openDayField === key}
+            disabled={isSaving}
+            error={fieldErrors[key]}
+            onToggle={() =>
+              setOpenDayField((current) => (current === key ? undefined : key))
+            }
+            onSelect={(value) => {
+              changeField(key, value);
+              setOpenDayField(undefined);
+            }}
+          />
         ))}
         {saveError && (
           <Text

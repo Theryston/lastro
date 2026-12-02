@@ -123,6 +123,7 @@ function EditCreditCardPurchaseForm({
           label={purchaseDateLabel}
           value={draft.date}
           error={errors.date}
+          disabled={isSaving}
           onChange={(value) => changeField("date", value)}
         />
       </View>

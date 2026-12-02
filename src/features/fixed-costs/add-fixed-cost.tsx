@@ -16,6 +16,7 @@ import {
   TransactionFields,
   TransactionPage,
 } from "../../shared/ui/transaction-panels";
+import { useLocalToday } from "../../shared/ui/use-local-today";
 import { getBankAccountName } from "../bank-accounts/bank-account";
 import { useBankAccounts } from "../bank-accounts/use-bank-accounts";
 import type { BankRecurrenceInput } from "../bank-recurrences/bank-recurrence";
@@ -35,6 +36,7 @@ import { reviewCreditCardRecurrence } from "../credit-card-recurrences/credit-ca
 import { getCreditCardRecurrenceHref } from "../credit-card-recurrences/credit-card-recurrence-routes";
 import { getCreditCardNames } from "../credit-cards/credit-card";
 import { getSelectedCreditCard } from "../credit-cards/credit-card-purchase-entry";
+import { getCreditCardStatementForDate } from "../credit-cards/credit-card-statement";
 import { useCreditCards } from "../credit-cards/use-credit-cards";
 import { FixedCostForm } from "./fixed-cost-form";
 import { FixedCostSummary, getFixedCostTermFields } from "./fixed-cost-panels";
@@ -79,6 +81,7 @@ export function AddFixedCost({
   const router = useRouter();
   const accounts = useBankAccounts();
   const cards = useCreditCards();
+  const today = getLocalDateKey(useLocalToday());
   const [errors, setErrors] = useState<
     Partial<Record<keyof FixedCostDraft, string>>
   >({});
@@ -90,6 +93,9 @@ export function AddFixedCost({
   const isCard = method === "credit-card";
   const savedAccounts = accounts.status === "ready" ? accounts.accounts : [];
   const savedCards = cards.status === "ready" ? cards.cards : [];
+  const selectedCard = isCard
+    ? getSelectedCreditCard(savedCards, draft.cardId)
+    : undefined;
   const namesByCard = getCreditCardNames(savedCards);
   const source = isCard
     ? {
@@ -99,7 +105,7 @@ export function AddFixedCost({
           value: card.id,
           label: namesByCard.get(card.id) ?? card.name,
         })),
-        value: getSelectedCreditCard(savedCards, draft.cardId)?.id ?? "",
+        value: selectedCard?.id ?? "",
         error: errors.cardId,
         onSelect: (value: string) => changeField("cardId", value),
       }
@@ -142,7 +148,7 @@ export function AddFixedCost({
 
   function reviewDraft() {
     return isCard
-      ? reviewCreditCardRecurrence(draft, savedCards)
+      ? reviewCreditCardRecurrence(draft, savedCards, today)
       : reviewBankRecurrence(draft, savedAccounts);
   }
 
@@ -250,6 +256,10 @@ export function AddFixedCost({
           }
           paymentMethod={paymentMethod}
           source={source}
+          minimumDate={
+            selectedCard &&
+            getCreditCardStatementForDate(selectedCard, today).firstDate
+          }
           onChange={changeField}
           onReview={review}
         />

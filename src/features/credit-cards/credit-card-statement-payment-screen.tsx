@@ -12,13 +12,13 @@ import { parsePositiveBrlAmountInCents } from "../../shared/finance/parse-brl-am
 import { BackLink } from "../../shared/ui/back-link";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
+import { CurrencyField } from "../../shared/ui/currency-field";
 import {
   formatDateOnly,
   formatDateOnlyMonth,
 } from "../../shared/ui/local-date";
 import { Page } from "../../shared/ui/page";
 import { FieldError, SelectField } from "../../shared/ui/select-field";
-import { TextField } from "../../shared/ui/text-field";
 import { TransactionDateField } from "../../shared/ui/transaction-form-fields";
 import {
   TransactionFields,
@@ -459,19 +459,19 @@ function StatementPaymentForm({
                 </Text>
               </View>
             )}
-          {amountMode === "custom" && (
-            <TextField
+          {amountMode === "custom" ? (
+            <CurrencyField
               label="Payment amount (R$)"
-              placeholder="0,00"
-              keyboardType="decimal-pad"
               value={customAmount}
+              error={errors.amount}
               onChangeText={(value) => {
                 setCustomAmount(value);
                 setErrors((previous) => ({ ...previous, amount: undefined }));
               }}
             />
+          ) : (
+            <FieldError message={errors.amount} />
           )}
-          <FieldError message={errors.amount} />
           {accounts.length === 0 ? (
             <View className="gap-1.5">
               <Text className="font-strong text-caption text-ink">
@@ -510,6 +510,7 @@ function StatementPaymentForm({
             label="Payment date"
             value={date}
             error={dateError}
+            minimumDate={statement.firstDate}
             onChange={(value) => {
               setDate(value);
               setDateError(undefined);

@@ -29,12 +29,14 @@ export function FixedCostForm({
   errors,
   paymentMethod,
   source,
+  minimumDate,
   onChange,
   onReview,
 }: {
   draft: FixedCostFormDraft;
   errors: Partial<Record<keyof FixedCostFormDraft, string>>;
   paymentMethod: ReactNode;
+  minimumDate?: string;
   source: {
     label: string;
     placeholder: string;
@@ -98,6 +100,8 @@ export function FixedCostForm({
         label="First charge date"
         value={draft.date}
         error={errors.date}
+        minimumDate={minimumDate}
+        allowFuture
         onChange={(value) => onChange("date", value)}
       />
       {firstDate && !errors.date && isRecurrenceFrequency(draft.frequency) && (

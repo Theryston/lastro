@@ -97,6 +97,7 @@ export function EditBankRecurrenceDebitDate({
         label="Actual debit date"
         value={date}
         error={dateError}
+        disabled={isSaving}
         onChange={changeDate}
       />
       {saveError && (

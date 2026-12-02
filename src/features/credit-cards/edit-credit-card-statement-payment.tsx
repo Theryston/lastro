@@ -10,8 +10,8 @@ import {
 import { parsePositiveBrlAmountInCents } from "../../shared/finance/parse-brl-amount";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
+import { CurrencyField } from "../../shared/ui/currency-field";
 import { FieldError, SelectField } from "../../shared/ui/select-field";
-import { TextField } from "../../shared/ui/text-field";
 import { TransactionDateField } from "../../shared/ui/transaction-form-fields";
 import {
   TransactionFields,
@@ -156,16 +156,13 @@ export function EditCreditCardStatementPayment({
       />
       <Card>
         <View className="gap-3" pointerEvents={isSaving ? "none" : "auto"}>
-          <View className="gap-1.5">
-            <TextField
-              label="Payment amount (R$)"
-              value={draft.amount}
-              onChangeText={(value) => changeField("amount", value)}
-              keyboardType="decimal-pad"
-              placeholder="0,00"
-            />
-            <FieldError message={errors.amount} />
-          </View>
+          <CurrencyField
+            label="Payment amount (R$)"
+            value={draft.amount}
+            error={errors.amount}
+            onChangeText={(value) => changeField("amount", value)}
+            editable={!isSaving}
+          />
           <SelectField
             label="Funding account"
             placeholder="Choose a bank account"
@@ -187,6 +184,8 @@ export function EditCreditCardStatementPayment({
             label="Payment date"
             value={draft.date}
             error={errors.date}
+            minimumDate={firstDate}
+            disabled={isSaving}
             onChange={(value) => changeField("date", value)}
           />
           {bankBalance !== undefined && (
