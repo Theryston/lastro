@@ -1,5 +1,10 @@
 import { isLocalDateKey } from "../../shared/finance/local-date";
-import { getRecurrenceDates } from "../../shared/finance/recurrence-calendar";
+import {
+  getRecurrenceStart,
+  getScheduledOccurrences,
+  getScheduleTermsOn,
+  type RecurrenceSchedule,
+} from "../../shared/finance/recurrence-schedule";
 import type { RecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import type {
   BankRecurrenceChargeLink,
@@ -25,10 +30,7 @@ export type BankRecurrenceInput = RecurrenceTerms & {
   accountId: string;
 };
 
-export type BankRecurrence = BankRecurrenceInput & {
-  id: string;
-  endedOn?: string;
-};
+export type BankRecurrence = BankRecurrenceInput & RecurrenceSchedule;
 
 export type BankRecurrenceSkip = BankRecurrenceChargeLink & {
   id: string;
@@ -125,7 +127,7 @@ export function getBankRecurrenceCharges(
   const confirmedDebits = getConfirmedDebits(transactions);
   const skippedCharges = getSkippedCharges(skips);
   for (const recurrence of recurrences) {
-    for (const date of getRecurrenceDates(recurrence, from)) {
+    for (const { date } of getScheduledOccurrences(recurrence, from)) {
       if (date > through) break;
       charges.push(
         getCharge(recurrence, date, today, confirmedDebits, skippedCharges),
@@ -165,7 +167,7 @@ export function getNextBankRecurrenceCharge(
 
   const confirmedDebits = getConfirmedDebits(transactions);
   const skippedCharges = getSkippedCharges(skips);
-  for (const date of getRecurrenceDates(recurrence, today)) {
+  for (const { date } of getScheduledOccurrences(recurrence, today)) {
     if (isBankRecurrenceDateAfterEnd(recurrence, date)) return undefined;
     if (date === today) continue;
 
@@ -208,7 +210,7 @@ export function getBankRecurrenceHistory(
   );
 
   return getBankRecurrenceCharges([recurrence], {
-    from: recurrence.firstScheduledDate,
+    from: getRecurrenceStart(recurrence),
     through: lastOutcomeDate,
     today,
     transactions,
@@ -234,10 +236,8 @@ function getCharge(
   const charge = {
     ...link,
     accountId: recurrence.accountId,
-    description: recurrence.description,
+    ...getScheduleTermsOn(recurrence, scheduledDate),
     category: recurrence.category,
-    amountInCents: recurrence.amountInCents,
-    frequency: recurrence.frequency,
   };
   if (debit?.recurrenceCharge) {
     return {

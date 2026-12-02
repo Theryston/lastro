@@ -3,6 +3,7 @@ import { useState, type ReactElement } from "react";
 import { Image, Text, View } from "react-native";
 
 import { formatBrlAmount } from "../../shared/finance/format-brl-amount";
+import { getCurrentSchedule } from "../../shared/finance/recurrence-schedule";
 import { getRecurrenceFrequencyLabel } from "../../shared/finance/recurrence-calendar";
 import { Card } from "../../shared/ui/card";
 import colors from "../../shared/ui/colors.json";
@@ -195,6 +196,7 @@ export default function MonthlyFixedCostsScreen() {
           <Card>
             {endedRecurrences.map((entry, index) => {
               const { recurrence } = entry;
+              const terms = getCurrentSchedule(recurrence);
               const source =
                 entry.method === "bank"
                   ? getSourceAccountName(entry.recurrence.accountId)
@@ -207,9 +209,9 @@ export default function MonthlyFixedCostsScreen() {
               return (
                 <TransactionRow
                   key={`${entry.method}:${recurrence.id}`}
-                  title={recurrence.description}
+                  title={terms.description}
                   detail={`Ended ${formatDateOnly(recurrence.endedOn)} · ${source}`}
-                  amount={formatBrlAmount(recurrence.amountInCents)}
+                  amount={formatBrlAmount(terms.amountInCents)}
                   showSeparator={index < endedRecurrences.length - 1}
                   icon={fixedCostIcon}
                   onPress={() => router.push(href)}

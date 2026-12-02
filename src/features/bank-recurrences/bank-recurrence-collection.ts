@@ -117,6 +117,8 @@ export function endBankRecurrence(
     if (!recurrence) {
       throw new Error("This recurrence could not be found.");
     }
+    if (recurrence.pendingEdit)
+      throw new Error("Finish the pending recurrence edit first.");
     if (recurrence.endedOn) return;
     if (!isLocalDateKey(today)) {
       throw new Error("Enter a valid end date.");

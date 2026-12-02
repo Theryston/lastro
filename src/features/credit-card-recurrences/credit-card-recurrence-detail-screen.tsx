@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Text, View } from "react-native";
 
 import { formatBrlAmount } from "../../shared/finance/format-brl-amount";
+import { getCurrentSchedule } from "../../shared/finance/recurrence-schedule";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/card";
 import { formatDateOnly } from "../../shared/ui/local-date";
@@ -56,13 +57,14 @@ export default function CreditCardRecurrenceDetailScreen() {
   const { nextCharge, history, statementCharge } =
     getCreditCardRecurrenceDetail(recurrence, today, records, scheduledDate);
   const { endedOn } = recurrence;
+  const terms = { ...recurrence, ...getCurrentSchedule(recurrence) };
 
   return (
     <TransactionPage onBack={goBack}>
-      <FixedCostSummary amountInCents={recurrence.amountInCents} />
+      <FixedCostSummary amountInCents={terms.amountInCents} />
       <TransactionFields
         rows={[
-          ...getFixedCostTermFields(recurrence, {
+          ...getFixedCostTermFields(terms, {
             label: "Credit card",
             value: cardName,
           }),
@@ -78,6 +80,16 @@ export default function CreditCardRecurrenceDetailScreen() {
             ? [{ label: "End date", value: formatDateOnly(endedOn) }]
             : []),
         ]}
+      />
+      <Button
+        label="Edit recurrence"
+        variant="secondary"
+        onPress={() =>
+          router.push({
+            pathname: "/credit-card-recurrences/[recurrenceId]/edit",
+            params: { recurrenceId },
+          })
+        }
       />
       {statementCharge && (
         <CreditCardRecurrenceStatementLink

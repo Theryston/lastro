@@ -1,5 +1,10 @@
 import { isLocalDateKey } from "../../shared/finance/local-date";
-import { getRecurrenceDates } from "../../shared/finance/recurrence-calendar";
+import {
+  getRecurrenceStart,
+  getScheduledOccurrences,
+  getScheduleTermsOn,
+  type RecurrenceSchedule,
+} from "../../shared/finance/recurrence-schedule";
 import type { RecurrenceTerms } from "../../shared/finance/recurrence-terms";
 import type { CategoryId } from "../categories/category";
 import {
@@ -12,11 +17,10 @@ export type CreditCardRecurrenceInput = RecurrenceTerms & {
   cardId: string;
 };
 
-export type CreditCardRecurrence = CreditCardRecurrenceInput & {
-  id: string;
-  endedOn?: string;
-  categoryHistory?: { through: string; category?: CategoryId }[];
-};
+export type CreditCardRecurrence = CreditCardRecurrenceInput &
+  RecurrenceSchedule & {
+    categoryHistory?: { through: string; category?: CategoryId }[];
+  };
 
 export type CreditCardRecurrenceCharge = Omit<
   CreditCardRecurrenceInput,
@@ -90,7 +94,7 @@ export function getCreditCardRecurrenceCharges(
   const recordsById = indexRecurrenceRecords(records);
   const charges: CreditCardRecurrenceCharge[] = [];
   for (const recurrence of recurrences) {
-    for (const date of getRecurrenceDates(recurrence, from)) {
+    for (const { date } of getScheduledOccurrences(recurrence, from)) {
       if (date > through) break;
       charges.push(getCharge(recurrence, date, recordsById));
     }
@@ -124,9 +128,10 @@ export function* getDueCreditCardRecurrenceCharges(
 
   const recordsById = indexRecurrenceRecords(records);
   for (const recurrence of recurrences) {
-    for (const date of getRecurrenceDates(
+    if (recurrence.pendingEdit) continue;
+    for (const { date } of getScheduledOccurrences(
       recurrence,
-      recurrence.firstScheduledDate,
+      getRecurrenceStart(recurrence),
     )) {
       if (
         date > today ||
@@ -146,7 +151,7 @@ export function getNextCreditCardRecurrenceCharge(
   records: readonly CreditCardPurchaseRecord[] = [],
 ) {
   const recordsById = indexRecurrenceRecords(records);
-  for (const date of getRecurrenceDates(recurrence, from)) {
+  for (const { date } of getScheduledOccurrences(recurrence, from)) {
     if (recurrence.endedOn !== undefined && date > recurrence.endedOn) break;
 
     const charge = getCharge(recurrence, date, recordsById);
@@ -219,17 +224,27 @@ function getCharge(
   const charge = {
     ...link,
     cardId: recurrence.cardId,
-    description: recurrence.description,
+    ...getScheduleTermsOn(recurrence, scheduledDate),
     category: record?.recurrenceCharge
       ? record.category
       : getScheduledCreditCardRecurrenceCategory(recurrence, scheduledDate),
-    amountInCents: recurrence.amountInCents,
-    frequency: recurrence.frequency,
   };
   if (record?.recurrenceOutcome) {
-    return { ...charge, status: record.recurrenceOutcome };
+    return {
+      ...charge,
+      description: record.description,
+      amountInCents: record.amountInCents,
+      status: record.recurrenceOutcome,
+    };
   }
-  if (record) return { ...charge, status: "posted", purchaseId: record.id };
+  if (record)
+    return {
+      ...charge,
+      description: record.description,
+      amountInCents: record.amountInCents,
+      status: "posted",
+      purchaseId: record.id,
+    };
   if (recurrence.endedOn !== undefined && scheduledDate > recurrence.endedOn) {
     return { ...charge, status: "cancelled" };
   }

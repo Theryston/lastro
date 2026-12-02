@@ -60,6 +60,8 @@ export function skipBankRecurrenceCharge(
     const { recurrenceId, scheduledDate } = link;
     const id = getBankRecurrenceSkipId(link);
     const recurrence = recurrences.get(recurrenceId);
+    if (recurrence?.pendingEdit)
+      throw new Error("Finish the pending recurrence edit first.");
     const charge =
       recurrence && getBankRecurrenceCharge(recurrence, scheduledDate, today);
     if (
@@ -92,6 +94,8 @@ export function reopenBankRecurrenceCharge(
     const { recurrenceId, scheduledDate } = link;
     const id = getBankRecurrenceSkipId(link);
     const recurrence = recurrences.get(recurrenceId);
+    if (recurrence?.pendingEdit)
+      throw new Error("Finish the pending recurrence edit first.");
     if (!recurrence || transactions.has(getBankRecurrenceDebitId(link))) {
       throw new Error("This charge cannot be reopened.");
     }

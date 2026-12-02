@@ -29,6 +29,8 @@ export function correctCreditCardRecurrenceCharge(
   return runCategoryRecurrenceCommand(recurrences, async () => {
     const recurrence = recurrences.get(recurrenceId);
     if (!recurrence) throw new Error("This recurrence could not be found.");
+    if (recurrence.pendingEdit)
+      throw new Error("Finish the pending recurrence edit first.");
     if (!isLocalDateKey(today)) throw new Error("Enter a valid date.");
 
     await preloadRecoverableCollection(purchases);

@@ -45,6 +45,8 @@ export function confirmBankRecurrenceCharge(
     if (saved?.recurrenceCharge) return saved;
 
     const recurrence = recurrences.get(recurrenceId);
+    if (recurrence?.pendingEdit)
+      throw new Error("Finish the pending recurrence edit first.");
     const charge =
       recurrence && getBankRecurrenceCharge(recurrence, scheduledDate, today);
     if (

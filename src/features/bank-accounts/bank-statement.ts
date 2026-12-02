@@ -2,6 +2,7 @@ import {
   getLocalCalendarMonth,
   getLocalDateKey,
 } from "../../shared/finance/local-date";
+import { getRecurrenceStart } from "../../shared/finance/recurrence-schedule";
 import {
   getBankRecurrenceCharges,
   isOpenBankRecurrenceCharge,
@@ -48,13 +49,10 @@ export function getBankStatement({
     },
     currentMonth,
   );
-  const earliestMonth = scopedRecurrences.reduce(
-    (earliest, { firstScheduledDate }) => {
-      const scheduledMonth = firstScheduledDate.slice(0, 7);
-      return scheduledMonth < earliest ? scheduledMonth : earliest;
-    },
-    earliestMovementMonth,
-  );
+  const earliestMonth = scopedRecurrences.reduce((earliest, recurrence) => {
+    const scheduledMonth = getRecurrenceStart(recurrence).slice(0, 7);
+    return scheduledMonth < earliest ? scheduledMonth : earliest;
+  }, earliestMovementMonth);
 
   const { month, firstDate, lastDate, previousMonth, nextMonth } =
     getLocalCalendarMonth(today, requestedMonth);

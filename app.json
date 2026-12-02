@@ -2,13 +2,13 @@
   "expo": {
     "name": "Lastro",
     "slug": "lastro",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "scheme": "lastro",
     "platforms": ["android"],
     "icon": "./assets/app-icon/icon.png",
     "android": {
       "package": "dev.theryston.lastro",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "foregroundImage": "./assets/app-icon/adaptive-foreground.png",
         "backgroundColor": "#F8F8F2",

@@ -1,6 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Text, View } from "react-native";
 
+import { getCurrentSchedule } from "../../shared/finance/recurrence-schedule";
+import { Button } from "../../shared/ui/button";
 import { formatBrlAmount } from "../../shared/finance/format-brl-amount";
 import { Card } from "../../shared/ui/card";
 import { formatDateOnly } from "../../shared/ui/local-date";
@@ -63,6 +65,7 @@ export default function BankRecurrenceDetailScreen() {
     ({ status }) => status === "confirmed" || status === "skipped",
   );
   const { endedOn } = recurrence;
+  const terms = { ...recurrence, ...getCurrentSchedule(recurrence) };
 
   function openCharge(charge: BankRecurrenceCharge) {
     router.push(getBankRecurrenceChargeHref(charge));
@@ -70,10 +73,10 @@ export default function BankRecurrenceDetailScreen() {
 
   return (
     <TransactionPage onBack={goBack}>
-      <BankRecurrenceSummary amountInCents={recurrence.amountInCents} />
+      <BankRecurrenceSummary amountInCents={terms.amountInCents} />
       <TransactionFields
         rows={[
-          ...getBankRecurrenceTermFields(recurrence, accountName),
+          ...getBankRecurrenceTermFields(terms, accountName),
           { label: "Status", value: endedOn ? "Ended" : "Active" },
           ...(endedOn
             ? [{ label: "End date", value: formatDateOnly(endedOn) }]
@@ -85,6 +88,16 @@ export default function BankRecurrenceDetailScreen() {
               : "No upcoming charge",
           },
         ]}
+      />
+      <Button
+        label="Edit recurrence"
+        variant="secondary"
+        onPress={() =>
+          router.push({
+            pathname: "/bank-recurrences/[recurrenceId]/edit",
+            params: { recurrenceId },
+          })
+        }
       />
       {!endedOn && (
         <BankRecurrenceManagement key={recurrence.id} recurrence={recurrence} />

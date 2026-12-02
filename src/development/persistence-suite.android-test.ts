@@ -1,5 +1,19 @@
 const cases = [
   {
+    name: "recurrence edit scope test",
+    run: async () =>
+      (
+        await import("../features/fixed-costs/recurrence-edit.android-test")
+      ).testRecurrenceEditScopes(),
+  },
+  {
+    name: "recurrence edit recovery test",
+    run: async () =>
+      (
+        await import("../features/fixed-costs/recurrence-edit.android-test")
+      ).testRecurrenceEditReopen(),
+  },
+  {
     name: "SQLite backup and restore test",
     run: async () =>
       (
