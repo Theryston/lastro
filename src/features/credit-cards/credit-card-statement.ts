@@ -271,7 +271,9 @@ export function getCreditCardStatement(
   const totals = {
     previousMonth: months[monthIndex - 1],
     nextMonth: months[monthIndex + 1],
-    purchases: statementPurchases,
+    purchases: statementPurchases.sort((first, second) =>
+      second.purchaseDate.localeCompare(first.purchaseDate),
+    ),
     totalInCents,
     paidInCents,
     remainingBalanceInCents,

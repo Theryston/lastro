@@ -102,11 +102,15 @@ export function testCreditCardStatementClosingReopen() {
       const recoveredCard = storage.cards.get(card.id);
       if (!recoveredCard) throw new Error("The selected card must reopen.");
 
+      const purchasesOldestFirst = [...storage.purchases.toArray].sort(
+        (first, second) =>
+          first.purchaseDate.localeCompare(second.purchaseDate),
+      );
       const getStatement = (asOf: string, month?: string) =>
         getCreditCardStatement(
           recoveredCard,
           asOf,
-          storage.purchases.toArray,
+          purchasesOldestFirst,
           month,
           storage.recurrences.toArray,
         );
@@ -152,13 +156,12 @@ export function testCreditCardStatementClosingReopen() {
         returned.status !== "Open" ||
         returned.month !== "2026-12" ||
         returned.totalInCents !== 6_000n ||
-        returned.purchases.length !== 2 ||
-        !returned.purchases.some(({ id }) => id === "Books") ||
+        returned.purchases.map(({ id }) => id).join(",") !== "Books,Lunch" ||
         returned.previousMonth !== "2026-11" ||
         returned.nextMonth !== undefined
       ) {
         throw new Error(
-          "The open statement must contain the closing-day and following purchases and total R$60.",
+          "The open statement must list the purchases newest first and total R$60.",
         );
       }
 
